@@ -1,13 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { Layout } from './components/Layout'
-import { Sheet } from './components/Sheet'
 import { Skeleton } from './components/Skeleton'
 import { isTab, replaceRoute, useRoute } from './router'
 import { AcertoSheet } from './screens/AcertoSheet'
 import { Atividade } from './screens/Atividade'
 import { DespesaSheet } from './screens/DespesaSheet'
 import { Entrar } from './screens/Entrar'
-import { IdentityPicker, IdentityScreen } from './screens/Identity'
+import { IdentityScreen } from './screens/Identity'
 import { Pessoas } from './screens/Pessoas'
 import { Resumo } from './screens/Resumo'
 import { AppProvider, useApp } from './store'
@@ -40,7 +39,6 @@ function Offline() {
 
 function Main() {
   const route = useRoute()
-  const [changingMe, setChangingMe] = useState(false)
   const lastTab = useRef('/')
 
   if (isTab(route.path)) lastTab.current = route.path
@@ -55,7 +53,7 @@ function Main() {
 
   return (
     <>
-      <Layout activeTab={activeTab} onChangeMe={() => setChangingMe(true)}>
+      <Layout activeTab={activeTab}>
         {screen}
       </Layout>
       {sheet === 'despesa' ? (
@@ -63,11 +61,6 @@ function Main() {
       ) : null}
       {sheet === 'acerto' ? (
         <AcertoSheet key={route.path + route.query.toString()} entryId={entryParam ?? null} query={route.query} fallback={activeTab} />
-      ) : null}
-      {changingMe ? (
-        <Sheet title="Quem é você?" onClose={() => setChangingMe(false)}>
-          <IdentityPicker onPicked={() => setChangingMe(false)} />
-        </Sheet>
       ) : null}
     </>
   )

@@ -1,4 +1,4 @@
-import { Download, Home, ListChecks, LogOut, MoreVertical, Plus, RefreshCw, Share2, UserRound, Users } from 'lucide-react'
+import { Download, Home, ListChecks, LogOut, MoreVertical, Plus, RefreshCw, Share2, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -6,6 +6,7 @@ import { useExport, useInvite } from '../actions'
 import { openSheet } from '../router'
 import { useApp } from '../store'
 import { Avatar } from './Avatar'
+import { Logo } from './Logo'
 
 const TABS: { path: string; label: string; icon: LucideIcon }[] = [
   { path: '/', label: 'Resumo', icon: Home },
@@ -13,7 +14,7 @@ const TABS: { path: string; label: string; icon: LucideIcon }[] = [
   { path: '/pessoas', label: 'Pessoas', icon: Users },
 ]
 
-function Menu({ onChangeMe }: { onChangeMe: () => void }) {
+function Menu() {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const exportData = useExport()
@@ -57,17 +58,6 @@ function Menu({ onChangeMe }: { onChangeMe: () => void }) {
             className={item}
             onClick={() => {
               setOpen(false)
-              onChangeMe()
-            }}
-          >
-            <UserRound size={18} /> Trocar quem sou eu
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className={item}
-            onClick={() => {
-              setOpen(false)
               void exportData()
             }}
           >
@@ -93,10 +83,9 @@ function Menu({ onChangeMe }: { onChangeMe: () => void }) {
 type Props = {
   activeTab: string
   children: ReactNode
-  onChangeMe: () => void
 }
 
-export function Layout({ activeTab, children, onChangeMe }: Props) {
+export function Layout({ activeTab, children }: Props) {
   const { state, meId, refresh, refreshing } = useApp()
   const invite = useInvite()
   const me = state?.members.find((member) => member.id === meId)
@@ -105,7 +94,7 @@ export function Layout({ activeTab, children, onChangeMe }: Props) {
     <div className="min-h-dvh lg:pl-64">
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-line bg-surface p-4 lg:flex">
         <div className="mb-6 flex items-center gap-2 px-2 text-xl font-bold text-brand-text">
-          <span className="inline-flex size-9 items-center justify-center rounded-xl bg-brand text-white">R</span>
+          <Logo size={36} />
           Racha
         </div>
         <button type="button" className="btn-primary mb-4 w-full" onClick={() => openSheet('/despesa')}>
@@ -129,22 +118,19 @@ export function Layout({ activeTab, children, onChangeMe }: Props) {
           })}
         </nav>
         {me ? (
-          <button
-            type="button"
-            className="mt-auto flex min-h-11 items-center gap-3 rounded-xl px-2 text-left hover:bg-ink/5"
-            onClick={onChangeMe}
-          >
+          <div className="mt-auto flex min-h-11 items-center gap-3 px-2">
             <Avatar name={me.name} size={32} />
             <span className="min-w-0">
               <span className="block truncate text-sm font-medium">{me.name}</span>
-              <span className="block text-xs text-muted">Trocar quem sou eu</span>
+              <span className="block text-xs text-muted">Você</span>
             </span>
-          </button>
+          </div>
         ) : null}
       </aside>
 
       <header className="bg-brand pt-[env(safe-area-inset-top)] text-white lg:bg-transparent lg:pt-0 lg:text-ink">
         <div className="mx-auto flex max-w-[1100px] items-center gap-2 px-4 py-2 lg:px-8 lg:py-5">
+          <span className="lg:hidden"><Logo size={28} /></span>
           <h1 className="min-w-0 flex-1 truncate text-lg font-semibold lg:text-2xl lg:font-bold">
             {state?.groupName ?? 'Racha'}
           </h1>
@@ -164,7 +150,7 @@ export function Layout({ activeTab, children, onChangeMe }: Props) {
           >
             <Share2 size={18} /> <span className="hidden sm:inline">Convidar</span>
           </button>
-          <Menu onChangeMe={onChangeMe} />
+          <Menu />
         </div>
       </header>
 
