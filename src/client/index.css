@@ -2,6 +2,7 @@
 
 @theme {
   --color-brand: #5b4bdb;
+  --color-brand-dark: #4a3bc4;
   --color-brand-soft: #eeebff;
   --color-positive: #1e9e6a;
   --color-negative: #e5533d;
@@ -9,5 +10,150 @@
   --color-surface: #ffffff;
   --color-ink: #1d1b29;
   --color-muted: #6b6880;
+  --color-line: #e6e4ef;
   --radius-card: 14px;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--color-bg);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+  button,
+  a,
+  input,
+  select {
+    outline-offset: 2px;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+  }
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+@utility card {
+  @apply rounded-card border border-line bg-surface;
+}
+@utility btn {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-[15px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn bg-brand text-white hover:bg-brand-dark;
+}
+@utility btn-soft {
+  @apply btn bg-brand-soft text-brand hover:bg-[#e2ddff];
+}
+@utility btn-ghost {
+  @apply btn text-ink hover:bg-ink/5;
+}
+@utility btn-danger {
+  @apply btn text-negative hover:bg-negative/10;
+}
+@utility icon-btn {
+  @apply inline-flex size-11 items-center justify-center rounded-xl transition-colors;
+}
+@utility field {
+  @apply block min-h-11 w-full rounded-xl border border-line bg-surface px-3 text-base text-ink placeholder:text-muted/70;
+}
+@utility label {
+  @apply mb-1 block text-sm font-medium text-muted;
+}
+@utility skeleton {
+  @apply rounded-card bg-ink/8;
+}
+
+.sheet-backdrop {
+  animation: fade-in 200ms ease-out;
+}
+
+.sheet-panel {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  max-height: 92dvh;
+  flex-direction: column;
+  border-radius: 14px 14px 0 0;
+  background: var(--color-surface);
+  box-shadow: 0 -8px 40px rgb(29 27 41 / 0.2);
+  animation: sheet-up 220ms ease-out;
+}
+
+@media (min-width: 768px) {
+  .sheet-panel {
+    left: 50%;
+    right: auto;
+    bottom: auto;
+    top: 50%;
+    width: min(520px, calc(100vw - 32px));
+    max-height: 90dvh;
+    translate: -50% -50%;
+    border-radius: 14px;
+    animation: modal-in 180ms ease-out;
+  }
+}
+
+@media (min-width: 1024px) {
+  .sheet-panel {
+    top: 0;
+    bottom: 0;
+    left: auto;
+    right: 0;
+    width: 460px;
+    max-height: none;
+    translate: none;
+    border-radius: 14px 0 0 14px;
+    animation: drawer-in 220ms ease-out;
+  }
+}
+
+.toast {
+  animation: toast-in 180ms ease-out;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@keyframes drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-backdrop,
+  .sheet-panel,
+  .toast {
+    animation: none;
+  }
 }
