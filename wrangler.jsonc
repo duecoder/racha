@@ -12,7 +12,7 @@
     {
       "binding": "DB",
       "database_name": "racha",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "e7d76ed4-4056-4ac6-90d0-cc752a21f2d0",
       "migrations_dir": "migrations"
     }
   ],
