@@ -1,4 +1,5 @@
-import type { Share } from './contract'
+import { LIMITS } from './contract'
+import type { Share, Weight } from './contract'
 
 export function splitEqual(amount: number, memberIds: string[]): Share[] {
   const ids = [...new Set(memberIds)].sort()
@@ -31,4 +32,39 @@ export function checkExact(amount: number, shares: Share[]): ExactCheck {
   if (shares.every((share) => share.amount === 0)) return { ok: false, reason: 'zero', difference }
   if (difference !== 0) return { ok: false, reason: 'sum', difference }
   return { ok: true }
+}
+
+export type WeightsCheck =
+  | { ok: true; total: number }
+  | { ok: false; reason: 'empty' | 'invalid' | 'duplicate' | 'zero' }
+
+export function checkWeights(weights: Weight[]): WeightsCheck {
+  if (weights.length === 0) return { ok: false, reason: 'empty' }
+  if (weights.some((item) => !Number.isInteger(item.weight) || item.weight < 0 || item.weight > LIMITS.weightMax)) {
+    return { ok: false, reason: 'invalid' }
+  }
+  if (new Set(weights.map((item) => item.memberId)).size !== weights.length) {
+    return { ok: false, reason: 'duplicate' }
+  }
+  const total = weights.reduce((sum, item) => sum + item.weight, 0)
+  if (total === 0) return { ok: false, reason: 'zero' }
+  return { ok: true, total }
+}
+
+export function splitWeighted(amount: number, weights: Weight[]): Share[] {
+  const active = weights.filter((item) => item.weight > 0).sort((a, b) => (a.memberId < b.memberId ? -1 : a.memberId > b.memberId ? 1 : 0))
+  const total = active.reduce((sum, item) => sum + item.weight, 0)
+  if (total === 0) return []
+
+  const parts = active.map((item) => {
+    const scaled = amount * item.weight
+    const remainder = scaled % total
+    return { memberId: item.memberId, weight: item.weight, amount: (scaled - remainder) / total, remainder }
+  })
+
+  const leftover = amount - parts.reduce((sum, part) => sum + part.amount, 0)
+  const order = [...parts].sort((a, b) => b.remainder - a.remainder || (a.memberId < b.memberId ? -1 : 1))
+  for (let index = 0; index < leftover; index++) order[index]!.amount += 1
+
+  return parts.map(({ memberId, amount: value, weight }) => ({ memberId, amount: value, weight }))
 }

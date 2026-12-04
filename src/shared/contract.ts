@@ -1,10 +1,13 @@
 export type Member = { id: string; name: string }
 
-export type Share = { memberId: string; amount: number }
+export type Share = { memberId: string; amount: number; weight?: number }
+
+export type Weight = { memberId: string; weight: number }
 
 export type SplitInput =
   | { mode: 'equal'; memberIds: string[] }
   | { mode: 'exact'; shares: Share[] }
+  | { mode: 'weights'; weights: Weight[] }
 
 export type ExpenseInput = {
   kind: 'expense'
@@ -32,7 +35,7 @@ export type ExpenseEntry = {
   amount: number
   paidBy: string
   date: string
-  splitMode: 'equal' | 'exact'
+  splitMode: 'equal' | 'exact' | 'weights'
   shares: Share[]
   createdAt: string
   updatedAt: string
@@ -79,6 +82,7 @@ export const LIMITS = {
   descriptionMax: 80,
   amountMin: 1,
   amountMax: 100_000_000,
+  weightMax: 10_000,
   maxMembers: 30,
   maxEntries: 2000,
   bodyMaxBytes: 16 * 1024,

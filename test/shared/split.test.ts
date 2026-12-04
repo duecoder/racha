@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkExact, splitEqual, sumShares } from '../../src/shared/split'
+import { checkExact, checkWeights, splitEqual, splitWeighted, sumShares } from '../../src/shared/split'
 
 describe('splitEqual', () => {
   it('splits without remainder', () => {
@@ -54,5 +54,67 @@ describe('checkExact', () => {
 
   it('allows zero shares next to positive ones', () => {
     expect(checkExact(100, [{ memberId: 'a', amount: 100 }, { memberId: 'b', amount: 0 }])).toEqual({ ok: true })
+  })
+})
+
+describe('splitWeighted', () => {
+  it('splits proportionally to the weights', () => {
+    const shares = splitWeighted(30000, [
+      { memberId: 'a', weight: 10 },
+      { memberId: 'b', weight: 5 },
+      { memberId: 'c', weight: 5 },
+    ])
+    expect(shares.map((s) => s.amount)).toEqual([15000, 7500, 7500])
+    expect(shares.map((s) => s.weight)).toEqual([10, 5, 5])
+  })
+
+  it('always sums to the total and gives leftover cents to the largest remainders', () => {
+    const shares = splitWeighted(1000, [
+      { memberId: 'a', weight: 1 },
+      { memberId: 'b', weight: 1 },
+      { memberId: 'c', weight: 1 },
+    ])
+    expect(shares.map((s) => s.amount)).toEqual([334, 333, 333])
+    expect(sumShares(shares)).toBe(1000)
+  })
+
+  it('ignores zero weights and is independent of input order', () => {
+    const a = splitWeighted(1001, [{ memberId: 'c', weight: 3 }, { memberId: 'a', weight: 2 }, { memberId: 'b', weight: 0 }])
+    const b = splitWeighted(1001, [{ memberId: 'a', weight: 2 }, { memberId: 'b', weight: 0 }, { memberId: 'c', weight: 3 }])
+    expect(a).toEqual(b)
+    expect(a.map((s) => s.memberId)).toEqual(['a', 'c'])
+    expect(sumShares(a)).toBe(1001)
+  })
+
+  it('returns nothing when all weights are zero', () => {
+    expect(splitWeighted(100, [{ memberId: 'a', weight: 0 }])).toEqual([])
+    expect(splitWeighted(100, [])).toEqual([])
+  })
+
+  it('keeps the sum for many random-like cases', () => {
+    for (let amount = 1; amount < 400; amount += 7) {
+      const shares = splitWeighted(amount, [
+        { memberId: 'a', weight: 3 },
+        { memberId: 'b', weight: 7 },
+        { memberId: 'c', weight: 11 },
+        { memberId: 'd', weight: 1 },
+      ])
+      expect(sumShares(shares)).toBe(amount)
+    }
+  })
+})
+
+describe('checkWeights', () => {
+  it('accepts valid weights and reports the total', () => {
+    expect(checkWeights([{ memberId: 'a', weight: 3 }, { memberId: 'b', weight: 0 }])).toEqual({ ok: true, total: 3 })
+  })
+
+  it('rejects empty, invalid, duplicate and all zero', () => {
+    expect(checkWeights([])).toEqual({ ok: false, reason: 'empty' })
+    expect(checkWeights([{ memberId: 'a', weight: -1 }])).toEqual({ ok: false, reason: 'invalid' })
+    expect(checkWeights([{ memberId: 'a', weight: 1.5 }])).toEqual({ ok: false, reason: 'invalid' })
+    expect(checkWeights([{ memberId: 'a', weight: 10_001 }])).toEqual({ ok: false, reason: 'invalid' })
+    expect(checkWeights([{ memberId: 'a', weight: 1 }, { memberId: 'a', weight: 1 }])).toEqual({ ok: false, reason: 'duplicate' })
+    expect(checkWeights([{ memberId: 'a', weight: 0 }])).toEqual({ ok: false, reason: 'zero' })
   })
 })
