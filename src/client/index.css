@@ -1,0 +1,13 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-brand: #5b4bdb;
+  --color-brand-soft: #eeebff;
+  --color-positive: #1e9e6a;
+  --color-negative: #e5533d;
+  --color-bg: #f7f7fb;
+  --color-surface: #ffffff;
+  --color-ink: #1d1b29;
+  --color-muted: #6b6880;
+  --radius-card: 14px;
+}

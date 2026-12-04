@@ -1,0 +1,50 @@
+{
+  "name": "racha",
+  "version": "0.1.0",
+  "description": "Racha: divisao de despesas para um grupo de amigos",
+  "scripts": {
+    "dev": "wrangler d1 migrations apply racha --local && vite dev",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --coverage",
+    "db:migrate:remote": "wrangler d1 migrations apply racha --remote",
+    "deploy": "vite build && wrangler deploy",
+    "export": "node scripts/export.mjs",
+    "destroy": "wrangler delete && wrangler d1 delete racha"
+  },
+  "packageManager": "pnpm@10.10.0",
+  "dependencies": {
+    "@hono/zod-validator": "^0.9.1",
+    "hono": "^4.13.23",
+    "lucide-react": "^1.87.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.72.0",
+    "@cloudflare/vitest-pool-workers": "^0.23.0",
+    "@cloudflare/workers-types": "^5.20261202.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "@vitest/coverage-istanbul": "^4.1.12",
+    "@vitest/runner": "^4.1.11",
+    "@vitest/snapshot": "^4.1.12",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^4.1.12",
+    "wrangler": "^4.171.0"
+  },
+  "private": true,
+  "type": "module",
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "workerd",
+      "sharp"
+    ]
+  }
+}
