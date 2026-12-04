@@ -1,0 +1,51 @@
+# Racha
+
+App web para um grupo de amigos dividir despesas (estilo Splitwise, identidade própria). Um único grupo, moeda BRL, PT-BR. Feito para ficar no ar cerca de 10 dias, exportar o JSON e apagar tudo.
+
+Produção: https://racha.doscria.workers.dev (Worker `racha`, banco D1 `racha`).
+
+## Arquitetura
+
+Um Cloudflare Worker (Hono + zod) serve o front (Workers Static Assets) e a API JSON em `/api/*`, com dados no D1. Front e API na mesma origem, sem CORS.
+
+- `src/shared`: domínio puro (dinheiro, divisão igual/valores/pesos, saldos, simplificação de dívidas). Sem dependências de runtime.
+- `src/worker`: API (`index.ts`, `auth.ts`, `db.ts`, `entries.ts`, `schemas.ts`, `state.ts`, `errors.ts`). SQL direto via binding `env.DB`, sem ORM.
+- `src/client`: React 19 + Tailwind v4 + lucide-react. Roteamento por hash. Sem biblioteca de componentes (Select, DatePicker, Sheet, Popover são próprios).
+- `migrations/`: SQL do D1 (`0001_init`, `0002_share_weight`). Só mudanças aditivas.
+- `test/shared` (vitest, node) e `test/worker` (`@cloudflare/vitest-pool-workers` com D1 local).
+- `DECISIONS.md`: decisões tomadas. Leia antes de mudar comportamento.
+
+## Bindings e variáveis
+
+- `DB`: D1 `racha`.
+- `GROUP_NAME`: var em `wrangler.jsonc`.
+- `GROUP_KEY`: **secret** com o código de acesso. Só o dono define. Nunca gere, leia, grave ou registre esse valor. Sem ele (ou com menos de 6 caracteres) a API responde 503.
+
+## Comandos
+
+Gerenciador: pnpm, Node 22.
+
+- `pnpm dev`: aplica migrations no D1 local e sobe front + Worker. Precisa de `.dev.vars` com `GROUP_KEY` (copie `.dev.vars.example`) ou `CLOUDFLARE_INCLUDE_PROCESS_ENV=true GROUP_KEY=<valor de teste> pnpm dev`.
+- `pnpm typecheck`, `pnpm test` (cobertura mínima de 80% em `src/shared` e `src/worker`), `pnpm build`, `pnpm run ci` (os três).
+- `pnpm run db:migrate:remote`, `pnpm run deploy`, `pnpm run export`, `pnpm run destroy`: operam em produção. Veja a regra abaixo.
+
+## Deploy
+
+**Deploy de produção acontece só via CI no merge para `main`** (`.github/workflows/deploy.yml`: typecheck, testes, build, migrations D1, `wrangler deploy`). Não rode `pnpm run deploy`, `db:migrate:remote`, `wrangler secret ...` nem `destroy` a partir de sessões do agente. Fluxo: branch, PR (o `ci.yml` roda), merge.
+
+## Convenções de código
+
+- TypeScript `strict`. Sem comentários no código, a menos que o usuário peça.
+- Nunca imports inline: sempre no topo do arquivo. Remover imports não usados.
+- Dinheiro sempre em centavos inteiros. Nunca float para valor monetário.
+- Preferir `getFirst()` a `get(0)` quando houver coleção sequenciada.
+- Testes seguem as mesmas regras e mantêm a cobertura mínima.
+- Commits curtos, um por passo, em inglês, formato `type(scope): message`.
+- Nunca commitar segredos. `.dev.vars` e `.wrangler/` ficam fora do git.
+
+## Cuidados
+
+- Mudanças de schema: só `ADD COLUMN`/tabelas novas via nova migration numerada, nunca recriar tabela com dados.
+- O plugin Cloudflare do Vite só aceita uma instância de `vite dev` por projeto.
+- Testar UI sem servidor: servir `dist/client` estático e simular `/api/*` no Playwright.
+- O repositório é público: nada sensível em arquivos, logs, commits ou PRs.
