@@ -1,8 +1,157 @@
+import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
+import { HTTPException } from 'hono/http-exception'
+import type { ZodType } from 'zod'
+import { LIMITS } from '../shared/contract'
+import type { Entry, EntryInput, Member } from '../shared/contract'
+import { accessKey } from './auth'
+import {
+  countEntries,
+  countMembers,
+  deleteEntry,
+  existingMemberIds,
+  findEntryCreatedAt,
+  insertEntry,
+  insertMember,
+  isUniqueViolation,
+  renameMember,
+  replaceEntry,
+} from './db'
 import type { Env } from './env'
+import { buildEntry, normalizeInput, referencedIds } from './entries'
+import { HttpError, errorBody } from './errors'
+import { entrySchema, memberSchema } from './schemas'
+import { buildState } from './state'
 
 const app = new Hono<{ Bindings: Env }>().basePath('/api')
 
-app.all('*', (c) => c.json({ error: { code: 'not_implemented', message: 'Em construção' } }, 501))
+function json<T extends ZodType>(schema: T) {
+  return zValidator('json', schema, (result) => {
+    if (!result.success) {
+      const issue = result.error.issues[0]
+      const path = issue?.path.join('.') ?? ''
+      const detail = path ? `${path}: ${issue?.message}` : (issue?.message ?? 'dados inválidos')
+      throw new HttpError(400, 'invalid_request', `Dados inválidos (${detail})`)
+    }
+  })
+}
+
+function cleanName(raw: string): string {
+  const name = raw.trim().replace(/\s+/g, ' ')
+  if (name.length < 1 || name.length > LIMITS.nameMax) {
+    throw new HttpError(422, 'invalid_name', `O nome deve ter de 1 a ${LIMITS.nameMax} caracteres`)
+  }
+  return name
+}
+
+async function assertMembersExist(db: Env['DB'], input: EntryInput): Promise<void> {
+  const ids = referencedIds(input)
+  const found = await existingMemberIds(db, ids)
+  if (ids.some((id) => !found.has(id))) {
+    throw new HttpError(400, 'unknown_member', 'Alguma pessoa informada não existe')
+  }
+}
+
+app.use('*', async (c, next) => {
+  await next()
+  c.header('Cache-Control', 'no-store')
+  c.header('X-Content-Type-Options', 'nosniff')
+})
+
+app.use('*', accessKey)
+
+app.use(
+  '*',
+  bodyLimit({
+    maxSize: LIMITS.bodyMaxBytes,
+    onError: (c) => c.json(errorBody('payload_too_large', 'Requisição grande demais'), 413),
+  }),
+)
+
+app.get('/state', async (c) => c.json(await buildState(c.env.DB, c.env.GROUP_NAME)))
+
+app.get('/export', async (c) => {
+  const state = await buildState(c.env.DB, c.env.GROUP_NAME)
+  const day = new Date().toISOString().slice(0, 10)
+  c.header('Content-Disposition', `attachment; filename="racha-${day}.json"`)
+  return c.json(state)
+})
+
+app.post('/members', json(memberSchema), async (c) => {
+  const name = cleanName(c.req.valid('json').name)
+  if ((await countMembers(c.env.DB)) >= LIMITS.maxMembers) {
+    throw new HttpError(422, 'too_many_members', `O grupo aceita até ${LIMITS.maxMembers} pessoas`)
+  }
+  const member: Member = { id: crypto.randomUUID(), name }
+  try {
+    await insertMember(c.env.DB, member, new Date().toISOString())
+  } catch (error) {
+    if (isUniqueViolation(error)) throw new HttpError(409, 'duplicate_name', 'Já existe uma pessoa com esse nome')
+    throw error
+  }
+  return c.json(member, 201)
+})
+
+app.patch('/members/:id', json(memberSchema), async (c) => {
+  const name = cleanName(c.req.valid('json').name)
+  const id = c.req.param('id')
+  try {
+    if (!(await renameMember(c.env.DB, id, name))) {
+      throw new HttpError(404, 'not_found', 'Pessoa não encontrada')
+    }
+  } catch (error) {
+    if (isUniqueViolation(error)) throw new HttpError(409, 'duplicate_name', 'Já existe uma pessoa com esse nome')
+    throw error
+  }
+  const member: Member = { id, name }
+  return c.json(member)
+})
+
+app.post('/entries', json(entrySchema), async (c) => {
+  const input = normalizeInput(c.req.valid('json'))
+  if ((await countEntries(c.env.DB)) >= LIMITS.maxEntries) {
+    throw new HttpError(422, 'too_many_entries', `O grupo aceita até ${LIMITS.maxEntries} lançamentos`)
+  }
+  await assertMembersExist(c.env.DB, input)
+  const now = new Date().toISOString()
+  const entry: Entry = buildEntry(input, crypto.randomUUID(), now, now)
+  await insertEntry(c.env.DB, entry)
+  return c.json(entry, 201)
+})
+
+app.put('/entries/:id', json(entrySchema), async (c) => {
+  const id = c.req.param('id')
+  const input = normalizeInput(c.req.valid('json'))
+  const createdAt = await findEntryCreatedAt(c.env.DB, id)
+  if (!createdAt) throw new HttpError(404, 'not_found', 'Lançamento não encontrado')
+  await assertMembersExist(c.env.DB, input)
+  const entry = buildEntry(input, id, createdAt, new Date().toISOString())
+  await replaceEntry(c.env.DB, entry)
+  return c.json(entry)
+})
+
+app.delete('/entries/:id', async (c) => {
+  if (!(await deleteEntry(c.env.DB, c.req.param('id')))) {
+    throw new HttpError(404, 'not_found', 'Lançamento não encontrado')
+  }
+  return c.body(null, 204)
+})
+
+app.notFound((c) => c.json(errorBody('not_found', 'Rota não encontrada'), 404))
+
+app.onError((error, c) => {
+  if (error instanceof HttpError) {
+    return c.json(errorBody(error.code, error.message), error.status)
+  }
+  if (error instanceof HTTPException) {
+    return c.json(errorBody('invalid_request', error.status === 400 ? 'JSON inválido' : error.message), error.status)
+  }
+  if (error instanceof SyntaxError) {
+    return c.json(errorBody('invalid_request', 'JSON inválido'), 400)
+  }
+  console.error(error)
+  return c.json(errorBody('internal_error', 'Erro interno'), 500)
+})
 
 export default app
