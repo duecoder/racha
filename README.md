@@ -1,3 +1,56 @@
 # Racha
 
-App web mínimo para um grupo de amigos dividir despesas.
+App web para um grupo de amigos dividir despesas, no estilo Splitwise, com identidade própria. Um único grupo, moeda BRL, feito para ficar no ar por cerca de 10 dias e depois ser exportado em JSON e apagado.
+
+Um Cloudflare Worker (Hono) serve o front (Workers Static Assets) e a API em `/api/*`, com dados no D1.
+
+## Rodar local
+
+```bash
+pnpm install
+cp .dev.vars.example .dev.vars
+pnpm dev
+```
+
+Edite `.dev.vars` e coloque no `GROUP_KEY` o código de acesso que você quiser (mínimo de 6 caracteres). O `pnpm dev` aplica as migrations no D1 local e sobe front e Worker juntos em `http://localhost:5173`.
+
+Outros comandos: `pnpm test` (testes + cobertura mínima de 80% em `src/shared` e `src/worker`), `pnpm typecheck`, `pnpm build`.
+
+## Deploy
+
+O Wrangler precisa estar logado (`pnpm wrangler whoami`).
+
+1. `pnpm wrangler d1 create racha` e copiar o `database_id` para `wrangler.jsonc`.
+2. `pnpm run db:migrate:remote`
+3. `pnpm wrangler secret put GROUP_KEY` (digite o código quando o prompt pedir).
+4. `pnpm run deploy` (build + `wrangler deploy`, imprime a URL).
+
+Para trocar o código depois, rode o `secret put` de novo. Quem estava dentro volta para a tela de entrada.
+
+## Convite
+
+Duas formas de entrar no grupo:
+
+- abrir a URL e digitar o código de acesso;
+- abrir o link de convite `https://<url>/#k=<codigo>`, que entra direto. O botão "Convidar" do app gera esse link.
+
+**O código de acesso não é segurança forte.** Quem tem o link ou o código tem acesso total ao grupo: pode ver, criar, editar e apagar tudo. Compartilhe só com quem deve participar.
+
+## Exportar e apagar
+
+```bash
+GROUP_URL=https://racha.<subdominio>.workers.dev GROUP_KEY=<codigo> pnpm run export
+pnpm run destroy
+```
+
+`export` salva `exports/racha-<data>.json` (ignorado pelo git). `destroy` apaga o Worker e o banco, pedindo confirmação em cada um. Também dá para baixar o JSON pelo menu do app.
+
+## Limites do plano gratuito (conferidos na doc da Cloudflare em 2026-12-04)
+
+| Recurso | Limite gratuito |
+|---|---|
+| Worker | 100 mil requisições/dia, 10 ms de CPU por requisição |
+| Static Assets | requisições gratuitas e ilimitadas |
+| D1 | 5 GB, 5 milhões de linhas lidas/dia, 100 mil linhas escritas/dia |
+
+Sem cartão cadastrado não há cobrança: se um limite estourar, a requisição falha até 00:00 UTC.
