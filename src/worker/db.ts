@@ -17,7 +17,12 @@ type EntryRow = {
   updated_at: string
 }
 
-type ShareRow = { entry_id: string; member_id: string; amount: number }
+type ShareRow = { entry_id: string; member_id: string; amount: number; weight: number | null }
+
+function resolveSplitMode(mode: 'equal' | 'exact' | null, shares: Share[]): 'equal' | 'exact' | 'weights' {
+  if (mode === 'exact' && shares.some((share) => share.weight !== undefined)) return 'weights'
+  return mode ?? 'equal'
+}
 
 export function nameKey(name: string): string {
   return name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
@@ -71,14 +76,14 @@ function shareStatements(db: D1Database, entry: Entry): D1PreparedStatement[] {
   if (entry.kind !== 'expense') return []
   return entry.shares.map((share) =>
     db
-      .prepare('INSERT INTO entry_shares (entry_id, member_id, amount) VALUES (?, ?, ?)')
-      .bind(entry.id, share.memberId, share.amount),
+      .prepare('INSERT INTO entry_shares (entry_id, member_id, amount, weight) VALUES (?, ?, ?, ?)')
+      .bind(entry.id, share.memberId, share.amount, share.weight ?? null),
   )
 }
 
 function entryValues(entry: Entry) {
   return entry.kind === 'expense'
-    ? [entry.description, entry.amount, entry.paidBy, null, null, entry.splitMode, entry.date]
+    ? [entry.description, entry.amount, entry.paidBy, null, null, entry.splitMode === 'weights' ? 'exact' : entry.splitMode, entry.date]
     : [null, entry.amount, null, entry.from, entry.to, null, entry.date]
 }
 
@@ -115,7 +120,7 @@ export async function loadAll(db: D1Database): Promise<{ members: Member[]; entr
   const [membersResult, entriesResult, sharesResult] = await db.batch([
     db.prepare('SELECT id, name FROM members ORDER BY created_at, id'),
     db.prepare('SELECT * FROM entries ORDER BY date DESC, created_at DESC, id DESC'),
-    db.prepare('SELECT entry_id, member_id, amount FROM entry_shares ORDER BY member_id'),
+    db.prepare('SELECT entry_id, member_id, amount, weight FROM entry_shares ORDER BY member_id'),
   ])
 
   const members = (membersResult!.results as MemberRow[]).map((row) => ({ id: row.id, name: row.name }))
@@ -123,7 +128,7 @@ export async function loadAll(db: D1Database): Promise<{ members: Member[]; entr
   const sharesByEntry = new Map<string, Share[]>()
   for (const row of sharesResult!.results as ShareRow[]) {
     const list = sharesByEntry.get(row.entry_id) ?? []
-    list.push({ memberId: row.member_id, amount: row.amount })
+    list.push(row.weight === null ? { memberId: row.member_id, amount: row.amount } : { memberId: row.member_id, amount: row.amount, weight: row.weight })
     sharesByEntry.set(row.entry_id, list)
   }
 
@@ -140,6 +145,7 @@ export async function loadAll(db: D1Database): Promise<{ members: Member[]; entr
         updatedAt: row.updated_at,
       }
     }
+    const shares = sharesByEntry.get(row.id) ?? []
     return {
       id: row.id,
       kind: 'expense',
@@ -147,8 +153,8 @@ export async function loadAll(db: D1Database): Promise<{ members: Member[]; entr
       amount: row.amount,
       paidBy: row.paid_by ?? '',
       date: row.date,
-      splitMode: row.split_mode ?? 'equal',
-      shares: sharesByEntry.get(row.id) ?? [],
+      splitMode: resolveSplitMode(row.split_mode, shares),
+      shares,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     }

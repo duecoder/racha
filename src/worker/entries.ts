@@ -1,7 +1,7 @@
 import { LIMITS } from '../shared/contract'
 import type { Entry, EntryInput, Share } from '../shared/contract'
 import { isValidAmount } from '../shared/money'
-import { checkExact, splitEqual } from '../shared/split'
+import { checkExact, checkWeights, splitEqual, splitWeighted } from '../shared/split'
 import { HttpError } from './errors'
 
 export type NormalizedInput = EntryInput
@@ -31,6 +31,17 @@ export function normalizeInput(input: EntryInput): NormalizedInput {
     if (ids.size !== input.split.memberIds.length) {
       throw new HttpError(400, 'invalid_split', 'Há pessoas repetidas na divisão')
     }
+  } else if (input.split.mode === 'weights') {
+    const check = checkWeights(input.split.weights)
+    if (!check.ok) {
+      const messages = {
+        empty: 'Informe pelo menos um peso',
+        invalid: `Os pesos devem ser números inteiros de 0 a ${LIMITS.weightMax}`,
+        duplicate: 'Há pessoas repetidas na divisão',
+        zero: 'Pelo menos um peso precisa ser maior que zero',
+      }
+      throw new HttpError(400, 'invalid_split', messages[check.reason])
+    }
   } else {
     const check = checkExact(input.amount, input.split.shares)
     if (!check.ok) {
@@ -51,7 +62,12 @@ export function normalizeInput(input: EntryInput): NormalizedInput {
 export function referencedIds(input: EntryInput): string[] {
   if (input.kind === 'payment') return [input.from, input.to]
   const split = input.split
-  const ids = split.mode === 'equal' ? split.memberIds : split.shares.map((share) => share.memberId)
+  const ids =
+    split.mode === 'equal'
+      ? split.memberIds
+      : split.mode === 'weights'
+        ? split.weights.filter((item) => item.weight > 0).map((item) => item.memberId)
+        : split.shares.map((share) => share.memberId)
   return [...new Set([input.paidBy, ...ids])]
 }
 
@@ -69,10 +85,11 @@ export function buildEntry(input: NormalizedInput, id: string, createdAt: string
     }
   }
 
-  const shares: Share[] =
-    input.split.mode === 'equal'
-      ? splitEqual(input.amount, input.split.memberIds)
-      : input.split.shares.filter((share) => share.amount > 0).sort((a, b) => (a.memberId < b.memberId ? -1 : 1))
+  const split = input.split
+  let shares: Share[]
+  if (split.mode === 'equal') shares = splitEqual(input.amount, split.memberIds)
+  else if (split.mode === 'weights') shares = splitWeighted(input.amount, split.weights)
+  else shares = split.shares.filter((share) => share.amount > 0).sort((a, b) => (a.memberId < b.memberId ? -1 : 1))
 
   return {
     id,
@@ -81,7 +98,7 @@ export function buildEntry(input: NormalizedInput, id: string, createdAt: string
     amount: input.amount,
     paidBy: input.paidBy,
     date: input.date,
-    splitMode: input.split.mode,
+    splitMode: split.mode,
     shares,
     createdAt,
     updatedAt,

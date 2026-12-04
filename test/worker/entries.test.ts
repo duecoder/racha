@@ -77,6 +77,59 @@ describe('create entries', () => {
   })
 })
 
+describe('weights split', () => {
+  it('creates a weighted expense, persists weights and exposes the mode', async () => {
+    const { a, b, c } = await trio()
+    const split = {
+      mode: 'weights',
+      weights: [
+        { memberId: a, weight: 10 },
+        { memberId: b, weight: 5 },
+        { memberId: c, weight: 0 },
+      ],
+    }
+    const res = await post('/entries', expense(a, 30000, split, 'Casa'))
+    expect(res.status).toBe(201)
+    const entry = (await res.json()) as Extract<Entry, { kind: 'expense' }>
+    expect(entry.splitMode).toBe('weights')
+    expect(entry.shares).toEqual([
+      { memberId: a, amount: 20000, weight: 10 },
+      { memberId: b, amount: 10000, weight: 5 },
+    ].sort((x, y) => (x.memberId < y.memberId ? -1 : 1)))
+
+    const s = await state()
+    const stored = s.entries[0] as Extract<Entry, { kind: 'expense' }>
+    expect(stored.splitMode).toBe('weights')
+    expect(stored.shares.every((share) => share.weight !== undefined)).toBe(true)
+    expect(s.balances.find((x) => x.memberId === a)?.net).toBe(10000)
+    expect(s.balances.find((x) => x.memberId === b)?.net).toBe(-10000)
+  })
+
+  it('edits between modes without leaking weights', async () => {
+    const { a, b } = await trio()
+    const created = (await (
+      await post('/entries', expense(a, 1000, { mode: 'weights', weights: [{ memberId: a, weight: 1 }, { memberId: b, weight: 3 }] }))
+    ).json()) as Entry
+    const res = await put(`/entries/${created.id}`, expense(a, 1000, { mode: 'equal', memberIds: [a, b] }))
+    expect(res.status).toBe(200)
+    const s = await state()
+    const stored = s.entries[0] as Extract<Entry, { kind: 'expense' }>
+    expect(stored.splitMode).toBe('equal')
+    expect(stored.shares.some((share) => share.weight !== undefined)).toBe(false)
+  })
+
+  it('rejects invalid weights', async () => {
+    const { a, b } = await trio()
+    const body = (weights: unknown) => expense(a, 1000, { mode: 'weights', weights })
+    expect((await post('/entries', body([]))).status).toBe(400)
+    expect((await post('/entries', body([{ memberId: a, weight: 0 }]))).status).toBe(400)
+    expect((await post('/entries', body([{ memberId: a, weight: -1 }, { memberId: b, weight: 2 }]))).status).toBe(400)
+    expect((await post('/entries', body([{ memberId: a, weight: 1 }, { memberId: a, weight: 2 }]))).status).toBe(400)
+    expect((await post('/entries', body([{ memberId: a, weight: 1.5 }]))).status).toBe(400)
+    expect((await post('/entries', body([{ memberId: 'ghost', weight: 2 }]))).status).toBe(400)
+  })
+})
+
 describe('validation', () => {
   it('rejects unknown members', async () => {
     const { a } = await trio()
