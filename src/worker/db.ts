@@ -1,0 +1,158 @@
+import type { D1Database, D1PreparedStatement } from '@cloudflare/workers-types'
+import type { Entry, Member, Share } from '../shared/contract'
+
+type MemberRow = { id: string; name: string }
+
+type EntryRow = {
+  id: string
+  kind: 'expense' | 'payment'
+  description: string | null
+  amount: number
+  paid_by: string | null
+  from_id: string | null
+  to_id: string | null
+  split_mode: 'equal' | 'exact' | null
+  date: string
+  created_at: string
+  updated_at: string
+}
+
+type ShareRow = { entry_id: string; member_id: string; amount: number }
+
+export function nameKey(name: string): string {
+  return name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
+}
+
+export function isUniqueViolation(error: unknown): boolean {
+  return error instanceof Error && /UNIQUE constraint failed/i.test(error.message)
+}
+
+export async function countMembers(db: D1Database): Promise<number> {
+  const row = await db.prepare('SELECT COUNT(*) AS n FROM members').first<{ n: number }>()
+  return row?.n ?? 0
+}
+
+export async function countEntries(db: D1Database): Promise<number> {
+  const row = await db.prepare('SELECT COUNT(*) AS n FROM entries').first<{ n: number }>()
+  return row?.n ?? 0
+}
+
+export async function insertMember(db: D1Database, member: Member, createdAt: string): Promise<void> {
+  await db
+    .prepare('INSERT INTO members (id, name, name_key, created_at) VALUES (?, ?, ?, ?)')
+    .bind(member.id, member.name, nameKey(member.name), createdAt)
+    .run()
+}
+
+export async function renameMember(db: D1Database, id: string, name: string): Promise<boolean> {
+  const result = await db
+    .prepare('UPDATE members SET name = ?, name_key = ? WHERE id = ?')
+    .bind(name, nameKey(name), id)
+    .run()
+  return result.meta.changes > 0
+}
+
+export async function existingMemberIds(db: D1Database, ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set()
+  const placeholders = ids.map(() => '?').join(',')
+  const { results } = await db
+    .prepare(`SELECT id FROM members WHERE id IN (${placeholders})`)
+    .bind(...ids)
+    .all<{ id: string }>()
+  return new Set(results.map((row) => row.id))
+}
+
+export async function findEntryCreatedAt(db: D1Database, id: string): Promise<string | null> {
+  const row = await db.prepare('SELECT created_at FROM entries WHERE id = ?').bind(id).first<{ created_at: string }>()
+  return row?.created_at ?? null
+}
+
+function shareStatements(db: D1Database, entry: Entry): D1PreparedStatement[] {
+  if (entry.kind !== 'expense') return []
+  return entry.shares.map((share) =>
+    db
+      .prepare('INSERT INTO entry_shares (entry_id, member_id, amount) VALUES (?, ?, ?)')
+      .bind(entry.id, share.memberId, share.amount),
+  )
+}
+
+function entryValues(entry: Entry) {
+  return entry.kind === 'expense'
+    ? [entry.description, entry.amount, entry.paidBy, null, null, entry.splitMode, entry.date]
+    : [null, entry.amount, null, entry.from, entry.to, null, entry.date]
+}
+
+export async function insertEntry(db: D1Database, entry: Entry): Promise<void> {
+  const insert = db
+    .prepare(
+      `INSERT INTO entries (id, kind, description, amount, paid_by, from_id, to_id, split_mode, date, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(entry.id, entry.kind, ...entryValues(entry), entry.createdAt, entry.updatedAt)
+  await db.batch([insert, ...shareStatements(db, entry)])
+}
+
+export async function replaceEntry(db: D1Database, entry: Entry): Promise<void> {
+  const update = db
+    .prepare(
+      `UPDATE entries SET kind = ?, description = ?, amount = ?, paid_by = ?, from_id = ?, to_id = ?,
+       split_mode = ?, date = ?, updated_at = ? WHERE id = ?`,
+    )
+    .bind(entry.kind, ...entryValues(entry), entry.updatedAt, entry.id)
+  const clear = db.prepare('DELETE FROM entry_shares WHERE entry_id = ?').bind(entry.id)
+  await db.batch([update, clear, ...shareStatements(db, entry)])
+}
+
+export async function deleteEntry(db: D1Database, id: string): Promise<boolean> {
+  const results = await db.batch([
+    db.prepare('DELETE FROM entry_shares WHERE entry_id = ?').bind(id),
+    db.prepare('DELETE FROM entries WHERE id = ?').bind(id),
+  ])
+  return (results[1]?.meta.changes ?? 0) > 0
+}
+
+export async function loadAll(db: D1Database): Promise<{ members: Member[]; entries: Entry[] }> {
+  const [membersResult, entriesResult, sharesResult] = await db.batch([
+    db.prepare('SELECT id, name FROM members ORDER BY created_at, id'),
+    db.prepare('SELECT * FROM entries ORDER BY date DESC, created_at DESC, id DESC'),
+    db.prepare('SELECT entry_id, member_id, amount FROM entry_shares ORDER BY member_id'),
+  ])
+
+  const members = (membersResult!.results as MemberRow[]).map((row) => ({ id: row.id, name: row.name }))
+
+  const sharesByEntry = new Map<string, Share[]>()
+  for (const row of sharesResult!.results as ShareRow[]) {
+    const list = sharesByEntry.get(row.entry_id) ?? []
+    list.push({ memberId: row.member_id, amount: row.amount })
+    sharesByEntry.set(row.entry_id, list)
+  }
+
+  const entries = (entriesResult!.results as EntryRow[]).map((row): Entry => {
+    if (row.kind === 'payment') {
+      return {
+        id: row.id,
+        kind: 'payment',
+        amount: row.amount,
+        from: row.from_id ?? '',
+        to: row.to_id ?? '',
+        date: row.date,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+      }
+    }
+    return {
+      id: row.id,
+      kind: 'expense',
+      description: row.description ?? '',
+      amount: row.amount,
+      paidBy: row.paid_by ?? '',
+      date: row.date,
+      splitMode: row.split_mode ?? 'equal',
+      shares: sharesByEntry.get(row.id) ?? [],
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    }
+  })
+
+  return { members, entries }
+}

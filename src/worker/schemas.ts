@@ -1,0 +1,41 @@
+import { z } from 'zod'
+import { LIMITS } from '../shared/contract'
+
+const id = z.string().min(1).max(64)
+
+const date = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'data no formato AAAA-MM-DD')
+  .refine((value) => {
+    const parsed = new Date(`${value}T00:00:00Z`)
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(value)
+  }, 'data inexistente')
+
+const cents = z.number().int()
+
+export const memberSchema = z.object({ name: z.string() })
+
+const shareSchema = z.object({ memberId: id, amount: cents })
+
+const splitSchema = z.discriminatedUnion('mode', [
+  z.object({ mode: z.literal('equal'), memberIds: z.array(id).max(LIMITS.maxMembers) }),
+  z.object({ mode: z.literal('exact'), shares: z.array(shareSchema).max(LIMITS.maxMembers) }),
+])
+
+export const entrySchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('expense'),
+    description: z.string(),
+    amount: cents,
+    paidBy: id,
+    date,
+    split: splitSchema,
+  }),
+  z.object({
+    kind: z.literal('payment'),
+    amount: cents,
+    from: id,
+    to: id,
+    date,
+  }),
+])
