@@ -3,7 +3,9 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import type { EntryInput, PaymentEntry } from '../../shared/contract'
 import { api } from '../api'
+import { DatePicker } from '../components/DatePicker'
 import { MoneyInput } from '../components/MoneyInput'
+import { Select } from '../components/Select'
 import { Sheet } from '../components/Sheet'
 import { todayIso } from '../format'
 import { closeSheet } from '../router'
@@ -79,31 +81,23 @@ export function AcertoSheet({ entryId, query, fallback }: Props) {
     </div>
   )
 
-  const options = members.map((member) => (
-    <option key={member.id} value={member.id}>
-      {member.id === meId ? `${member.name} (você)` : member.name}
-    </option>
-  ))
+  const options = members.map((member) => ({ value: member.id, label: member.id === meId ? `${member.name} (você)` : member.name }))
 
   return (
     <Sheet title={existing ? 'Editar acerto' : 'Registrar acerto'} onClose={close} footer={footer}>
       <form id="payment-form" onSubmit={(event) => void submit(event)} className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
-          <div>
+          <div className="min-w-0">
             <label htmlFor="payment-from" className="label">
               De
             </label>
-            <select id="payment-from" className="field" value={from} onChange={(event) => setFrom(event.target.value)}>
-              {options}
-            </select>
+            <Select id="payment-from" label="De" value={from} onChange={setFrom} options={options} />
           </div>
-          <div>
+          <div className="min-w-0">
             <label htmlFor="payment-to" className="label">
               Para
             </label>
-            <select id="payment-to" className="field" value={to} onChange={(event) => setTo(event.target.value)}>
-              {options}
-            </select>
+            <Select id="payment-to" label="Para" value={to} onChange={setTo} options={options} />
           </div>
         </div>
         {from !== '' && from === to ? (
@@ -121,7 +115,7 @@ export function AcertoSheet({ entryId, query, fallback }: Props) {
           <label htmlFor="payment-date" className="label">
             Data
           </label>
-          <input id="payment-date" type="date" className="field" value={date} onChange={(event) => setDate(event.target.value || todayIso())} />
+          <DatePicker id="payment-date" label="Data" value={date} onChange={setDate} />
         </div>
       </form>
     </Sheet>

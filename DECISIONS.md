@@ -17,3 +17,4 @@
 - Terceiro modo de divisão "Pesos" (pedido de um amigo): cada pessoa tem um peso inteiro (ex.: dias na casa) e paga `valor * peso / soma`, com os centavos que sobram indo para os maiores restos (desempate por id). Pesos de 0 a 10.000, pelo menos um maior que zero.
 - Pesos ficam em `entry_shares.weight` (migration 0002, só `ADD COLUMN`, sem recriar tabela, para não arriscar dados). A `split_mode` gravada continua `exact`, pois o CHECK original não aceita outro valor; ao ler, partes com peso viram `splitMode: 'weights'`.
 - "Sair" agora limpa também a pessoa escolhida; o botão fica na barra lateral ao lado do nome no desktop e no menu no celular.
+- Seletores nativos (`<select>` e `<input type="date">`) foram trocados por `Select` e `DatePicker` próprios, em popover via portal, no estilo do app e com teclado (setas, Enter, Esc). Sem biblioteca de componentes, mantendo a decisão original; o campo de data nativo também estourava a largura no celular.

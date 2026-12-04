@@ -7,7 +7,9 @@ import { formatBRL } from '../../shared/money'
 import { checkExact, checkWeights, splitEqual, splitWeighted, sumShares } from '../../shared/split'
 import { api } from '../api'
 import { Avatar } from '../components/Avatar'
+import { DatePicker } from '../components/DatePicker'
 import { MoneyInput } from '../components/MoneyInput'
+import { Select } from '../components/Select'
 import { Sheet } from '../components/Sheet'
 import { todayIso } from '../format'
 import { closeSheet } from '../router'
@@ -219,23 +221,23 @@ export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fa
           />
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <div>
+          <div className="min-w-0">
             <label htmlFor="expense-paid-by" className="label">
               Pago por
             </label>
-            <select id="expense-paid-by" className="field" value={paidBy} onChange={(event) => setPaidBy(event.target.value)}>
-              {members.map((member) => (
-                <option key={member.id} value={member.id}>
-                  {member.id === meId ? `${member.name} (você)` : member.name}
-                </option>
-              ))}
-            </select>
+            <Select
+              id="expense-paid-by"
+              label="Pago por"
+              value={paidBy}
+              onChange={setPaidBy}
+              options={members.map((member) => ({ value: member.id, label: member.id === meId ? `${member.name} (você)` : member.name }))}
+            />
           </div>
-          <div>
+          <div className="min-w-0">
             <label htmlFor="expense-date" className="label">
               Data
             </label>
-            <input id="expense-date" type="date" className="field" value={date} onChange={(event) => setDate(event.target.value || todayIso())} />
+            <DatePicker id="expense-date" label="Data" value={date} onChange={setDate} />
           </div>
         </div>
 
