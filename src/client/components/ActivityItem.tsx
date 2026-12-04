@@ -39,7 +39,7 @@ export function ActivityItem({ entry, names, meId, onOpen }: Props) {
     <button
       type="button"
       onClick={() => onOpen(entry)}
-      className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-ink/[0.03]"
+      className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left hover:bg-ink/[0.03]"
     >
       <span
         className={`inline-flex size-10 shrink-0 items-center justify-center rounded-xl ${

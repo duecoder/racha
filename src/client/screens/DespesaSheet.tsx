@@ -21,7 +21,7 @@ function Segmented({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => v
       role="radio"
       aria-checked={mode === value}
       onClick={() => onChange(value)}
-      className={`min-h-11 flex-1 rounded-lg text-[15px] font-semibold transition-colors ${
+      className={`min-h-11 flex-1 rounded-lg text-[15px] font-semibold ${
         mode === value ? 'bg-surface text-brand shadow-sm' : 'text-muted hover:text-ink'
       }`}
     >
