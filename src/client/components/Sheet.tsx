@@ -21,8 +21,9 @@ export function Sheet({ title, onClose, children, footer }: Props) {
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
 
-    const first = panelRef.current?.querySelector<HTMLElement>(FOCUSABLE)
-    first?.focus({ preventScroll: true })
+    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      panelRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus({ preventScroll: true })
+    }
 
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onCloseRef.current()
