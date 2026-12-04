@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { api } from '../api'
 import { Avatar } from '../components/Avatar'
+import { Logo } from '../components/Logo'
 import { useApp } from '../store'
 
 export function IdentityPicker({ onPicked }: { onPicked: () => void }) {
@@ -77,9 +78,10 @@ export function IdentityScreen() {
   return (
     <div className="flex min-h-dvh items-center justify-center px-4 py-8">
       <div className="w-full max-w-sm space-y-5">
-        <div className="text-center">
-          <h1 className="text-2xl font-bold">Quem é você?</h1>
-          <p className="mt-1 text-sm text-muted">Toque no seu nome ou adicione um novo.</p>
+        <div className="flex flex-col items-center text-center">
+          <Logo size={48} />
+          <h1 className="mt-3 text-2xl font-bold">Quem é você?</h1>
+          <p className="mt-1 text-sm text-muted">Toque no seu nome ou adicione um novo. Depois não dá para trocar.</p>
         </div>
         <IdentityPicker onPicked={() => undefined} />
       </div>

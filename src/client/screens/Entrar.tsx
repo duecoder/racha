@@ -1,6 +1,7 @@
 import { KeyRound } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import { Logo } from '../components/Logo'
 import { useApp } from '../store'
 
 export function Entrar() {
@@ -16,7 +17,7 @@ export function Entrar() {
     <div className="flex min-h-dvh items-center justify-center px-4 py-8">
       <form onSubmit={submit} className="card w-full max-w-sm space-y-4 p-6 shadow-sm">
         <div className="flex flex-col items-center gap-2 text-center">
-          <span className="inline-flex size-14 items-center justify-center rounded-2xl bg-brand text-2xl font-bold text-white">R</span>
+          <Logo size={64} />
           <h1 className="text-2xl font-bold">Racha</h1>
           <p className="text-sm text-muted">Digite o código de acesso para entrar no grupo.</p>
         </div>
