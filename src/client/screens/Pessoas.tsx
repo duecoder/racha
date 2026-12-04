@@ -1,0 +1,132 @@
+import { Check, Plus, X } from 'lucide-react'
+import { useState } from 'react'
+import type { FormEvent } from 'react'
+import { api } from '../api'
+import { Avatar } from '../components/Avatar'
+import { ListSkeleton } from '../components/Skeleton'
+import { formatBRL } from '../../shared/money'
+import { useApp } from '../store'
+
+function RenameRow({ id, name, onDone }: { id: string; name: string; onDone: () => void }) {
+  const { mutate } = useApp()
+  const [value, setValue] = useState(name)
+  const [saving, setSaving] = useState(false)
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    const clean = value.trim()
+    if (!clean || saving) return
+    if (clean === name) {
+      onDone()
+      return
+    }
+    setSaving(true)
+    const result = await mutate(() => api.renameMember(id, clean), () => void submit(event))
+    setSaving(false)
+    if (result) onDone()
+  }
+
+  return (
+    <form onSubmit={(event) => void submit(event)} className="flex min-w-0 flex-1 items-center gap-1">
+      <input
+        className="field min-w-0 flex-1"
+        value={value}
+        maxLength={40}
+        autoFocus
+        aria-label="Novo nome"
+        onChange={(event) => setValue(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.stopPropagation()
+            onDone()
+          }
+        }}
+      />
+      <button type="submit" className="icon-btn text-positive hover:bg-positive/10" aria-label="Salvar nome" disabled={saving}>
+        <Check size={20} />
+      </button>
+      <button type="button" className="icon-btn text-muted hover:bg-ink/5" aria-label="Cancelar" onClick={onDone}>
+        <X size={20} />
+      </button>
+    </form>
+  )
+}
+
+export function Pessoas() {
+  const { state, mutate, meId } = useApp()
+  const [editing, setEditing] = useState<string | null>(null)
+  const [name, setName] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  if (!state) return <ListSkeleton />
+
+  const add = async (event: FormEvent) => {
+    event.preventDefault()
+    const clean = name.trim()
+    if (!clean || saving) return
+    setSaving(true)
+    const member = await mutate(() => api.addMember(clean), () => void add(event))
+    setSaving(false)
+    if (member) setName('')
+  }
+
+  return (
+    <div className="space-y-4">
+      <form onSubmit={(event) => void add(event)} className="card flex gap-2 p-3">
+        <label htmlFor="add-person" className="sr-only">
+          Nome da nova pessoa
+        </label>
+        <input
+          id="add-person"
+          className="field flex-1"
+          placeholder="Adicionar pessoa"
+          value={name}
+          maxLength={40}
+          enterKeyHint="done"
+          autoComplete="off"
+          onChange={(event) => setName(event.target.value)}
+        />
+        <button type="submit" className="btn-primary shrink-0" disabled={saving || !name.trim()}>
+          <Plus size={18} /> Adicionar
+        </button>
+      </form>
+
+      <ul className="card divide-y divide-line overflow-hidden">
+        {state.members.map((member) => {
+          const balance = state.balances.find((item) => item.memberId === member.id)
+          const net = balance?.net ?? 0
+          const tone = net > 0 ? 'text-positive' : net < 0 ? 'text-negative' : 'text-muted'
+          return (
+            <li key={member.id} className="flex min-h-16 items-center gap-3 px-4 py-3 lg:px-6">
+              <Avatar name={member.name} />
+              {editing === member.id ? (
+                <RenameRow id={member.id} name={member.name} onDone={() => setEditing(null)} />
+              ) : (
+                <>
+                  <div className="min-w-0 flex-1">
+                    <button
+                      type="button"
+                      className="-mx-2 block min-h-8 max-w-full truncate rounded-lg px-2 text-left font-medium hover:bg-ink/5"
+                      onClick={() => setEditing(member.id)}
+                      aria-label={`Renomear ${member.name}`}
+                    >
+                      {member.name}
+                      {member.id === meId ? <span className="ml-2 text-xs font-normal text-brand">você</span> : null}
+                    </button>
+                    <p className="text-xs text-muted">
+                      Pagou {formatBRL(balance?.paidExpenses ?? 0)} · Consumiu {formatBRL(balance?.consumedExpenses ?? 0)}
+                    </p>
+                  </div>
+                  <div className={`shrink-0 text-right font-semibold ${tone}`}>
+                    {net > 0 ? '+' : net < 0 ? '−' : ''}
+                    {formatBRL(Math.abs(net))}
+                  </div>
+                </>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
