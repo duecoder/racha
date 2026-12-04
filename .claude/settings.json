@@ -1,0 +1,23 @@
+{
+  "extraKnownMarketplaces": {
+    "cloudflare": {
+      "source": { "source": "github", "repo": "cloudflare/skills" }
+    }
+  },
+  "enabledPlugins": {
+    "cloudflare@cloudflare": true
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash -c 'cd \"$CLAUDE_PROJECT_DIR\" && (command -v pnpm >/dev/null 2>&1 || corepack enable) && pnpm install --frozen-lockfile --prefer-offline'"
+          }
+        ]
+      }
+    ]
+  }
+}
