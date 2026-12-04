@@ -7,6 +7,7 @@ export async function resetDb(): Promise<void> {
     env.DB.prepare('DELETE FROM entry_shares'),
     env.DB.prepare('DELETE FROM entries'),
     env.DB.prepare('DELETE FROM members'),
+    env.DB.prepare('DELETE FROM auth_attempts'),
   ])
 }
 
