@@ -1,0 +1,273 @@
+import { Trash2 } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import type { FormEvent } from 'react'
+import type { EntryInput, ExpenseEntry } from '../../shared/contract'
+import { formatBRL } from '../../shared/money'
+import { checkExact, splitEqual, sumShares } from '../../shared/split'
+import { api } from '../api'
+import { Avatar } from '../components/Avatar'
+import { MoneyInput } from '../components/MoneyInput'
+import { Sheet } from '../components/Sheet'
+import { todayIso } from '../format'
+import { closeSheet } from '../router'
+import { useApp } from '../store'
+
+type Mode = 'equal' | 'exact'
+
+function Segmented({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => void }) {
+  const option = (value: Mode, label: string) => (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={mode === value}
+      onClick={() => onChange(value)}
+      className={`min-h-11 flex-1 rounded-lg text-[15px] font-semibold transition-colors ${
+        mode === value ? 'bg-surface text-brand shadow-sm' : 'text-muted hover:text-ink'
+      }`}
+    >
+      {label}
+    </button>
+  )
+  return (
+    <div role="radiogroup" aria-label="Tipo de divisão" className="flex gap-1 rounded-xl bg-ink/6 p-1">
+      {option('equal', 'Igual')}
+      {option('exact', 'Valores')}
+    </div>
+  )
+}
+
+export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fallback: string }) {
+  const { state, meId, mutate } = useApp()
+  const existing = useMemo(() => {
+    const found = state?.entries.find((entry) => entry.id === entryId)
+    return found?.kind === 'expense' ? (found as ExpenseEntry) : null
+  }, [state, entryId])
+
+  const members = state?.members ?? []
+  const close = () => closeSheet(fallback)
+
+  const [description, setDescription] = useState(existing?.description ?? '')
+  const [amount, setAmount] = useState(existing?.amount ?? 0)
+  const [paidBy, setPaidBy] = useState(existing?.paidBy ?? meId ?? members[0]?.id ?? '')
+  const [date, setDate] = useState(existing?.date ?? todayIso())
+  const [mode, setMode] = useState<Mode>(existing?.splitMode ?? 'equal')
+  const [selected, setSelected] = useState<Set<string>>(
+    () => new Set(existing ? existing.shares.map((share) => share.memberId) : members.map((member) => member.id)),
+  )
+  const [exact, setExact] = useState<Record<string, number>>(() =>
+    existing?.splitMode === 'exact' ? Object.fromEntries(existing.shares.map((share) => [share.memberId, share.amount])) : {},
+  )
+  const [saving, setSaving] = useState(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+
+  const selectedIds = members.filter((member) => selected.has(member.id)).map((member) => member.id)
+  const equalShares = splitEqual(amount, selectedIds)
+  const exactShares = members.map((member) => ({ memberId: member.id, amount: exact[member.id] ?? 0 }))
+  const exactCheck = checkExact(amount, exactShares)
+  const difference = amount - sumShares(exactShares)
+
+  const valid =
+    description.trim().length > 0 &&
+    amount >= 1 &&
+    paidBy !== '' &&
+    (mode === 'equal' ? selectedIds.length > 0 : exactCheck.ok)
+
+  const changeMode = (next: Mode) => {
+    if (next === 'exact' && mode === 'equal' && sumShares(exactShares) === 0 && selectedIds.length > 0) {
+      setExact(Object.fromEntries(equalShares.map((share) => [share.memberId, share.amount])))
+    }
+    setMode(next)
+  }
+
+  const toggle = (id: string) => {
+    setSelected((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const submit = async (event?: FormEvent) => {
+    event?.preventDefault()
+    if (!valid || saving) return
+    const input: EntryInput = {
+      kind: 'expense',
+      description: description.trim(),
+      amount,
+      paidBy,
+      date,
+      split:
+        mode === 'equal'
+          ? { mode: 'equal', memberIds: selectedIds }
+          : { mode: 'exact', shares: exactShares.filter((share) => share.amount > 0) },
+    }
+    setSaving(true)
+    const result = await mutate(
+      () => (existing ? api.updateEntry(existing.id, input) : api.createEntry(input)),
+      () => void submit(),
+    )
+    setSaving(false)
+    if (result) close()
+  }
+
+  const remove = async () => {
+    if (!existing || saving) return
+    setSaving(true)
+    const result = await mutate(
+      async () => {
+        await api.deleteEntry(existing.id)
+        return true
+      },
+      () => void remove(),
+    )
+    setSaving(false)
+    if (result) close()
+  }
+
+  const perPerson = (() => {
+    if (equalShares.length === 0 || amount === 0) return null
+    const values = [...new Set(equalShares.map((share) => share.amount))].sort((a, b) => b - a)
+    return values.map(formatBRL).join(' ou ')
+  })()
+
+  let footerNote: string | null = null
+  let footerTone = 'text-muted'
+  if (mode === 'exact' && amount > 0) {
+    if (difference > 0) footerNote = `Faltam ${formatBRL(difference)}`
+    else if (difference < 0) footerNote = `Passou ${formatBRL(-difference)}`
+    else footerNote = 'Fechou'
+    footerTone = difference === 0 ? 'text-positive' : 'text-negative'
+  }
+
+  const footer = confirmingDelete ? (
+    <div className="flex items-center gap-2">
+      <p className="flex-1 text-sm font-medium">Excluir esta despesa?</p>
+      <button type="button" className="btn-ghost" onClick={() => setConfirmingDelete(false)}>
+        Cancelar
+      </button>
+      <button type="button" className="btn bg-negative text-white hover:bg-negative/90" onClick={() => void remove()} disabled={saving}>
+        Excluir
+      </button>
+    </div>
+  ) : (
+    <div className="space-y-2">
+      {footerNote ? (
+        <p className={`text-center text-sm font-semibold ${footerTone}`} aria-live="polite">
+          {footerNote}
+        </p>
+      ) : null}
+      <div className="flex items-center gap-2">
+        {existing ? (
+          <button type="button" className="btn-danger" onClick={() => setConfirmingDelete(true)}>
+            <Trash2 size={18} /> Excluir
+          </button>
+        ) : null}
+        <button type="submit" form="expense-form" className="btn-primary flex-1" disabled={!valid || saving}>
+          {saving ? 'Salvando...' : 'Salvar'}
+        </button>
+      </div>
+    </div>
+  )
+
+  return (
+    <Sheet title={existing ? 'Editar despesa' : 'Nova despesa'} onClose={close} footer={footer}>
+      <form id="expense-form" onSubmit={(event) => void submit(event)} className="space-y-4">
+        <div>
+          <label htmlFor="expense-amount" className="label">
+            Valor
+          </label>
+          <MoneyInput id="expense-amount" label="Valor da despesa" value={amount} onChange={setAmount} large />
+        </div>
+        <div>
+          <label htmlFor="expense-description" className="label">
+            Descrição
+          </label>
+          <input
+            id="expense-description"
+            className="field"
+            value={description}
+            maxLength={80}
+            enterKeyHint="next"
+            autoComplete="off"
+            placeholder="Ex.: Mercado"
+            onChange={(event) => setDescription(event.target.value)}
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="expense-paid-by" className="label">
+              Pago por
+            </label>
+            <select id="expense-paid-by" className="field" value={paidBy} onChange={(event) => setPaidBy(event.target.value)}>
+              {members.map((member) => (
+                <option key={member.id} value={member.id}>
+                  {member.id === meId ? `${member.name} (você)` : member.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="expense-date" className="label">
+              Data
+            </label>
+            <input id="expense-date" type="date" className="field" value={date} onChange={(event) => setDate(event.target.value || todayIso())} />
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          <span className="label">Dividir</span>
+          <Segmented mode={mode} onChange={changeMode} />
+          {mode === 'equal' ? (
+            <div className="space-y-2">
+              <ul className="card divide-y divide-line overflow-hidden">
+                {members.map((member) => (
+                  <li key={member.id}>
+                    <label className="flex min-h-12 cursor-pointer items-center gap-3 px-3 hover:bg-ink/[0.03]">
+                      <input
+                        type="checkbox"
+                        className="size-5 accent-[#5B4BDB]"
+                        checked={selected.has(member.id)}
+                        onChange={() => toggle(member.id)}
+                      />
+                      <Avatar name={member.name} size={32} />
+                      <span className="flex-1">{member.name}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              <div className="flex items-center justify-between text-sm">
+                <button
+                  type="button"
+                  className="min-h-11 font-semibold text-brand"
+                  onClick={() => setSelected(new Set(selected.size === members.length ? [] : members.map((member) => member.id)))}
+                >
+                  {selected.size === members.length ? 'Desmarcar todos' : 'Marcar todos'}
+                </button>
+                <span className="text-muted" aria-live="polite">
+                  {perPerson ? `${perPerson} por pessoa` : selectedIds.length === 0 ? 'Marque alguém' : ''}
+                </span>
+              </div>
+            </div>
+          ) : (
+            <ul className="card divide-y divide-line overflow-hidden">
+              {members.map((member) => (
+                <li key={member.id} className="flex min-h-14 items-center gap-3 px-3 py-1.5">
+                  <Avatar name={member.name} size={32} />
+                  <span className="min-w-0 flex-1 truncate">{member.name}</span>
+                  <div className="w-36 shrink-0">
+                    <MoneyInput
+                      label={`Parte de ${member.name}`}
+                      value={exact[member.id] ?? 0}
+                      onChange={(cents) => setExact((current) => ({ ...current, [member.id]: cents }))}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </form>
+    </Sheet>
+  )
+}
