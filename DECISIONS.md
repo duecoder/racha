@@ -18,3 +18,4 @@
 - Pesos ficam em `entry_shares.weight` (migration 0002, só `ADD COLUMN`, sem recriar tabela, para não arriscar dados). A `split_mode` gravada continua `exact`, pois o CHECK original não aceita outro valor; ao ler, partes com peso viram `splitMode: 'weights'`.
 - "Sair" agora limpa também a pessoa escolhida; o botão fica na barra lateral ao lado do nome no desktop e no menu no celular.
 - Seletores nativos (`<select>` e `<input type="date">`) foram trocados por `Select` e `DatePicker` próprios, em popover via portal, no estilo do app e com teclado (setas, Enter, Esc). Sem biblioteca de componentes, mantendo a decisão original; o campo de data nativo também estourava a largura no celular.
+- Fluxo de deploy validado em 2026-12-04: PR com `ci.yml` verde e merge em `main` disparando `deploy.yml` (typecheck, testes, build, migrations D1 e `wrangler deploy`).
