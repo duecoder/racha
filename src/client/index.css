@@ -1,18 +1,18 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-brand: #7360a6;
-  --color-brand-dark: #614f92;
-  --color-brand-soft: #2b2542;
-  --color-brand-text: #b8a8e8;
-  --color-positive: #4cd49a;
-  --color-negative: #ff8570;
-  --color-negative-solid: #c4432f;
-  --color-bg: #14131c;
-  --color-surface: #1e1c2a;
-  --color-ink: #ecebf4;
-  --color-muted: #9c99b0;
-  --color-line: #302e42;
+  --color-brand: #820ad1;
+  --color-brand-dark: #6b08ab;
+  --color-brand-soft: #2a1340;
+  --color-brand-text: #c48cf5;
+  --color-positive: #3ddc97;
+  --color-negative: #ff6b6b;
+  --color-negative-solid: #c93a3a;
+  --color-bg: #0e0e10;
+  --color-surface: #19191d;
+  --color-ink: #f4f4f6;
+  --color-muted: #9a9aa5;
+  --color-line: #2a2a31;
   --radius-card: 14px;
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
@@ -54,7 +54,7 @@
   @apply btn bg-brand text-white hover:bg-brand-dark;
 }
 @utility btn-soft {
-  @apply btn bg-brand-soft text-brand-text hover:bg-[#352d54];
+  @apply btn bg-brand-soft text-brand-text hover:bg-[#381a58];
 }
 @utility btn-ghost {
   @apply btn text-ink hover:bg-ink/5;

@@ -144,7 +144,7 @@ export function Layout({ activeTab, children }: Props) {
           </button>
           <button
             type="button"
-            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl bg-white/15 px-3 text-[15px] font-semibold hover:bg-white/25 lg:bg-brand-soft lg:text-brand-text lg:hover:bg-[#352d54]"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl bg-white/15 px-3 text-[15px] font-semibold hover:bg-white/25 lg:bg-brand-soft lg:text-brand-text lg:hover:bg-[#381a58]"
             onClick={() => void invite()}
             aria-label="Convidar"
           >
