@@ -1,13 +1,15 @@
-export type ErrorStatus = 400 | 401 | 404 | 409 | 413 | 422 | 500 | 503
+export type ErrorStatus = 400 | 401 | 404 | 409 | 413 | 429 | 422 | 500 | 503
 
 export class HttpError extends Error {
   readonly status: ErrorStatus
   readonly code: string
+  readonly retryAfter: number | undefined
 
-  constructor(status: ErrorStatus, code: string, message: string) {
+  constructor(status: ErrorStatus, code: string, message: string, retryAfter?: number) {
     super(message)
     this.status = status
     this.code = code
+    this.retryAfter = retryAfter
   }
 }
 

@@ -102,6 +102,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       if (error instanceof ApiFailure && error.status === 401) {
         lock(invite ? 'O código do convite não é válido.' : 'O código mudou, digite o novo.')
+      } else if (error instanceof ApiFailure && error.status === 429) {
+        lock(error.message)
       } else if (error instanceof ApiFailure && error.status === 503) {
         lock('O servidor ainda não foi configurado.')
       } else {

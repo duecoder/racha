@@ -142,6 +142,7 @@ app.notFound((c) => c.json(errorBody('not_found', 'Rota não encontrada'), 404))
 
 app.onError((error, c) => {
   if (error instanceof HttpError) {
+    if (error.retryAfter !== undefined) c.header('Retry-After', String(error.retryAfter))
     return c.json(errorBody(error.code, error.message), error.status)
   }
   if (error instanceof HTTPException) {

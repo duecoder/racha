@@ -57,3 +57,72 @@ describe('request handling', () => {
     expect(((await shape.json()) as { error: { code: string } }).error.code).toBe('invalid_request')
   })
 })
+
+describe('attempt limit', () => {
+  const wrong = () => api('/state', {}, 'errada')
+
+  async function failures(): Promise<number> {
+    const row = await env.DB.prepare('SELECT failures FROM auth_attempts').first<{ failures: number }>()
+    return row?.failures ?? 0
+  }
+
+  it('locks the client for two hours after five wrong codes', async () => {
+    for (let i = 0; i < 4; i++) expect((await wrong()).status).toBe(401)
+    const fifth = await wrong()
+    expect(fifth.status).toBe(429)
+    expect(Number(fifth.headers.get('Retry-After'))).toBeGreaterThan(7190)
+    expect(((await fifth.json()) as { error: { code: string } }).error.code).toBe('too_many_attempts')
+  })
+
+  it('refuses even the right code while locked, without counting further', async () => {
+    for (let i = 0; i < 5; i++) await wrong()
+    expect((await api('/state', {}, KEY)).status).toBe(429)
+    expect((await wrong()).status).toBe(429)
+    expect(await failures()).toBe(5)
+  })
+
+  it('does not count requests with no code', async () => {
+    for (let i = 0; i < 8; i++) expect((await api('/state', {}, null)).status).toBe(401)
+    expect(await failures()).toBe(0)
+    expect((await api('/state', {}, '')).status).toBe(401)
+    expect(await failures()).toBe(0)
+  })
+
+  it('clears the failures after a right code', async () => {
+    for (let i = 0; i < 3; i++) await wrong()
+    expect(await failures()).toBe(3)
+    expect((await api('/state', {}, KEY)).status).toBe(200)
+    expect(await failures()).toBe(0)
+    for (let i = 0; i < 4; i++) expect((await wrong()).status).toBe(401)
+  })
+
+  it('unlocks once the lockout has passed and starts counting again', async () => {
+    for (let i = 0; i < 5; i++) await wrong()
+    await env.DB.prepare('UPDATE auth_attempts SET locked_until = locked_until - 7201, window_start = window_start - 7201').run()
+    expect((await api('/state', {}, KEY)).status).toBe(200)
+    for (let i = 0; i < 5; i++) await wrong()
+    await env.DB.prepare('UPDATE auth_attempts SET locked_until = locked_until - 7201, window_start = window_start - 7201').run()
+    expect((await wrong()).status).toBe(401)
+    expect(await failures()).toBe(1)
+  })
+
+  it('forgets old failures outside the window', async () => {
+    for (let i = 0; i < 4; i++) await wrong()
+    await env.DB.prepare('UPDATE auth_attempts SET window_start = window_start - 7201').run()
+    expect((await wrong()).status).toBe(401)
+    expect(await failures()).toBe(1)
+  })
+
+  it('tracks each client separately', async () => {
+    const from = (ip: string) => api('/state', { headers: { 'CF-Connecting-IP': ip } }, 'errada')
+    for (let i = 0; i < 5; i++) await from('203.0.113.7')
+    expect((await from('203.0.113.7')).status).toBe(429)
+    expect((await from('203.0.113.8')).status).toBe(401)
+  })
+
+  it('stores only a hash of the address', async () => {
+    await api('/state', { headers: { 'CF-Connecting-IP': '203.0.113.9' } }, 'errada')
+    const row = await env.DB.prepare('SELECT client FROM auth_attempts').first<{ client: string }>()
+    expect(row?.client).toMatch(/^[0-9a-f]{32}$/)
+  })
+})
