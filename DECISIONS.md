@@ -14,3 +14,6 @@
 - Sem transições fora de sheet, drawer, modal e toast; skeleton e ícone de atualizar não animam.
 - Limites do plano gratuito conferidos na doc da Cloudflare em 2026-12-04 (ver README).
 - O E2E local rodou com um código de teste passado só pelo ambiente do processo (`CLOUDFLARE_INCLUDE_PROCESS_ENV`), sem gravar `.dev.vars`.
+- Terceiro modo de divisão "Pesos" (pedido de um amigo): cada pessoa tem um peso inteiro (ex.: dias na casa) e paga `valor * peso / soma`, com os centavos que sobram indo para os maiores restos (desempate por id). Pesos de 0 a 10.000, pelo menos um maior que zero.
+- Pesos ficam em `entry_shares.weight` (migration 0002, só `ADD COLUMN`, sem recriar tabela, para não arriscar dados). A `split_mode` gravada continua `exact`, pois o CHECK original não aceita outro valor; ao ler, partes com peso viram `splitMode: 'weights'`.
+- "Sair" agora limpa também a pessoa escolhida; o botão fica na barra lateral ao lado do nome no desktop e no menu no celular.

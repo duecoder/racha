@@ -1,9 +1,10 @@
-import { Trash2 } from 'lucide-react'
+import { Minus, Plus, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
+import { LIMITS } from '../../shared/contract'
 import type { EntryInput, ExpenseEntry } from '../../shared/contract'
 import { formatBRL } from '../../shared/money'
-import { checkExact, splitEqual, sumShares } from '../../shared/split'
+import { checkExact, checkWeights, splitEqual, splitWeighted, sumShares } from '../../shared/split'
 import { api } from '../api'
 import { Avatar } from '../components/Avatar'
 import { MoneyInput } from '../components/MoneyInput'
@@ -12,7 +13,7 @@ import { todayIso } from '../format'
 import { closeSheet } from '../router'
 import { useApp } from '../store'
 
-type Mode = 'equal' | 'exact'
+type Mode = 'equal' | 'exact' | 'weights'
 
 function Segmented({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => void }) {
   const option = (value: Mode, label: string) => (
@@ -32,6 +33,7 @@ function Segmented({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => v
     <div role="radiogroup" aria-label="Tipo de divisão" className="flex gap-1 rounded-xl bg-ink/10 p-1">
       {option('equal', 'Igual')}
       {option('exact', 'Valores')}
+      {option('weights', 'Pesos')}
     </div>
   )
 }
@@ -57,6 +59,11 @@ export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fa
   const [exact, setExact] = useState<Record<string, number>>(() =>
     existing?.splitMode === 'exact' ? Object.fromEntries(existing.shares.map((share) => [share.memberId, share.amount])) : {},
   )
+  const [weights, setWeights] = useState<Record<string, number>>(() =>
+    existing?.splitMode === 'weights'
+      ? Object.fromEntries(existing.shares.map((share) => [share.memberId, share.weight ?? 0]))
+      : {},
+  )
   const [saving, setSaving] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
 
@@ -65,18 +72,29 @@ export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fa
   const exactShares = members.map((member) => ({ memberId: member.id, amount: exact[member.id] ?? 0 }))
   const exactCheck = checkExact(amount, exactShares)
   const difference = amount - sumShares(exactShares)
+  const weightEntries = members.map((member) => ({ memberId: member.id, weight: weights[member.id] ?? 0 }))
+  const weightCheck = checkWeights(weightEntries)
+  const weightShares = splitWeighted(amount, weightEntries)
+  const weightTotal = weightEntries.reduce((sum, item) => sum + item.weight, 0)
 
   const valid =
     description.trim().length > 0 &&
     amount >= 1 &&
     paidBy !== '' &&
-    (mode === 'equal' ? selectedIds.length > 0 : exactCheck.ok)
+    (mode === 'equal' ? selectedIds.length > 0 : mode === 'weights' ? weightCheck.ok : exactCheck.ok)
 
   const changeMode = (next: Mode) => {
     if (next === 'exact' && mode === 'equal' && sumShares(exactShares) === 0 && selectedIds.length > 0) {
       setExact(Object.fromEntries(equalShares.map((share) => [share.memberId, share.amount])))
     }
+    if (next === 'weights' && weightTotal === 0) {
+      setWeights(Object.fromEntries(members.map((member) => [member.id, 1])))
+    }
     setMode(next)
+  }
+
+  const setWeight = (id: string, value: number) => {
+    setWeights((current) => ({ ...current, [id]: Math.max(0, Math.min(LIMITS.weightMax, value)) }))
   }
 
   const toggle = (id: string) => {
@@ -100,7 +118,9 @@ export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fa
       split:
         mode === 'equal'
           ? { mode: 'equal', memberIds: selectedIds }
-          : { mode: 'exact', shares: exactShares.filter((share) => share.amount > 0) },
+          : mode === 'weights'
+            ? { mode: 'weights', weights: weightEntries.filter((item) => item.weight > 0) }
+            : { mode: 'exact', shares: exactShares.filter((share) => share.amount > 0) },
     }
     setSaving(true)
     const result = await mutate(
@@ -138,6 +158,10 @@ export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fa
     else if (difference < 0) footerNote = `Passou ${formatBRL(-difference)}`
     else footerNote = 'Fechou'
     footerTone = difference === 0 ? 'text-positive' : 'text-negative'
+  }
+
+  if (mode === 'weights' && weightTotal > 0) {
+    footerNote = `${weightTotal} ${weightTotal === 1 ? 'peso' : 'pesos'} no total`
   }
 
   const footer = confirmingDelete ? (
@@ -248,6 +272,52 @@ export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fa
                   {perPerson ? `${perPerson} por pessoa` : selectedIds.length === 0 ? 'Marque alguém' : ''}
                 </span>
               </div>
+            </div>
+          ) : mode === 'weights' ? (
+            <div className="space-y-2">
+              <p className="text-sm text-muted">Cada pessoa paga em proporção ao peso. Ex.: o número de dias na casa.</p>
+              <ul className="card divide-y divide-line overflow-hidden">
+                {members.map((member) => {
+                  const weight = weights[member.id] ?? 0
+                  const share = weightShares.find((item) => item.memberId === member.id)
+                  return (
+                    <li key={member.id} className="flex min-h-14 items-center gap-3 px-3 py-1.5">
+                      <Avatar name={member.name} size={32} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate">{member.name}</span>
+                        <span className="block text-xs text-muted">{share && amount > 0 ? formatBRL(share.amount) : '—'}</span>
+                      </span>
+                      <div className="flex shrink-0 items-center">
+                        <button
+                          type="button"
+                          className="icon-btn text-muted hover:bg-ink/5"
+                          aria-label={`Diminuir peso de ${member.name}`}
+                          onClick={() => setWeight(member.id, weight - 1)}
+                        >
+                          <Minus size={18} />
+                        </button>
+                        <input
+                          aria-label={`Peso de ${member.name}`}
+                          inputMode="numeric"
+                          enterKeyHint="next"
+                          autoComplete="off"
+                          className="field w-14 px-1 text-center"
+                          value={weight}
+                          onChange={(event) => setWeight(member.id, Number(event.target.value.replace(/\D/g, '').slice(0, 5)))}
+                        />
+                        <button
+                          type="button"
+                          className="icon-btn text-muted hover:bg-ink/5"
+                          aria-label={`Aumentar peso de ${member.name}`}
+                          onClick={() => setWeight(member.id, weight + 1)}
+                        >
+                          <Plus size={18} />
+                        </button>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
             </div>
           ) : (
             <ul className="card divide-y divide-line overflow-hidden">
