@@ -1,0 +1,86 @@
+export type Member = { id: string; name: string }
+
+export type Share = { memberId: string; amount: number }
+
+export type SplitInput =
+  | { mode: 'equal'; memberIds: string[] }
+  | { mode: 'exact'; shares: Share[] }
+
+export type ExpenseInput = {
+  kind: 'expense'
+  description: string
+  amount: number
+  paidBy: string
+  date: string
+  split: SplitInput
+}
+
+export type PaymentInput = {
+  kind: 'payment'
+  amount: number
+  from: string
+  to: string
+  date: string
+}
+
+export type EntryInput = ExpenseInput | PaymentInput
+
+export type ExpenseEntry = {
+  id: string
+  kind: 'expense'
+  description: string
+  amount: number
+  paidBy: string
+  date: string
+  splitMode: 'equal' | 'exact'
+  shares: Share[]
+  createdAt: string
+  updatedAt: string
+}
+
+export type PaymentEntry = {
+  id: string
+  kind: 'payment'
+  amount: number
+  from: string
+  to: string
+  date: string
+  createdAt: string
+  updatedAt: string
+}
+
+export type Entry = ExpenseEntry | PaymentEntry
+
+export type MemberBalance = {
+  memberId: string
+  paid: number
+  consumed: number
+  net: number
+  paidExpenses: number
+  consumedExpenses: number
+}
+
+export type Transfer = { from: string; to: string; amount: number }
+
+export type GroupState = {
+  groupName: string
+  currency: 'BRL'
+  members: Member[]
+  entries: Entry[]
+  balances: MemberBalance[]
+  settlements: Transfer[]
+  totalSpent: number
+}
+
+export type ApiError = { error: { code: string; message: string } }
+
+export const LIMITS = {
+  nameMax: 40,
+  descriptionMax: 80,
+  amountMin: 1,
+  amountMax: 100_000_000,
+  maxMembers: 30,
+  maxEntries: 2000,
+  bodyMaxBytes: 16 * 1024,
+  keyMinLength: 6,
+} as const
