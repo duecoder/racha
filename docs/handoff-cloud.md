@@ -5,7 +5,7 @@ Gerado em 2026-12-04 a partir da sessão local. Nenhum valor de secret está nes
 ## 1. Resumo
 
 - Auditoria do setup atual do Racha (Cloudflare Workers + D1).
-- Repo preparado para a nuvem: Wrangler fixado, `CLAUDE.md`, MCP de projeto (`.mcp.json`), plugin Cloudflare declarado, hook `SessionStart` para instalar dependências.
+- Repo preparado para a nuvem: Wrangler fixado, `CLAUDE.md`, plugin Cloudflare declarado (traz o MCP), hook `SessionStart` para instalar dependências.
 - CI/CD por GitHub Actions: `ci.yml` em PR e `deploy.yml` no push para `main`.
 - Nada foi feito em produção: sem deploy, sem migration remota, sem mexer em secrets.
 - PR: branch `chore/cloud-ready-ci` (o link está na resposta da sessão).
@@ -41,7 +41,7 @@ Por quê: há migrations D1, os testes precisam bloquear o deploy e as migration
 
 - `.github/workflows/ci.yml`: em PR, `install`, `typecheck`, `test`, `build`. Sem deploy.
 - `.github/workflows/deploy.yml`: em push na `main`, `typecheck`, `test`, `build`, `d1 migrations apply racha --remote`, `wrangler deploy` (via `cloudflare/wrangler-action@v3`, Wrangler 4.171.0). Usa `environment: production`, o que permite exigir aprovação.
-- Outros arquivos: `.mcp.json`, `.claude/settings.json`, `CLAUDE.md`, `.nvmrc`, script `pnpm run ci`.
+- Outros arquivos: `.claude/settings.json`, `CLAUDE.md`, `.nvmrc`, script `pnpm run ci`.
 
 O primeiro merge na `main` vai disparar o deploy. Sem os secrets do GitHub (ação 2) o workflow falha antes de tocar a conta.
 
@@ -63,7 +63,7 @@ O primeiro merge na `main` vai disparar o deploy. Sem os secrets do GitHub (aç�
 
 **Setup script:** não é obrigatório; o hook `SessionStart` já roda `pnpm install --frozen-lockfile` de forma idempotente. Se preferir script, use `corepack enable && pnpm install --frozen-lockfile`.
 
-Observação: o plugin `cloudflare@cloudflare` já traz o MCP `https://mcp.cloudflare.com/mcp`, igual ao `cloudflare-api` do `.mcp.json`. Se as ferramentas aparecerem duplicadas, remova uma das duas fontes. As URLs foram conferidas na doc oficial em 2026-12-04 (`mcp.cloudflare.com/mcp` e `docs.mcp.cloudflare.com/mcp`). Os servidores específicos de bindings, builds e observability não tiveram a URL confirmada, e o servidor "Code Mode" já cobre esses produtos pela API.
+Observação: o MCP da Cloudflare vem só do plugin `cloudflare@cloudflare` (declarado em `.claude/settings.json`), que traz o servidor `https://mcp.cloudflare.com/mcp` e a busca na documentação. O `.mcp.json` do projeto foi removido para não duplicar as ferramentas. As URLs foram conferidas na doc oficial em 2026-12-04.
 
 ## 5. Ações manuais do dono (numeradas)
 
