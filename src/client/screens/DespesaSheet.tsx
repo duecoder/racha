@@ -22,14 +22,14 @@ function Segmented({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => v
       aria-checked={mode === value}
       onClick={() => onChange(value)}
       className={`min-h-11 flex-1 rounded-lg text-[15px] font-semibold ${
-        mode === value ? 'bg-surface text-brand shadow-sm' : 'text-muted hover:text-ink'
+        mode === value ? 'bg-surface text-brand-text shadow-sm' : 'text-muted hover:text-ink'
       }`}
     >
       {label}
     </button>
   )
   return (
-    <div role="radiogroup" aria-label="Tipo de divisão" className="flex gap-1 rounded-xl bg-ink/6 p-1">
+    <div role="radiogroup" aria-label="Tipo de divisão" className="flex gap-1 rounded-xl bg-ink/10 p-1">
       {option('equal', 'Igual')}
       {option('exact', 'Valores')}
     </div>
@@ -146,7 +146,7 @@ export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fa
       <button type="button" className="btn-ghost" onClick={() => setConfirmingDelete(false)}>
         Cancelar
       </button>
-      <button type="button" className="btn bg-negative text-white hover:bg-negative/90" onClick={() => void remove()} disabled={saving}>
+      <button type="button" className="btn bg-negative-solid text-white hover:bg-negative-solid/90" onClick={() => void remove()} disabled={saving}>
         Excluir
       </button>
     </div>
@@ -226,7 +226,7 @@ export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fa
                     <label className="flex min-h-12 cursor-pointer items-center gap-3 px-3 hover:bg-ink/[0.03]">
                       <input
                         type="checkbox"
-                        className="size-5 accent-[#5B4BDB]"
+                        className="size-5 accent-brand"
                         checked={selected.has(member.id)}
                         onChange={() => toggle(member.id)}
                       />
@@ -239,7 +239,7 @@ export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fa
               <div className="flex items-center justify-between text-sm">
                 <button
                   type="button"
-                  className="min-h-11 font-semibold text-brand"
+                  className="min-h-11 font-semibold text-brand-text"
                   onClick={() => setSelected(new Set(selected.size === members.length ? [] : members.map((member) => member.id)))}
                 >
                   {selected.size === members.length ? 'Desmarcar todos' : 'Marcar todos'}

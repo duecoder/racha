@@ -111,7 +111,7 @@ export function Pessoas() {
                       aria-label={`Renomear ${member.name}`}
                     >
                       {member.name}
-                      {member.id === meId ? <span className="ml-2 text-xs font-normal text-brand">você</span> : null}
+                      {member.id === meId ? <span className="ml-2 text-xs font-normal text-brand-text">você</span> : null}
                     </button>
                     <p className="text-xs text-muted">
                       Pagou {formatBRL(balance?.paidExpenses ?? 0)} · Consumiu {formatBRL(balance?.consumedExpenses ?? 0)}

@@ -92,7 +92,7 @@ export function Resumo() {
         <div className="flex items-center justify-between px-4 pt-4 pb-2">
           <h2 className="font-semibold">Últimos lançamentos</h2>
           {state.entries.length > 5 ? (
-            <button type="button" className="min-h-11 text-sm font-semibold text-brand" onClick={() => navigate('/atividade')}>
+            <button type="button" className="min-h-11 text-sm font-semibold text-brand-text" onClick={() => navigate('/atividade')}>
               Ver tudo
             </button>
           ) : null}

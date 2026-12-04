@@ -42,7 +42,7 @@ export function IdentityPicker({ onPicked }: { onPicked: () => void }) {
               >
                 <Avatar name={member.name} />
                 <span className="flex-1 font-medium">{member.name}</span>
-                {member.id === meId ? <span className="text-sm text-brand">você</span> : null}
+                {member.id === meId ? <span className="text-sm text-brand-text">você</span> : null}
               </button>
             </li>
           ))}

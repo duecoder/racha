@@ -21,14 +21,14 @@ export function todayIso(): string {
 }
 
 const PALETTE = [
-  ['#E6E0FF', '#4A3BC4'],
-  ['#D9F2E6', '#17734D'],
-  ['#FFE3DC', '#B23A26'],
-  ['#DCEBFF', '#1F5AA6'],
-  ['#FFF1CC', '#8A6100'],
-  ['#F8DDF0', '#9B2F7C'],
-  ['#DDF4F4', '#1B7474'],
-  ['#EDE6DC', '#6E5A3A'],
+  ['#3A3262', '#CFC4FF'],
+  ['#1C3F31', '#8FE0BC'],
+  ['#4A2A25', '#FFB4A6'],
+  ['#1F3550', '#A9CBFF'],
+  ['#463A1A', '#F5D98A'],
+  ['#4A2543', '#F3B3E0'],
+  ['#1B3F40', '#98E0E0'],
+  ['#3A332A', '#DCCBB0'],
 ] as const
 
 export function avatarColors(name: string): { background: string; color: string } {

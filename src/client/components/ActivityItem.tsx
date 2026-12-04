@@ -43,7 +43,7 @@ export function ActivityItem({ entry, names, meId, onOpen }: Props) {
     >
       <span
         className={`inline-flex size-10 shrink-0 items-center justify-center rounded-xl ${
-          isPayment ? 'bg-positive/12 text-positive' : 'bg-brand-soft text-brand'
+          isPayment ? 'bg-positive/12 text-positive' : 'bg-brand-soft text-brand-text'
         }`}
       >
         {isPayment ? <ArrowRightLeft size={20} /> : <Receipt size={20} />}

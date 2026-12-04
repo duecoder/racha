@@ -20,7 +20,7 @@ export function Entrar() {
           <h1 className="text-2xl font-bold">Racha</h1>
           <p className="text-sm text-muted">Digite o código de acesso para entrar no grupo.</p>
         </div>
-        {notice ? <p className="rounded-xl bg-brand-soft px-3 py-2 text-sm text-brand">{notice}</p> : null}
+        {notice ? <p className="rounded-xl bg-brand-soft px-3 py-2 text-sm text-brand-text">{notice}</p> : null}
         <div>
           <label htmlFor="code" className="label">
             Código de acesso

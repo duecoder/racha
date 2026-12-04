@@ -38,7 +38,7 @@ export function Sheet({ title, onClose, children, footer }: Props) {
 
   return (
     <div className="fixed inset-0 z-40">
-      <div className="sheet-backdrop absolute inset-0 bg-ink/40" onClick={onClose} aria-hidden="true" />
+      <div className="sheet-backdrop absolute inset-0 bg-black/60" onClick={onClose} aria-hidden="true" />
       <div ref={panelRef} className="sheet-panel" role="dialog" aria-modal="true" aria-label={title}>
         <div className="flex items-center justify-between border-b border-line px-4 py-2 lg:px-5">
           <h2 className="text-lg font-semibold">{title}</h2>

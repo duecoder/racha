@@ -104,7 +104,7 @@ export function Layout({ activeTab, children, onChangeMe }: Props) {
   return (
     <div className="min-h-dvh lg:pl-64">
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-line bg-surface p-4 lg:flex">
-        <div className="mb-6 flex items-center gap-2 px-2 text-xl font-bold text-brand">
+        <div className="mb-6 flex items-center gap-2 px-2 text-xl font-bold text-brand-text">
           <span className="inline-flex size-9 items-center justify-center rounded-xl bg-brand text-white">R</span>
           Racha
         </div>
@@ -120,7 +120,7 @@ export function Layout({ activeTab, children, onChangeMe }: Props) {
                 href={`#${path}`}
                 aria-current={active ? 'page' : undefined}
                 className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-medium ${
-                  active ? 'bg-brand-soft text-brand' : 'text-muted hover:bg-ink/5 hover:text-ink'
+                  active ? 'bg-brand-soft text-brand-text' : 'text-muted hover:bg-ink/5 hover:text-ink'
                 }`}
               >
                 <Icon size={20} /> {label}
@@ -158,7 +158,7 @@ export function Layout({ activeTab, children, onChangeMe }: Props) {
           </button>
           <button
             type="button"
-            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl bg-white/15 px-3 text-[15px] font-semibold hover:bg-white/25 lg:bg-brand-soft lg:text-brand lg:hover:bg-[#e2ddff]"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl bg-white/15 px-3 text-[15px] font-semibold hover:bg-white/25 lg:bg-brand-soft lg:text-brand-text lg:hover:bg-[#352d54]"
             onClick={() => void invite()}
             aria-label="Convidar"
           >
@@ -183,7 +183,7 @@ export function Layout({ activeTab, children, onChangeMe }: Props) {
                 href={`#${path}`}
                 aria-current={active ? 'page' : undefined}
                 className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium ${
-                  active ? 'text-brand' : 'text-muted'
+                  active ? 'text-brand-text' : 'text-muted'
                 }`}
               >
                 <Icon size={22} />

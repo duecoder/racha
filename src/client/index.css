@@ -1,22 +1,25 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-brand: #5b4bdb;
-  --color-brand-dark: #4a3bc4;
-  --color-brand-soft: #eeebff;
-  --color-positive: #1e9e6a;
-  --color-negative: #e5533d;
-  --color-bg: #f7f7fb;
-  --color-surface: #ffffff;
-  --color-ink: #1d1b29;
-  --color-muted: #6b6880;
-  --color-line: #e6e4ef;
+  --color-brand: #7360a6;
+  --color-brand-dark: #614f92;
+  --color-brand-soft: #2b2542;
+  --color-brand-text: #b8a8e8;
+  --color-positive: #4cd49a;
+  --color-negative: #ff8570;
+  --color-negative-solid: #c4432f;
+  --color-bg: #14131c;
+  --color-surface: #1e1c2a;
+  --color-ink: #ecebf4;
+  --color-muted: #9c99b0;
+  --color-line: #302e42;
   --radius-card: 14px;
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
 @layer base {
   html {
+    color-scheme: dark;
     -webkit-text-size-adjust: 100%;
   }
   body {
@@ -51,7 +54,7 @@
   @apply btn bg-brand text-white hover:bg-brand-dark;
 }
 @utility btn-soft {
-  @apply btn bg-brand-soft text-brand hover:bg-[#e2ddff];
+  @apply btn bg-brand-soft text-brand-text hover:bg-[#352d54];
 }
 @utility btn-ghost {
   @apply btn text-ink hover:bg-ink/5;
@@ -86,7 +89,7 @@
   flex-direction: column;
   border-radius: 14px 14px 0 0;
   background: var(--color-surface);
-  box-shadow: 0 -8px 40px rgb(29 27 41 / 0.2);
+  box-shadow: 0 -8px 40px rgb(0 0 0 / 0.5);
   animation: sheet-up 220ms ease-out;
 }
 

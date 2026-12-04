@@ -62,7 +62,7 @@ export function AcertoSheet({ entryId, query, fallback }: Props) {
       <button type="button" className="btn-ghost" onClick={() => setConfirmingDelete(false)}>
         Cancelar
       </button>
-      <button type="button" className="btn bg-negative text-white hover:bg-negative/90" onClick={() => void remove()} disabled={saving}>
+      <button type="button" className="btn bg-negative-solid text-white hover:bg-negative-solid/90" onClick={() => void remove()} disabled={saving}>
         Excluir
       </button>
     </div>
