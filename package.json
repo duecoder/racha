@@ -10,7 +10,8 @@
     "db:migrate:remote": "wrangler d1 migrations apply racha --remote",
     "deploy": "vite build && wrangler deploy",
     "export": "node scripts/export.mjs",
-    "destroy": "wrangler delete && wrangler d1 delete racha"
+    "destroy": "wrangler delete && wrangler d1 delete racha",
+    "ci": "pnpm typecheck && pnpm test && pnpm build"
   },
   "packageManager": "pnpm@10.10.0",
   "dependencies": {
@@ -36,7 +37,7 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^4.1.12",
-    "wrangler": "^4.171.0"
+    "wrangler": "4.171.0"
   },
   "private": true,
   "type": "module",
@@ -46,5 +47,8 @@
       "workerd",
       "sharp"
     ]
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

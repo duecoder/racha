@@ -6,3 +6,4 @@ dist
 exports
 coverage
 *.log
+.claude/settings.local.json
