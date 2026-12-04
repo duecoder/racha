@@ -165,14 +165,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [enter],
   )
 
-  const logout = useCallback(() => {
-    lock(null)
-  }, [lock])
-
   const setMe = useCallback((id: string | null) => {
     storage.setMe(id)
     setMeId(id)
   }, [])
+
+  const logout = useCallback(() => {
+    setMe(null)
+    lock(null)
+  }, [lock, setMe])
 
   const mutate = useCallback(
     async <T,>(action: () => Promise<T>, retry?: () => void): Promise<T | undefined> => {
