@@ -66,7 +66,7 @@ function Menu() {
           <button
             type="button"
             role="menuitem"
-            className={`${item} text-negative`}
+            className={`${item} text-negative lg:hidden`}
             onClick={() => {
               setOpen(false)
               logout()
@@ -86,7 +86,7 @@ type Props = {
 }
 
 export function Layout({ activeTab, children }: Props) {
-  const { state, meId, refresh, refreshing } = useApp()
+  const { state, meId, refresh, refreshing, logout } = useApp()
   const invite = useInvite()
   const me = state?.members.find((member) => member.id === meId)
 
@@ -120,10 +120,19 @@ export function Layout({ activeTab, children }: Props) {
         {me ? (
           <div className="mt-auto flex min-h-11 items-center gap-3 px-2">
             <Avatar name={me.name} size={32} />
-            <span className="min-w-0">
+            <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium">{me.name}</span>
               <span className="block text-xs text-muted">Você</span>
             </span>
+            <button
+              type="button"
+              className="icon-btn shrink-0 text-negative hover:bg-negative/10"
+              aria-label="Sair"
+              title="Sair"
+              onClick={logout}
+            >
+              <LogOut size={20} />
+            </button>
           </div>
         ) : null}
       </aside>
