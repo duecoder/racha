@@ -16,5 +16,24 @@
       "migrations_dir": "migrations"
     }
   ],
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  "env": {
+    "dev": {
+      "name": "racha-dev",
+      "vars": { "GROUP_NAME": "Racha (dev)" },
+      "assets": {
+        "not_found_handling": "single-page-application",
+        "run_worker_first": ["/api/*"]
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "racha-dev",
+          "database_id": "146135a7-154d-404c-a5df-5dc2cddc7fc5",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "observability": { "enabled": true }
+    }
+  }
 }
