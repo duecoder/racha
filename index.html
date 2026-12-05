@@ -12,9 +12,34 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Racha" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <style>
+      body { margin: 0; background: #0b0e11; }
+      #boot-skeleton { max-width: 640px; margin: 0 auto; padding: 58px 16px 0; }
+      .bs-bar, .bs-block {
+        background-color: #1e2329;
+        background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.06), transparent);
+        background-size: 200% 100%;
+        background-repeat: no-repeat;
+        animation: bs-shimmer 1.4s ease-in-out infinite;
+        border-radius: 20px;
+      }
+      .bs-bar { height: 44px; margin-bottom: 20px; }
+      .bs-block { margin-bottom: 20px; }
+      @keyframes bs-shimmer { from { background-position: 200% 0; } to { background-position: -100% 0; } }
+      @media (prefers-reduced-motion: reduce) { .bs-bar, .bs-block { animation: none; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="boot-skeleton" aria-hidden="true">
+        <div class="bs-bar"></div>
+        <div class="bs-block" style="height: 190px"></div>
+        <div class="bs-block" style="height: 150px"></div>
+      </div>
+    </div>
+    <script>
+      if (!localStorage.getItem('racha.key')) document.getElementById('boot-skeleton').style.display = 'none'
+    </script>
     <script type="module" src="/src/client/main.tsx"></script>
   </body>
 </html>

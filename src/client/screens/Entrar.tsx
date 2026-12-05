@@ -1,4 +1,4 @@
-import { KeyRound } from 'lucide-react'
+import { KeyRound, Loader2 } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Logo } from '../components/Logo'
@@ -53,7 +53,13 @@ export function Entrar() {
           ) : null}
         </div>
         <button type="submit" className="btn-primary relative w-full" disabled={loggingIn}>
-          {loggingIn ? 'Entrando...' : 'Entrar'}
+          {loggingIn ? (
+            <>
+              <Loader2 size={18} className="animate-spin" /> Entrando...
+            </>
+          ) : (
+            'Entrar'
+          )}
         </button>
       </form>
     </div>

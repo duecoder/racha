@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Layout } from './components/Layout'
-import { Skeleton } from './components/Skeleton'
+import { AppSkeleton } from './components/Skeleton'
 import { isTab, replaceRoute, useRoute } from './router'
 import { AcertoSheet } from './screens/AcertoSheet'
 import { Atividade } from './screens/Atividade'
@@ -13,13 +13,7 @@ import { AppProvider, useApp } from './store'
 import { ToastProvider } from './toast'
 
 function Splash() {
-  return (
-    <div className="mx-auto max-w-[640px] space-y-4 p-4" aria-busy="true" aria-label="Carregando">
-      <Skeleton className="h-14" />
-      <Skeleton className="h-36" />
-      <Skeleton className="h-64" />
-    </div>
-  )
+  return <AppSkeleton />
 }
 
 function Offline() {
