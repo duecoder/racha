@@ -7,6 +7,7 @@ import { openSheet } from '../router'
 import { useApp } from '../store'
 import { Avatar } from './Avatar'
 import { Logo } from './Logo'
+import { Wordmark } from './Wordmark'
 
 const TABS: { path: string; label: string; icon: LucideIcon }[] = [
   { path: '/', label: 'Resumo', icon: Home },
@@ -111,9 +112,9 @@ export function Layout({ activeTab, children }: Props) {
   return (
     <div className="min-h-dvh lg:pl-64">
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col bg-surface p-4 lg:flex">
-        <div className="mb-6 flex items-center gap-2 px-2 text-xl font-bold tracking-tight text-ink">
-          <Logo size={36} />
-          Racha
+        <div className="mb-6 flex items-center gap-3 px-2 text-ink">
+          <Logo size={44} />
+          <Wordmark height={20} />
         </div>
         <button type="button" className="btn-primary mb-4 w-full" onClick={() => openSheet('/despesa')}>
           <Plus size={18} /> Nova despesa
@@ -157,9 +158,10 @@ export function Layout({ activeTab, children }: Props) {
 
       <header className="pt-[env(safe-area-inset-top)] text-ink lg:pt-0">
         <div className="mx-auto flex max-w-[1100px] items-center gap-2 px-4 py-2 lg:px-8 lg:py-5">
-          <span className="lg:hidden"><Logo size={28} /></span>
-          <h1 className="min-w-0 flex-1 truncate text-xl font-bold tracking-tight lg:text-2xl">
-            {state?.groupName ?? 'Racha'}
+          <span className="lg:hidden"><Logo size={36} /></span>
+          <h1 className="flex min-w-0 flex-1 items-center">
+            <Wordmark height={16} className="lg:hidden" />
+            <span className="sr-only lg:hidden">{state?.groupName ?? 'Racha'}</span>
           </h1>
           <button
             type="button"

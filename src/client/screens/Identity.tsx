@@ -79,7 +79,7 @@ export function IdentityScreen() {
     <div className="flex min-h-dvh items-center justify-center px-4 py-8">
       <div className="w-full max-w-sm space-y-5">
         <div className="flex flex-col items-center text-center">
-          <Logo size={48} />
+          <Logo size={72} />
           <h1 className="mt-3 text-2xl font-bold">Quem é você?</h1>
           <p className="mt-1 text-sm text-muted">Toque no seu nome ou adicione um novo. Depois não dá para trocar.</p>
         </div>

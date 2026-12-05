@@ -15,7 +15,7 @@ describe('members', () => {
     expect(member.name).toBe('Ana')
     const state = (await (await api('/state')).json()) as { members: unknown[]; groupName: string }
     expect(state.members).toEqual([member])
-    expect(state.groupName).toBe('Racha da galera')
+    expect(state.groupName).toBe('Racha')
   })
 
   it('rejects duplicate names ignoring case and accents', async () => {
