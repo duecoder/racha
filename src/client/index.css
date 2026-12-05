@@ -36,6 +36,7 @@
     font-family: var(--font-sans);
     font-variant-numeric: tabular-nums;
     -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: contain;
   }
   button,
   a,

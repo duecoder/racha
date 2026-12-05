@@ -7,6 +7,8 @@ import { openSheet } from '../router'
 import { useApp } from '../store'
 import { Avatar } from './Avatar'
 import { Logo } from './Logo'
+import { RefreshIndicator } from './RefreshIndicator'
+import { usePullToRefresh } from './usePullToRefresh'
 import { Wordmark } from './Wordmark'
 
 const TABS: { path: string; label: string; icon: LucideIcon }[] = [
@@ -105,8 +107,22 @@ type Props = {
 }
 
 export function Layout({ activeTab, children }: Props) {
-  const { state, meId, refresh, refreshing, logout } = useApp()
+  const { state, meId, refresh, logout } = useApp()
   const invite = useInvite()
+  const [busy, setBusy] = useState(false)
+  const busyRef = useRef(false)
+  const runRefresh = () => {
+    if (busyRef.current) return
+    busyRef.current = true
+    setBusy(true)
+    void Promise.all([refresh(), new Promise((resolve) => window.setTimeout(resolve, 800))]).finally(() => {
+      busyRef.current = false
+      setBusy(false)
+    })
+  }
+  const { pull, pulling } = usePullToRefresh(runRefresh, !busy)
+  const shift = busy ? 56 : pull
+  const shiftStyle = shift > 0 ? { transform: `translateY(${shift}px)`, transition: pulling ? 'none' : 'transform 220ms ease-out' } : undefined
   const me = state?.members.find((member) => member.id === meId)
 
   return (
@@ -156,34 +172,39 @@ export function Layout({ activeTab, children }: Props) {
         ) : null}
       </aside>
 
-      <header className="app-header text-ink">
-        <div className="mx-auto flex max-w-[1100px] items-center gap-2 px-4 py-2 lg:px-8 lg:py-5">
-          <span className="lg:hidden"><Logo size={36} /></span>
-          <h1 className="flex min-w-0 flex-1 items-center">
-            <Wordmark height={16} className="lg:hidden" />
-            <span className="sr-only lg:hidden">{state?.groupName ?? 'Racha'}</span>
-          </h1>
-          <button
-            type="button"
-            className="icon-btn hover:bg-ink/6"
-            onClick={() => void refresh()}
-            aria-label="Atualizar"
-          >
-            <RefreshCw size={20} className={refreshing ? 'opacity-40' : ''} />
-          </button>
-          <button
-            type="button"
-            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full bg-brand/12 px-3 text-[15px] font-semibold text-brand hover:bg-brand/20"
-            onClick={() => void invite()}
-            aria-label="Convidar"
-          >
-            <Share2 size={18} /> <span className="hidden sm:inline">Convidar</span>
-          </button>
-          <Menu />
-        </div>
-      </header>
+      <RefreshIndicator pull={pull} busy={busy} />
 
-      <main className="mx-auto max-w-[640px] px-4 pt-4 pb-36 md:pt-6 lg:max-w-[1100px] lg:px-8 lg:pb-12">{children}</main>
+      <div style={shiftStyle}>
+        <header className="app-header text-ink">
+          <div className="mx-auto flex max-w-[1100px] items-center gap-2 px-4 py-2 lg:px-8 lg:py-5">
+            <span className="lg:hidden"><Logo size={36} /></span>
+            <h1 className="flex min-w-0 flex-1 items-center">
+              <Wordmark height={16} className="lg:hidden" />
+              <span className="sr-only lg:hidden">{state?.groupName ?? 'Racha'}</span>
+            </h1>
+            <button
+              type="button"
+              className="icon-btn hover:bg-ink/6"
+              onClick={runRefresh}
+              aria-label="Atualizar"
+              aria-busy={busy}
+            >
+              <RefreshCw size={20} className={busy ? 'animate-spin text-brand' : ''} />
+            </button>
+            <button
+              type="button"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full bg-brand/12 px-3 text-[15px] font-semibold text-brand hover:bg-brand/20"
+              onClick={() => void invite()}
+              aria-label="Convidar"
+            >
+              <Share2 size={18} /> <span className="hidden sm:inline">Convidar</span>
+            </button>
+            <Menu />
+          </div>
+        </header>
+
+        <main className="mx-auto max-w-[640px] px-4 pt-4 pb-36 md:pt-6 lg:max-w-[1100px] lg:px-8 lg:pb-12">{children}</main>
+      </div>
 
       <nav
         aria-label="Principal"
