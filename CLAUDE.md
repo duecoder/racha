@@ -31,7 +31,7 @@ Gerenciador: pnpm, Node 22.
 
 ## Deploy
 
-**Deploy de produção acontece só via CI no merge para `main`** (`.github/workflows/deploy.yml`: typecheck, testes, build, migrations D1, `wrangler deploy`). Não rode `pnpm run deploy`, `db:migrate:remote`, `wrangler secret ...` nem `destroy` a partir de sessões do agente. Fluxo: branch, PR (o `ci.yml` roda), merge.
+**Deploy acontece só via CI**: o dev (`racha-dev`) no push em `develop` (`deploy-dev.yml`) e a produção no merge para `main` (`.github/workflows/deploy.yml`: typecheck, testes, build, migrations D1, `wrangler deploy`). Não rode `pnpm run deploy`, `db:migrate:remote`, `wrangler secret ...` nem `destroy` a partir de sessões do agente. Fluxo: branch, PR (o `ci.yml` roda), merge.
 
 ## Convenções de código
 
