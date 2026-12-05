@@ -4,4 +4,5 @@ export type Env = {
   DB: D1Database
   GROUP_NAME: string
   GROUP_KEY?: string
+  ADMIN_KEY?: string
 }

@@ -87,6 +87,7 @@ export const LIMITS = {
   maxEntries: 2000,
   bodyMaxBytes: 16 * 1024,
   keyMinLength: 6,
+  adminKeyMinLength: 32,
   authMaxFailures: 5,
   authLockoutSeconds: 2 * 60 * 60,
 } as const

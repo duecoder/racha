@@ -54,3 +54,11 @@ pnpm run destroy
 | D1 | 5 GB, 5 milhões de linhas lidas/dia, 100 mil linhas escritas/dia |
 
 Sem cartão cadastrado não há cobrança: se um limite estourar, a requisição falha até 00:00 UTC.
+
+## Back-office
+
+Rotas `/api/admin/*` com o cabeçalho `X-Admin-Key`. Defina o secret uma vez, com um valor aleatório de 32 caracteres ou mais (por exemplo `openssl rand -hex 24`): `pnpm wrangler secret put ADMIN_KEY`. Sem ele as rotas respondem 503.
+
+- `GET /api/admin/stats`: pessoas, lançamentos e clientes bloqueados.
+- `GET /api/admin/locks`: clientes com falhas e tempo restante de bloqueio.
+- `DELETE /api/admin/locks`: libera todos. `DELETE /api/admin/locks/:prefixo`: libera um (prefixo de 6 a 32 caracteres do id mostrado em `/locks`).

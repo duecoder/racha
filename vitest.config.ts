@@ -26,7 +26,11 @@ export default defineConfig({
               wrangler: { configPath: './wrangler.jsonc' },
               miniflare: {
                 compatibilityDate: '2026-08-01',
-                bindings: { GROUP_KEY: 'chave-de-teste', TEST_MIGRATIONS: migrations },
+                bindings: {
+                  GROUP_KEY: 'chave-de-teste',
+                  ADMIN_KEY: 'chave-admin-de-teste-com-32-caracteres',
+                  TEST_MIGRATIONS: migrations,
+                },
               },
             }
           }),
