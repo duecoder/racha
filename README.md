@@ -70,7 +70,7 @@ Sem cartão cadastrado não há cobrança: se um limite estourar, a requisição
 
 ## Back-office
 
-Rotas `/api/admin/*` com o cabeçalho `X-Admin-Key`. Defina o secret uma vez, com um valor aleatório de 32 caracteres ou mais (por exemplo `openssl rand -hex 24`): `pnpm wrangler secret put ADMIN_KEY`. Sem ele as rotas respondem 503.
+Rotas `/api/admin/*` com o cabeçalho `X-Admin-Key`. Defina o secret uma vez, com um valor aleatório de 32 caracteres ou mais (por exemplo `openssl rand -hex 24`): `pnpm wrangler secret put ADMIN_KEY`. Sem ele as rotas respondem 503. O secret aceita várias chaves separadas por vírgula (cada uma com 32 caracteres ou mais; entradas menores são ignoradas), para adicionar ou trocar uma chave sem derrubar as outras: rode o `secret put` de novo com a lista completa.
 
 - `GET /api/admin/stats`: pessoas, lançamentos e clientes bloqueados.
 - `GET /api/admin/locks`: clientes com falhas e tempo restante de bloqueio.
