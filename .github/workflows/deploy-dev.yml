@@ -16,8 +16,6 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     environment: development
-    env:
-      CLOUDFLARE_ENV: dev
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -29,6 +27,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+        env:
+          CLOUDFLARE_ENV: dev
       - name: Apply D1 migrations
         uses: cloudflare/wrangler-action@v3
         with:
