@@ -19,8 +19,8 @@ export function Entrar() {
       <form onSubmit={submit} className="card-hero w-full max-w-sm space-y-5 p-7">
         <div className="pointer-events-none absolute -top-20 left-1/2 size-56 -translate-x-1/2 rounded-full bg-brand/12 blur-3xl" aria-hidden="true" />
         <div className="relative flex flex-col items-center gap-2 text-center">
-          <Logo size={112} />
-          <h1 className="mt-3 mb-1 text-ink"><Wordmark height={28} /></h1>
+          <Logo size={96} />
+          <h1 className="mt-3 mb-1 text-ink"><Wordmark height={26} /></h1>
           <p className="text-sm text-muted">Digite o código de acesso para entrar no grupo.</p>
         </div>
         {notice ? <p className="rounded-xl bg-brand-soft px-3 py-2 text-sm text-brand-text">{notice}</p> : null}
