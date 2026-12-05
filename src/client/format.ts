@@ -21,7 +21,7 @@ export function todayIso(): string {
 }
 
 const PALETTE = [
-  ['#3A3262', '#CFC4FF'],
+  ['#363049', '#CBC2E8'],
   ['#1C3F31', '#8FE0BC'],
   ['#4A2A25', '#FFB4A6'],
   ['#1F3550', '#A9CBFF'],

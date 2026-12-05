@@ -39,6 +39,19 @@ describe('back-office auth', () => {
     }
   })
 
+  it('accepts any key of a comma separated list and ignores short entries', async () => {
+    const original = env.ADMIN_KEY
+    const second = 'segunda-chave-admin-com-mais-de-32-caracteres'
+    try {
+      env.ADMIN_KEY = `${ADMIN}, curta ,${second}`
+      expect((await admin('/stats')).status).toBe(200)
+      expect((await admin('/stats', {}, second)).status).toBe(200)
+      expect((await admin('/stats', {}, 'curta')).status).toBe(401)
+    } finally {
+      env.ADMIN_KEY = original
+    }
+  })
+
   it('locks the client after five wrong admin keys, even for the right one', async () => {
     for (let i = 0; i < 4; i++) expect((await admin('/stats', {}, 'errada')).status).toBe(401)
     expect((await admin('/stats', {}, 'errada')).status).toBe(429)

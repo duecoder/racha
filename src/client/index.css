@@ -1,20 +1,28 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-brand: #820ad1;
-  --color-brand-dark: #6b08ab;
-  --color-brand-soft: #2a1340;
-  --color-brand-text: #c48cf5;
-  --color-positive: #3ddc97;
-  --color-negative: #ff6b6b;
-  --color-negative-solid: #c93a3a;
-  --color-bg: #0e0e10;
-  --color-surface: #19191d;
-  --color-ink: #f4f4f6;
-  --color-muted: #9a9aa5;
-  --color-line: #2a2a31;
-  --radius-card: 14px;
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --color-bg: #0b0e11;
+  --color-surface: #14181d;
+  --color-raised: #1e2329;
+  --color-overlay: #2b3139;
+  --color-line: #232830;
+  --color-ink: #eaecef;
+  --color-muted: #848e9c;
+  --color-brand: #fcd535;
+  --color-brand-dark: #f0b90b;
+  --color-brand-soft: #25210e;
+  --color-brand-soft-hover: #302a10;
+  --color-brand-text: #fcd535;
+  --color-on-brand: #181a20;
+  --color-positive: #0ecb81;
+  --color-negative: #f6465d;
+  --color-negative-solid: #d9344b;
+  --radius-card: 20px;
+  --radius-control: 14px;
+  --shadow-float: 0 8px 24px rgb(0 0 0 / 0.5);
+  --shadow-sheet: 0 -12px 48px rgb(0 0 0 / 0.6);
+  --shadow-glow: 0 0 32px rgb(252 213 53 / 0.28);
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
 @layer base {
@@ -26,6 +34,7 @@
     background: var(--color-bg);
     color: var(--color-ink);
     font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
     -webkit-tap-highlight-color: transparent;
   }
   button,
@@ -37,6 +46,13 @@
   :focus-visible {
     outline: 2px solid var(--color-brand);
   }
+  input:focus-visible,
+  textarea:focus-visible {
+    outline: none;
+  }
+  ::selection {
+    background: rgb(252 213 53 / 0.3);
+  }
   input,
   select,
   textarea {
@@ -45,34 +61,40 @@
 }
 
 @utility card {
-  @apply rounded-card border border-line bg-surface;
+  @apply rounded-card bg-surface;
+}
+@utility card-hero {
+  @apply relative overflow-hidden rounded-card bg-linear-to-br from-raised via-surface to-surface;
 }
 @utility btn {
-  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-[15px] font-semibold disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold transition-none disabled:cursor-not-allowed disabled:opacity-50;
 }
 @utility btn-primary {
-  @apply btn bg-brand text-white hover:bg-brand-dark;
+  @apply btn bg-brand font-bold text-on-brand hover:bg-brand-dark;
 }
 @utility btn-soft {
-  @apply btn bg-brand-soft text-brand-text hover:bg-[#381a58];
+  @apply btn min-h-10 bg-brand/12 px-4 text-brand hover:bg-brand/20;
 }
 @utility btn-ghost {
-  @apply btn text-ink hover:bg-ink/5;
+  @apply btn text-ink hover:bg-ink/6;
 }
 @utility btn-danger {
   @apply btn text-negative hover:bg-negative/10;
 }
 @utility icon-btn {
-  @apply inline-flex size-11 items-center justify-center rounded-xl;
+  @apply inline-flex size-11 items-center justify-center rounded-full;
 }
 @utility field {
-  @apply block min-h-11 w-full rounded-xl border border-line bg-surface px-3 text-base text-ink placeholder:text-muted/70;
+  @apply block min-h-12 w-full rounded-control border border-transparent bg-raised px-4 text-base text-ink placeholder:text-muted/70 focus:border-brand focus:outline-none;
 }
 @utility label {
-  @apply mb-1 block text-sm font-medium text-muted;
+  @apply mb-1.5 block text-sm font-medium text-muted;
 }
 @utility skeleton {
-  @apply rounded-card bg-ink/8;
+  @apply rounded-card bg-raised;
+}
+@utility pill {
+  @apply inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold;
 }
 
 .sheet-backdrop {
@@ -87,9 +109,9 @@
   display: flex;
   max-height: 92dvh;
   flex-direction: column;
-  border-radius: 14px 14px 0 0;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
   background: var(--color-surface);
-  box-shadow: 0 -8px 40px rgb(0 0 0 / 0.5);
+  box-shadow: var(--shadow-sheet);
   animation: sheet-up 220ms ease-out;
 }
 
@@ -102,7 +124,7 @@
     width: min(520px, calc(100vw - 32px));
     max-height: 90dvh;
     translate: -50% -50%;
-    border-radius: 14px;
+    border-radius: var(--radius-card);
     animation: modal-in 180ms ease-out;
   }
 }
@@ -116,7 +138,7 @@
     width: 460px;
     max-height: none;
     translate: none;
-    border-radius: 14px 0 0 14px;
+    border-radius: var(--radius-card) 0 0 var(--radius-card);
     animation: drawer-in 220ms ease-out;
   }
 }
