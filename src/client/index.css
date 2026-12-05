@@ -1,19 +1,27 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-brand: #820ad1;
-  --color-brand-dark: #6b08ab;
-  --color-brand-soft: #2a1340;
-  --color-brand-text: #c48cf5;
-  --color-positive: #3ddc97;
-  --color-negative: #ff6b6b;
-  --color-negative-solid: #c93a3a;
-  --color-bg: #0e0e10;
-  --color-surface: #19191d;
-  --color-ink: #f4f4f6;
-  --color-muted: #9a9aa5;
-  --color-line: #2a2a31;
-  --radius-card: 14px;
+  --color-bg: #14120f;
+  --color-surface: #1c1a16;
+  --color-raised: #252219;
+  --color-overlay: #2e2a22;
+  --color-line: #35302a;
+  --color-ink: #ece7de;
+  --color-muted: #a39c8f;
+  --color-brand: #e8c26a;
+  --color-brand-dark: #d6ad52;
+  --color-brand-soft: #2b2517;
+  --color-brand-soft-hover: #352d1b;
+  --color-brand-text: #e8c26a;
+  --color-on-brand: #1b1608;
+  --color-positive: #7fcf9b;
+  --color-negative: #e8857e;
+  --color-negative-solid: #b3453f;
+  --radius-card: 16px;
+  --radius-control: 12px;
+  --shadow-card: inset 0 1px 0 rgb(255 240 210 / 0.04);
+  --shadow-sheet: 0 -8px 40px rgb(0 0 0 / 0.55);
+  --shadow-float: 0 6px 20px rgb(0 0 0 / 0.45);
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
@@ -26,6 +34,7 @@
     background: var(--color-bg);
     color: var(--color-ink);
     font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
     -webkit-tap-highlight-color: transparent;
   }
   button,
@@ -37,6 +46,9 @@
   :focus-visible {
     outline: 2px solid var(--color-brand);
   }
+  ::selection {
+    background: var(--color-brand-soft-hover);
+  }
   input,
   select,
   textarea {
@@ -45,16 +57,16 @@
 }
 
 @utility card {
-  @apply rounded-card border border-line bg-surface;
+  @apply rounded-card border border-line bg-surface shadow-card;
 }
 @utility btn {
-  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-[15px] font-semibold disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-4 text-[15px] font-semibold disabled:cursor-not-allowed disabled:opacity-50;
 }
 @utility btn-primary {
-  @apply btn bg-brand text-white hover:bg-brand-dark;
+  @apply btn bg-brand text-on-brand hover:bg-brand-dark;
 }
 @utility btn-soft {
-  @apply btn bg-brand-soft text-brand-text hover:bg-[#381a58];
+  @apply btn bg-brand-soft text-brand-text hover:bg-brand-soft-hover;
 }
 @utility btn-ghost {
   @apply btn text-ink hover:bg-ink/5;
@@ -63,10 +75,10 @@
   @apply btn text-negative hover:bg-negative/10;
 }
 @utility icon-btn {
-  @apply inline-flex size-11 items-center justify-center rounded-xl;
+  @apply inline-flex size-11 items-center justify-center rounded-control;
 }
 @utility field {
-  @apply block min-h-11 w-full rounded-xl border border-line bg-surface px-3 text-base text-ink placeholder:text-muted/70;
+  @apply block min-h-11 w-full rounded-control border border-line bg-bg px-3 text-base text-ink placeholder:text-muted/70 focus:border-brand/70 focus:outline-brand/40;
 }
 @utility label {
   @apply mb-1 block text-sm font-medium text-muted;
@@ -87,9 +99,9 @@
   display: flex;
   max-height: 92dvh;
   flex-direction: column;
-  border-radius: 14px 14px 0 0;
-  background: var(--color-surface);
-  box-shadow: 0 -8px 40px rgb(0 0 0 / 0.5);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  background: var(--color-raised);
+  box-shadow: var(--shadow-sheet);
   animation: sheet-up 220ms ease-out;
 }
 
@@ -102,7 +114,7 @@
     width: min(520px, calc(100vw - 32px));
     max-height: 90dvh;
     translate: -50% -50%;
-    border-radius: 14px;
+    border-radius: var(--radius-card);
     animation: modal-in 180ms ease-out;
   }
 }
@@ -116,7 +128,7 @@
     width: 460px;
     max-height: none;
     translate: none;
-    border-radius: 14px 0 0 14px;
+    border-radius: var(--radius-card) 0 0 var(--radius-card);
     animation: drawer-in 220ms ease-out;
   }
 }

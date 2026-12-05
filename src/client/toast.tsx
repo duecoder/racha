@@ -44,8 +44,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {items.map((item) => (
           <div
             key={item.id}
-            className={`toast pointer-events-auto flex max-w-md items-center gap-3 rounded-card px-4 py-3 text-sm text-white shadow-lg ${
-              item.tone === 'error' ? 'bg-negative-solid' : 'bg-[#2a2a31]'
+            className={`toast pointer-events-auto flex max-w-md items-center gap-3 rounded-card px-4 py-3 text-sm text-white shadow-float ${
+              item.tone === 'error' ? 'bg-negative-solid' : 'border border-line bg-overlay'
             }`}
           >
             <span>{item.message}</span>
