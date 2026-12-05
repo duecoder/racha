@@ -129,7 +129,7 @@ export function DatePicker({ id, value, onChange, label }: Props) {
                   aria-pressed={selected}
                   className={`mx-auto inline-flex size-10 items-center justify-center rounded-full text-[15px] ${
                     selected
-                      ? 'bg-brand font-semibold text-white'
+                      ? 'bg-brand font-semibold text-on-brand'
                       : isToday
                         ? 'border border-brand-text text-brand-text hover:bg-ink/10'
                         : 'hover:bg-ink/10'

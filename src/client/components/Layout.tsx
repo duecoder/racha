@@ -42,7 +42,7 @@ function Menu() {
     <div className="relative" ref={rootRef}>
       <button
         type="button"
-        className="icon-btn hover:bg-white/15 lg:hover:bg-ink/5"
+        className="icon-btn hover:bg-ink/5"
         aria-label="Menu"
         aria-haspopup="menu"
         aria-expanded={open}
@@ -137,7 +137,7 @@ export function Layout({ activeTab, children }: Props) {
         ) : null}
       </aside>
 
-      <header className="bg-brand pt-[env(safe-area-inset-top)] text-white lg:bg-transparent lg:pt-0 lg:text-ink">
+      <header className="border-b border-line bg-surface pt-[env(safe-area-inset-top)] text-ink lg:border-0 lg:bg-transparent lg:pt-0">
         <div className="mx-auto flex max-w-[1100px] items-center gap-2 px-4 py-2 lg:px-8 lg:py-5">
           <span className="lg:hidden"><Logo size={28} /></span>
           <h1 className="min-w-0 flex-1 truncate text-lg font-semibold lg:text-2xl lg:font-bold">
@@ -145,7 +145,7 @@ export function Layout({ activeTab, children }: Props) {
           </h1>
           <button
             type="button"
-            className="icon-btn hover:bg-white/15 lg:hover:bg-ink/5"
+            className="icon-btn hover:bg-ink/5"
             onClick={() => void refresh()}
             aria-label="Atualizar"
           >
@@ -153,7 +153,7 @@ export function Layout({ activeTab, children }: Props) {
           </button>
           <button
             type="button"
-            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl bg-white/15 px-3 text-[15px] font-semibold hover:bg-white/25 lg:bg-brand-soft lg:text-brand-text lg:hover:bg-[#381a58]"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-control bg-brand-soft px-3 text-[15px] font-semibold text-brand-text hover:bg-brand-soft-hover"
             onClick={() => void invite()}
             aria-label="Convidar"
           >
@@ -191,7 +191,7 @@ export function Layout({ activeTab, children }: Props) {
 
       <button
         type="button"
-        className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+72px)] z-20 inline-flex min-h-14 items-center gap-2 rounded-full bg-brand px-5 font-semibold text-white shadow-lg hover:bg-brand-dark lg:hidden"
+        className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+72px)] z-20 inline-flex min-h-14 items-center gap-2 rounded-full bg-brand px-5 font-semibold text-on-brand shadow-float hover:bg-brand-dark lg:hidden"
         onClick={() => openSheet('/despesa')}
       >
         <Plus size={22} /> Despesa
