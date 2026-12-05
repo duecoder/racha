@@ -27,8 +27,8 @@ export function Atividade() {
     <div className="space-y-6">
       {groups.map((group) => (
         <section key={group.month} aria-label={group.month}>
-          <h2 className="mb-2 px-1 text-sm font-semibold text-muted first-letter:uppercase">{group.month}</h2>
-          <div className="card divide-y divide-line overflow-hidden">
+          <h2 className="mb-2 px-1 text-sm font-semibold tracking-wide text-muted first-letter:uppercase">{group.month}</h2>
+          <div className="card overflow-hidden">
             {group.entries.map((entry) => (
               <ActivityItem key={entry.id} entry={entry} names={names} meId={meId} onOpen={openEntry} />
             ))}

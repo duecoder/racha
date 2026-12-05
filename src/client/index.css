@@ -1,28 +1,28 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-bg: #14120f;
-  --color-surface: #1c1a16;
-  --color-raised: #252219;
-  --color-overlay: #2e2a22;
-  --color-line: #35302a;
-  --color-ink: #ece7de;
-  --color-muted: #a39c8f;
-  --color-brand: #e8c26a;
-  --color-brand-dark: #d6ad52;
-  --color-brand-soft: #2b2517;
-  --color-brand-soft-hover: #352d1b;
-  --color-brand-text: #e8c26a;
-  --color-on-brand: #1b1608;
-  --color-positive: #7fcf9b;
-  --color-negative: #e8857e;
-  --color-negative-solid: #b3453f;
-  --radius-card: 16px;
-  --radius-control: 12px;
-  --shadow-card: inset 0 1px 0 rgb(255 240 210 / 0.04);
-  --shadow-sheet: 0 -8px 40px rgb(0 0 0 / 0.55);
-  --shadow-float: 0 6px 20px rgb(0 0 0 / 0.45);
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --color-bg: #0b0e11;
+  --color-surface: #14181d;
+  --color-raised: #1e2329;
+  --color-overlay: #2b3139;
+  --color-line: #232830;
+  --color-ink: #eaecef;
+  --color-muted: #848e9c;
+  --color-brand: #fcd535;
+  --color-brand-dark: #f0b90b;
+  --color-brand-soft: #25210e;
+  --color-brand-soft-hover: #302a10;
+  --color-brand-text: #fcd535;
+  --color-on-brand: #181a20;
+  --color-positive: #0ecb81;
+  --color-negative: #f6465d;
+  --color-negative-solid: #d9344b;
+  --radius-card: 20px;
+  --radius-control: 14px;
+  --shadow-float: 0 8px 24px rgb(0 0 0 / 0.5);
+  --shadow-sheet: 0 -12px 48px rgb(0 0 0 / 0.6);
+  --shadow-glow: 0 0 32px rgb(252 213 53 / 0.28);
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
 @layer base {
@@ -46,8 +46,12 @@
   :focus-visible {
     outline: 2px solid var(--color-brand);
   }
+  input:focus-visible,
+  textarea:focus-visible {
+    outline: none;
+  }
   ::selection {
-    background: var(--color-brand-soft-hover);
+    background: rgb(252 213 53 / 0.3);
   }
   input,
   select,
@@ -57,34 +61,40 @@
 }
 
 @utility card {
-  @apply rounded-card border border-line bg-surface shadow-card;
+  @apply rounded-card bg-surface;
+}
+@utility card-hero {
+  @apply relative overflow-hidden rounded-card bg-linear-to-br from-raised via-surface to-surface;
 }
 @utility btn {
-  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-4 text-[15px] font-semibold disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold transition-none disabled:cursor-not-allowed disabled:opacity-50;
 }
 @utility btn-primary {
-  @apply btn bg-brand text-on-brand hover:bg-brand-dark;
+  @apply btn bg-brand font-bold text-on-brand hover:bg-brand-dark;
 }
 @utility btn-soft {
-  @apply btn bg-brand-soft text-brand-text hover:bg-brand-soft-hover;
+  @apply btn min-h-10 bg-brand/12 px-4 text-brand hover:bg-brand/20;
 }
 @utility btn-ghost {
-  @apply btn text-ink hover:bg-ink/5;
+  @apply btn text-ink hover:bg-ink/6;
 }
 @utility btn-danger {
   @apply btn text-negative hover:bg-negative/10;
 }
 @utility icon-btn {
-  @apply inline-flex size-11 items-center justify-center rounded-control;
+  @apply inline-flex size-11 items-center justify-center rounded-full;
 }
 @utility field {
-  @apply block min-h-11 w-full rounded-control border border-line bg-bg px-3 text-base text-ink placeholder:text-muted/70 focus:border-brand/70 focus:outline-brand/40;
+  @apply block min-h-12 w-full rounded-control border border-transparent bg-raised px-4 text-base text-ink placeholder:text-muted/70 focus:border-brand focus:outline-none;
 }
 @utility label {
-  @apply mb-1 block text-sm font-medium text-muted;
+  @apply mb-1.5 block text-sm font-medium text-muted;
 }
 @utility skeleton {
-  @apply rounded-card bg-ink/8;
+  @apply rounded-card bg-raised;
+}
+@utility pill {
+  @apply inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold;
 }
 
 .sheet-backdrop {
@@ -100,7 +110,7 @@
   max-height: 92dvh;
   flex-direction: column;
   border-radius: var(--radius-card) var(--radius-card) 0 0;
-  background: var(--color-raised);
+  background: var(--color-surface);
   box-shadow: var(--shadow-sheet);
   animation: sheet-up 220ms ease-out;
 }

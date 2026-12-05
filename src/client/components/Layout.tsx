@@ -14,6 +14,24 @@ const TABS: { path: string; label: string; icon: LucideIcon }[] = [
   { path: '/pessoas', label: 'Pessoas', icon: Users },
 ]
 
+type Tab = (typeof TABS)[number]
+
+function TabLink({ tab, active }: { tab: Tab; active: boolean }) {
+  const Icon = tab.icon
+  return (
+    <a
+      href={`#${tab.path}`}
+      aria-current={active ? 'page' : undefined}
+      className={`flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold ${
+        active ? 'text-brand' : 'text-muted'
+      }`}
+    >
+      <Icon size={22} />
+      {tab.label}
+    </a>
+  )
+}
+
 function Menu() {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -36,13 +54,13 @@ function Menu() {
     }
   }, [open])
 
-  const item = 'flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-[15px] text-ink hover:bg-ink/5'
+  const item = 'flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-[15px] text-ink hover:bg-ink/6'
 
   return (
     <div className="relative" ref={rootRef}>
       <button
         type="button"
-        className="icon-btn hover:bg-ink/5"
+        className="icon-btn hover:bg-ink/6"
         aria-label="Menu"
         aria-haspopup="menu"
         aria-expanded={open}
@@ -92,8 +110,8 @@ export function Layout({ activeTab, children }: Props) {
 
   return (
     <div className="min-h-dvh lg:pl-64">
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-line bg-surface p-4 lg:flex">
-        <div className="mb-6 flex items-center gap-2 px-2 text-xl font-bold text-brand-text">
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col bg-surface p-4 lg:flex">
+        <div className="mb-6 flex items-center gap-2 px-2 text-xl font-bold tracking-tight text-ink">
           <Logo size={36} />
           Racha
         </div>
@@ -108,8 +126,8 @@ export function Layout({ activeTab, children }: Props) {
                 key={path}
                 href={`#${path}`}
                 aria-current={active ? 'page' : undefined}
-                className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-medium ${
-                  active ? 'bg-brand-soft text-brand-text' : 'text-muted hover:bg-ink/5 hover:text-ink'
+                className={`flex min-h-12 items-center gap-3 rounded-full px-4 text-[15px] font-semibold ${
+                  active ? 'bg-brand/12 text-brand' : 'text-muted hover:bg-ink/6 hover:text-ink'
                 }`}
               >
                 <Icon size={20} /> {label}
@@ -137,15 +155,15 @@ export function Layout({ activeTab, children }: Props) {
         ) : null}
       </aside>
 
-      <header className="border-b border-line bg-surface pt-[env(safe-area-inset-top)] text-ink lg:border-0 lg:bg-transparent lg:pt-0">
+      <header className="pt-[env(safe-area-inset-top)] text-ink lg:pt-0">
         <div className="mx-auto flex max-w-[1100px] items-center gap-2 px-4 py-2 lg:px-8 lg:py-5">
           <span className="lg:hidden"><Logo size={28} /></span>
-          <h1 className="min-w-0 flex-1 truncate text-lg font-semibold lg:text-2xl lg:font-bold">
+          <h1 className="min-w-0 flex-1 truncate text-xl font-bold tracking-tight lg:text-2xl">
             {state?.groupName ?? 'Racha'}
           </h1>
           <button
             type="button"
-            className="icon-btn hover:bg-ink/5"
+            className="icon-btn hover:bg-ink/6"
             onClick={() => void refresh()}
             aria-label="Atualizar"
           >
@@ -153,7 +171,7 @@ export function Layout({ activeTab, children }: Props) {
           </button>
           <button
             type="button"
-            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-control bg-brand-soft px-3 text-[15px] font-semibold text-brand-text hover:bg-brand-soft-hover"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full bg-brand/12 px-3 text-[15px] font-semibold text-brand hover:bg-brand/20"
             onClick={() => void invite()}
             aria-label="Convidar"
           >
@@ -163,39 +181,29 @@ export function Layout({ activeTab, children }: Props) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[640px] px-4 pt-4 pb-32 md:pt-6 lg:max-w-[1100px] lg:px-8 lg:pb-12">{children}</main>
+      <main className="mx-auto max-w-[640px] px-4 pt-4 pb-36 md:pt-6 lg:max-w-[1100px] lg:px-8 lg:pb-12">{children}</main>
 
       <nav
         aria-label="Principal"
-        className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-bg/92 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
       >
-        <div className="mx-auto grid max-w-[640px] grid-cols-3">
-          {TABS.map(({ path, label, icon: Icon }) => {
-            const active = activeTab === path
-            return (
-              <a
-                key={path}
-                href={`#${path}`}
-                aria-current={active ? 'page' : undefined}
-                className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium ${
-                  active ? 'text-brand-text' : 'text-muted'
-                }`}
-              >
-                <Icon size={22} />
-                {label}
-              </a>
-            )
-          })}
+        <div className="mx-auto grid max-w-[640px] grid-cols-4 items-end">
+          {TABS.slice(0, 2).map((tab) => (
+            <TabLink key={tab.path} tab={tab} active={activeTab === tab.path} />
+          ))}
+          <div className="flex justify-center pb-1">
+            <button
+              type="button"
+              aria-label="Nova despesa"
+              className="-mt-5 inline-flex size-14 items-center justify-center rounded-full bg-brand text-on-brand shadow-float hover:bg-brand-dark"
+              onClick={() => openSheet('/despesa')}
+            >
+              <Plus size={28} />
+            </button>
+          </div>
+          <TabLink tab={TABS[2]!} active={activeTab === TABS[2]!.path} />
         </div>
       </nav>
-
-      <button
-        type="button"
-        className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+72px)] z-20 inline-flex min-h-14 items-center gap-2 rounded-full bg-brand px-5 font-semibold text-on-brand shadow-float hover:bg-brand-dark lg:hidden"
-        onClick={() => openSheet('/despesa')}
-      >
-        <Plus size={22} /> Despesa
-      </button>
     </div>
   )
 }

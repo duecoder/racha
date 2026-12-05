@@ -292,7 +292,7 @@ export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fa
                       <div className="flex shrink-0 items-center">
                         <button
                           type="button"
-                          className="icon-btn text-muted hover:bg-ink/5"
+                          className="icon-btn text-muted hover:bg-ink/6"
                           aria-label={`Diminuir peso de ${member.name}`}
                           onClick={() => setWeight(member.id, weight - 1)}
                         >
@@ -309,7 +309,7 @@ export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fa
                         />
                         <button
                           type="button"
-                          className="icon-btn text-muted hover:bg-ink/5"
+                          className="icon-btn text-muted hover:bg-ink/6"
                           aria-label={`Aumentar peso de ${member.name}`}
                           onClick={() => setWeight(member.id, weight + 1)}
                         >
