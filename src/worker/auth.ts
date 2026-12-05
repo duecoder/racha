@@ -45,20 +45,29 @@ export const accessKey = createMiddleware<{ Bindings: Env }>(async (c, next) => 
   await next()
 })
 
+function parseAdminKeys(raw: string | undefined): string[] {
+  if (!raw) return []
+  return raw
+    .split(',')
+    .map((key) => key.trim())
+    .filter((key) => key.length >= LIMITS.adminKeyMinLength)
+}
+
 export const adminKey = createMiddleware<{ Bindings: Env }>(async (c, next) => {
-  const expected = c.env.ADMIN_KEY
-  if (!expected || expected.length < LIMITS.adminKeyMinLength) {
-    console.error('ADMIN_KEY ausente ou com menos de 32 caracteres; recusando as chamadas de back-office')
+  const keys = parseAdminKeys(c.env.ADMIN_KEY)
+  if (keys.length === 0) {
+    console.error('ADMIN_KEY ausente ou sem nenhuma chave com 32 caracteres ou mais; recusando as chamadas de back-office')
     throw new HttpError(503, 'not_configured', 'O back-office não está configurado')
   }
   const db = c.env.DB
-  const client = await clientId(c.req.raw, `admin:${expected}`)
+  const client = await clientId(c.req.raw, `admin:${keys.join(',')}`)
   const now = Math.floor(Date.now() / 1000)
   const attempt = await readAttempt(db, client, now)
   if (attempt.lockedFor > 0) throw tooManyAttempts(attempt.lockedFor)
   const provided = c.req.header('X-Admin-Key') ?? ''
-  const [a, b] = await Promise.all([digest(provided), digest(expected)])
-  if (!equalBytes(a, b)) {
+  const [given, ...known] = await Promise.all([provided, ...keys].map(digest))
+  const matched = known.reduce((found, key) => equalBytes(given!, key) || found, false)
+  if (!matched) {
     const lockedFor = provided === '' ? 0 : await recordFailure(db, client, now)
     if (lockedFor > 0) throw tooManyAttempts(lockedFor)
     throw new HttpError(401, 'unauthorized', 'Chave de back-office inválida')
