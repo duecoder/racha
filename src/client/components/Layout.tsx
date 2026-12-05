@@ -156,7 +156,7 @@ export function Layout({ activeTab, children }: Props) {
         ) : null}
       </aside>
 
-      <header className="pt-[env(safe-area-inset-top)] text-ink lg:pt-0">
+      <header className="app-header text-ink">
         <div className="mx-auto flex max-w-[1100px] items-center gap-2 px-4 py-2 lg:px-8 lg:py-5">
           <span className="lg:hidden"><Logo size={36} /></span>
           <h1 className="flex min-w-0 flex-1 items-center">

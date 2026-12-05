@@ -182,3 +182,17 @@
     animation: none;
   }
 }
+
+.app-header {
+  padding-top: env(safe-area-inset-top);
+}
+@media (display-mode: standalone) {
+  .app-header {
+    padding-top: calc(env(safe-area-inset-top) + 14px);
+  }
+}
+@media (min-width: 64rem) {
+  .app-header {
+    padding-top: 0;
+  }
+}
