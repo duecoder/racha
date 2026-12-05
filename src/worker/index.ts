@@ -5,7 +5,8 @@ import { HTTPException } from 'hono/http-exception'
 import type { ZodType } from 'zod'
 import { LIMITS } from '../shared/contract'
 import type { Entry, EntryInput, Member } from '../shared/contract'
-import { accessKey } from './auth'
+import { accessKey, adminKey } from './auth'
+import { listAttempts, releaseAttempts } from './attempts'
 import {
   countEntries,
   countMembers,
@@ -58,6 +59,36 @@ app.use('*', async (c, next) => {
   c.header('Cache-Control', 'no-store')
   c.header('X-Content-Type-Options', 'nosniff')
 })
+
+const admin = new Hono<{ Bindings: Env }>()
+
+admin.use('*', adminKey)
+
+admin.get('/stats', async (c) => {
+  const now = Math.floor(Date.now() / 1000)
+  const [members, entries, attempts] = await Promise.all([
+    countMembers(c.env.DB),
+    countEntries(c.env.DB),
+    listAttempts(c.env.DB, now),
+  ])
+  return c.json({ members, entries, trackedClients: attempts.length, lockedClients: attempts.filter((a) => a.lockedFor > 0).length })
+})
+
+admin.get('/locks', async (c) => c.json({ clients: await listAttempts(c.env.DB, Math.floor(Date.now() / 1000)) }))
+
+admin.delete('/locks', async (c) => c.json({ released: await releaseAttempts(c.env.DB, null) }))
+
+admin.delete('/locks/:prefix', async (c) => {
+  const prefix = c.req.param('prefix')
+  if (!/^[0-9a-f]{6,32}$/.test(prefix)) {
+    throw new HttpError(400, 'invalid_request', 'Prefixo inválido (6 a 32 caracteres hexadecimais)')
+  }
+  const released = await releaseAttempts(c.env.DB, prefix)
+  if (released === 0) throw new HttpError(404, 'not_found', 'Nenhum cliente com esse prefixo')
+  return c.json({ released })
+})
+
+app.route('/admin', admin)
 
 app.use('*', accessKey)
 

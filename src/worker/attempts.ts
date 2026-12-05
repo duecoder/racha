@@ -48,3 +48,24 @@ export async function recordFailure(db: D1Database, client: string, now: number)
 export async function clearFailures(db: D1Database, client: string): Promise<void> {
   await db.prepare('DELETE FROM auth_attempts WHERE client = ?1').bind(client).run()
 }
+
+export type AttemptSummary = { client: string; failures: number; lockedFor: number }
+
+export async function listAttempts(db: D1Database, now: number): Promise<AttemptSummary[]> {
+  const { results } = await db
+    .prepare('SELECT client, failures, locked_until FROM auth_attempts ORDER BY locked_until DESC, client')
+    .all<{ client: string; failures: number; locked_until: number }>()
+  return results.map((row) => ({
+    client: row.client.slice(0, 8),
+    failures: row.failures,
+    lockedFor: Math.max(0, row.locked_until - now),
+  }))
+}
+
+export async function releaseAttempts(db: D1Database, prefix: string | null): Promise<number> {
+  const result =
+    prefix === null
+      ? await db.prepare('DELETE FROM auth_attempts').run()
+      : await db.prepare('DELETE FROM auth_attempts WHERE client LIKE ?1 || \'%\'').bind(prefix).run()
+  return result.meta.changes
+}
