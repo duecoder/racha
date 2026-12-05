@@ -96,13 +96,13 @@ export function DatePicker({ id, value, onChange, label }: Props) {
       <Popover anchorRef={triggerRef} open={open} onClose={close} minWidth={300} label={label}>
         <div className="p-1.5">
           <div className="mb-2 flex items-center justify-between">
-            <button type="button" className="icon-btn hover:bg-ink/5" aria-label="Mês anterior" onClick={() => shift(-1)}>
+            <button type="button" className="icon-btn hover:bg-ink/6" aria-label="Mês anterior" onClick={() => shift(-1)}>
               <ChevronLeft size={20} />
             </button>
             <span className="font-semibold first-letter:uppercase" aria-live="polite">
               {monthFormatter.format(first)}
             </span>
-            <button type="button" className="icon-btn hover:bg-ink/5" aria-label="Próximo mês" onClick={() => shift(1)}>
+            <button type="button" className="icon-btn hover:bg-ink/6" aria-label="Próximo mês" onClick={() => shift(1)}>
               <ChevronRight size={20} />
             </button>
           </div>

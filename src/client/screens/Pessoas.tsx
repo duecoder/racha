@@ -45,7 +45,7 @@ function RenameRow({ id, name, onDone }: { id: string; name: string; onDone: () 
       <button type="submit" className="icon-btn text-positive hover:bg-positive/10" aria-label="Salvar nome" disabled={saving}>
         <Check size={20} />
       </button>
-      <button type="button" className="icon-btn text-muted hover:bg-ink/5" aria-label="Cancelar" onClick={onDone}>
+      <button type="button" className="icon-btn text-muted hover:bg-ink/6" aria-label="Cancelar" onClick={onDone}>
         <X size={20} />
       </button>
     </form>
@@ -91,14 +91,14 @@ export function Pessoas() {
         </button>
       </form>
 
-      <ul className="card divide-y divide-line overflow-hidden">
+      <ul className="card overflow-hidden">
         {state.members.map((member) => {
           const balance = state.balances.find((item) => item.memberId === member.id)
           const net = balance?.net ?? 0
           const tone = net > 0 ? 'text-positive' : net < 0 ? 'text-negative' : 'text-muted'
           return (
-            <li key={member.id} className="flex min-h-16 items-center gap-3 px-4 py-3 lg:px-6">
-              <Avatar name={member.name} />
+            <li key={member.id} className="flex min-h-[72px] items-center gap-3.5 px-5 py-3 lg:px-6">
+              <Avatar name={member.name} size={44} />
               {editing === member.id ? (
                 <RenameRow id={member.id} name={member.name} onDone={() => setEditing(null)} />
               ) : (
@@ -106,18 +106,18 @@ export function Pessoas() {
                   <div className="min-w-0 flex-1">
                     <button
                       type="button"
-                      className="-mx-2 block min-h-8 max-w-full truncate rounded-lg px-2 text-left font-medium hover:bg-ink/5"
+                      className="-mx-2 block min-h-8 max-w-full truncate rounded-lg px-2 text-left font-medium hover:bg-ink/6"
                       onClick={() => setEditing(member.id)}
                       aria-label={`Renomear ${member.name}`}
                     >
                       {member.name}
-                      {member.id === meId ? <span className="ml-2 text-xs font-normal text-brand-text">você</span> : null}
+                      {member.id === meId ? <span className="ml-2 text-xs font-semibold text-brand">você</span> : null}
                     </button>
                     <p className="text-xs text-muted">
                       Pagou {formatBRL(balance?.paidExpenses ?? 0)} · Consumiu {formatBRL(balance?.consumedExpenses ?? 0)}
                     </p>
                   </div>
-                  <div className={`shrink-0 text-right font-semibold ${tone}`}>
+                  <div className={`shrink-0 text-right text-[15px] font-semibold ${tone}`}>
                     {net > 0 ? '+' : net < 0 ? '−' : ''}
                     {formatBRL(Math.abs(net))}
                   </div>

@@ -43,7 +43,7 @@ export function Sheet({ title, onClose, children, footer }: Props) {
       <div ref={panelRef} className="sheet-panel" role="dialog" aria-modal="true" aria-label={title}>
         <div className="flex items-center justify-between border-b border-line px-4 py-2 lg:px-5">
           <h2 className="text-lg font-semibold">{title}</h2>
-          <button type="button" className="icon-btn hover:bg-ink/5" onClick={onClose} aria-label="Fechar">
+          <button type="button" className="icon-btn hover:bg-ink/6" onClick={onClose} aria-label="Fechar">
             <X size={20} />
           </button>
         </div>

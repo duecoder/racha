@@ -1,6 +1,9 @@
-import { CheckCircle2 } from 'lucide-react'
+import { ArrowRightLeft, CheckCircle2, ChevronRight, Plus, Share2 } from 'lucide-react'
+import type { ReactNode } from 'react'
 import type { Entry, Transfer } from '../../shared/contract'
 import { formatBRL } from '../../shared/money'
+import { useInvite } from '../actions'
+import { Avatar } from '../components/Avatar'
 import { ActivityItem } from '../components/ActivityItem'
 import { SummarySkeleton } from '../components/Skeleton'
 import { makeNames } from '../names'
@@ -19,8 +22,20 @@ function transferText(transfer: Transfer, meId: string | null, names: Names): st
   return `${names(transfer.from)} deve ${amount} para ${names(transfer.to)}`
 }
 
+function QuickAction({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="group flex flex-1 flex-col items-center gap-2 text-[13px] font-medium">
+      <span className="inline-flex size-14 items-center justify-center rounded-full bg-raised text-brand group-hover:bg-overlay">
+        {icon}
+      </span>
+      {label}
+    </button>
+  )
+}
+
 export function Resumo() {
   const { state, meId } = useApp()
+  const invite = useInvite()
   if (!state) return <SummarySkeleton />
 
   const names = makeNames(state)
@@ -31,76 +46,104 @@ export function Resumo() {
   const settlements = [...state.settlements].sort((a, b) => Number(involvesMe(b)) - Number(involvesMe(a)))
   const recent = state.entries.slice(0, 5)
 
-  let headline = 'Tudo certo'
+  let status = 'Tudo certo'
   let tone = 'text-ink'
+  let pill = 'bg-ink/8 text-muted'
   if (net > 0) {
-    headline = `Te devem ${formatBRL(net)}`
+    status = 'Te devem'
     tone = 'text-positive'
+    pill = 'bg-positive/14 text-positive'
   } else if (net < 0) {
-    headline = `Você deve ${formatBRL(-net)}`
+    status = 'Você deve'
     tone = 'text-negative'
+    pill = 'bg-negative/14 text-negative'
   }
 
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-6">
-      <div className="space-y-4">
-        <section className="card p-5" aria-label="Seu saldo">
-          <p className="text-sm text-muted">Seu saldo</p>
-          <p className={`mt-1 text-3xl font-bold tracking-tight ${tone}`}>{headline}</p>
-          <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-4">
-            <div>
+    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6">
+      <div className="space-y-5">
+        <section className="card-hero p-6" aria-label="Seu saldo">
+          <div className="pointer-events-none absolute -top-16 -right-16 size-48 rounded-full bg-brand/10 blur-3xl" aria-hidden="true" />
+          <div className="relative flex items-center justify-between">
+            <p className="text-sm font-medium text-muted">Seu saldo</p>
+            <span className={`pill ${pill}`}>{status}</span>
+          </div>
+          <p className={`relative mt-3 text-[44px] leading-none font-bold tracking-tight ${tone}`}>
+            {formatBRL(Math.abs(net))}
+          </p>
+          <div className="relative mt-7 flex gap-3">
+            <QuickAction icon={<Plus size={24} />} label="Despesa" onClick={() => openSheet('/despesa')} />
+            <QuickAction icon={<ArrowRightLeft size={22} />} label="Acerto" onClick={() => openSheet('/acerto')} />
+            <QuickAction icon={<Share2 size={22} />} label="Convidar" onClick={() => void invite()} />
+          </div>
+          <dl className="relative mt-7 grid grid-cols-2 gap-3">
+            <div className="rounded-control bg-bg/60 p-4">
               <dt className="text-xs text-muted">Total do grupo</dt>
-              <dd className="font-semibold">{formatBRL(state.totalSpent)}</dd>
+              <dd className="mt-1 text-lg font-semibold">{formatBRL(state.totalSpent)}</dd>
             </div>
-            <div>
+            <div className="rounded-control bg-bg/60 p-4">
               <dt className="text-xs text-muted">Você pagou</dt>
-              <dd className="font-semibold">{formatBRL(mine?.paidExpenses ?? 0)}</dd>
+              <dd className="mt-1 text-lg font-semibold">{formatBRL(mine?.paidExpenses ?? 0)}</dd>
             </div>
           </dl>
         </section>
 
-        <section className="card" aria-label="Como acertar">
-          <h2 className="px-4 pt-4 pb-2 font-semibold">Como acertar</h2>
+        <section className="card overflow-hidden" aria-label="Como acertar">
+          <h2 className="px-5 pt-5 pb-2 text-lg font-bold">Como acertar</h2>
           {settlements.length === 0 ? (
-            <p className="flex items-center gap-2 px-4 pb-4 text-sm text-muted">
+            <p className="flex items-center gap-2 px-5 pb-5 text-sm text-muted">
               <CheckCircle2 size={18} className="text-positive" /> Ninguém deve nada a ninguém.
             </p>
           ) : (
-            <ul className="divide-y divide-line">
-              {settlements.map((transfer) => (
-                <li key={`${transfer.from}-${transfer.to}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-                  <span className={`min-w-0 flex-1 basis-48 ${involvesMe(transfer) ? 'font-medium' : 'text-muted'}`}>
-                    {transferText(transfer, meId, names)}
-                  </span>
-                  <button
-                    type="button"
-                    className="btn-soft"
-                    onClick={() =>
-                      openSheet(`/acerto?from=${transfer.from}&to=${transfer.to}&amount=${transfer.amount}`)
-                    }
-                  >
-                    Registrar acerto
-                  </button>
-                </li>
-              ))}
+            <ul>
+              {settlements.map((transfer) => {
+                const mineTransfer = involvesMe(transfer)
+                const youPay = transfer.from === meId
+                return (
+                  <li key={`${transfer.from}-${transfer.to}`}>
+                    <button
+                      type="button"
+                      className="flex min-h-[72px] w-full items-center gap-3.5 px-5 py-3 text-left hover:bg-ink/4"
+                      onClick={() =>
+                        openSheet(`/acerto?from=${transfer.from}&to=${transfer.to}&amount=${transfer.amount}`)
+                      }
+                      aria-label={`Registrar acerto: ${transferText(transfer, meId, names)}`}
+                    >
+                      <Avatar name={names(youPay ? transfer.to : transfer.from)} size={44} />
+                      <span className="min-w-0 flex-1">
+                        <span className={`block truncate text-[15px] font-semibold ${mineTransfer ? '' : 'text-muted'}`}>
+                          {transfer.from === meId ? 'Você' : names(transfer.from)} → {transfer.to === meId ? 'você' : names(transfer.to)}
+                        </span>
+                        <span className="block text-[13px] text-muted">
+                          {youPay ? 'Você deve pagar' : transfer.to === meId ? 'Você tem a receber' : 'Entre outros'}
+                        </span>
+                      </span>
+                      <span className={`shrink-0 text-[15px] font-semibold ${youPay ? 'text-negative' : transfer.to === meId ? 'text-positive' : 'text-ink'}`}>
+                        {formatBRL(transfer.amount)}
+                      </span>
+                      <ChevronRight size={18} className="shrink-0 text-muted" />
+                    </button>
+                  </li>
+                )
+              })}
             </ul>
           )}
         </section>
       </div>
 
       <section className="card overflow-hidden" aria-label="Últimos lançamentos">
-        <div className="flex items-center justify-between px-4 pt-4 pb-2">
-          <h2 className="font-semibold">Últimos lançamentos</h2>
+        <div className="flex items-center justify-between px-5 pt-5 pb-2">
+          <h2 className="text-lg font-bold">Últimos lançamentos</h2>
           {state.entries.length > 5 ? (
-            <button type="button" className="min-h-11 text-sm font-semibold text-brand-text" onClick={() => navigate('/atividade')}>
+            <button type="button" className="min-h-11 text-sm font-semibold text-brand" onClick={() => navigate('/atividade')}>
               Ver tudo
             </button>
           ) : null}
         </div>
         {recent.length === 0 ? (
-          <p className="px-4 pb-6 text-sm text-muted">Nenhuma despesa ainda. Bora lançar a primeira?</p>
+          <p className="px-5 pb-6 text-sm text-muted">Nenhuma despesa ainda. Bora lançar a primeira?</p>
         ) : (
-          <div className="divide-y divide-line">
+          <div>
             {recent.map((entry) => (
               <ActivityItem key={entry.id} entry={entry} names={names} meId={meId} onOpen={openEntry} />
             ))}
