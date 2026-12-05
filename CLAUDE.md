@@ -33,6 +33,10 @@ Gerenciador: pnpm, Node 22.
 
 **Deploy acontece só via CI**: o dev (`racha-dev`) no push em `develop` (`deploy-dev.yml`) e a produção no merge para `main` (`.github/workflows/deploy.yml`: typecheck, testes, build, migrations D1, `wrangler deploy`). Não rode `pnpm run deploy`, `db:migrate:remote`, `wrangler secret ...` nem `destroy` a partir de sessões do agente. Fluxo: branch, PR (o `ci.yml` roda), merge.
 
+## Back-office
+
+Rotas `/api/admin/*` (produção `https://racha.doscria.workers.dev`, dev `https://racha-dev.doscria.workers.dev`) com o cabeçalho `X-Admin-Key`. Em sessões na nuvem a chave vem da variável de ambiente `RACHA_ADMIN_KEY`: use `curl -H "X-Admin-Key: $RACHA_ADMIN_KEY" ...` e nunca imprima, grave, comite ou registre o valor. Se a variável não existir, peça ao dono em vez de gerar uma chave.
+
 ## Convenções de código
 
 - TypeScript `strict`. Sem comentários no código, a menos que o usuário peça.
