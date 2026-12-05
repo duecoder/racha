@@ -27,6 +27,19 @@ O Wrangler precisa estar logado (`pnpm wrangler whoami`).
 
 Para trocar o código depois, rode o `secret put` de novo. Quem estava dentro volta para a tela de entrada.
 
+## Ambientes e fluxo de branches
+
+| Ambiente | Branch | Worker | D1 | URL |
+|---|---|---|---|---|
+| Dev | `develop` | `racha-dev` | `racha-dev` | https://racha-dev.doscria.workers.dev |
+| Produção | `main` | `racha` | `racha` | https://racha.doscria.workers.dev |
+
+Fluxo: branch de feature, PR para `develop` (o `ci.yml` roda), merge faz deploy no `racha-dev` (`deploy-dev.yml`), validação no preview, depois PR de `develop` para `main` (o `ci.yml` roda) e o merge faz deploy em produção (`deploy.yml`). Um push em `develop` nunca dispara o deploy de produção.
+
+O build do dev usa `CLOUDFLARE_ENV=dev` (o plugin do Vite aplica o ambiente no build e o `wrangler deploy` usa a config gerada em `dist/`). Os secrets `GROUP_KEY` e `ADMIN_KEY` do dev são do Worker `racha-dev` (`pnpm wrangler secret put GROUP_KEY --env dev`), definidos só pelo dono, com valores diferentes da produção. No GitHub, o environment `development` guarda `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID`.
+
+Migrations: só aditivas e numeradas. Como o dev vai na frente, a mesma migration roda primeiro no dev e depois na produção; nunca edite uma migration já aplicada.
+
 ## Convite
 
 Duas formas de entrar no grupo:
