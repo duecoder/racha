@@ -8,6 +8,7 @@ import { useApp } from '../store'
 import { Avatar } from './Avatar'
 import { Logo } from './Logo'
 import { RefreshIndicator } from './RefreshIndicator'
+import { ListSkeleton, SummarySkeleton } from './Skeleton'
 import { usePullToRefresh } from './usePullToRefresh'
 import { Wordmark } from './Wordmark'
 
@@ -203,7 +204,10 @@ export function Layout({ activeTab, children }: Props) {
           </div>
         </header>
 
-        <main className="mx-auto max-w-[640px] px-4 pt-4 pb-36 md:pt-6 lg:max-w-[1100px] lg:px-8 lg:pb-12">{children}</main>
+        <main className="mx-auto max-w-[640px] px-4 pt-4 pb-36 md:pt-6 lg:max-w-[1100px] lg:px-8 lg:pb-12">
+          {busy ? activeTab === '/' ? <SummarySkeleton /> : <ListSkeleton /> : null}
+          <div className={busy ? 'hidden' : undefined}>{children}</div>
+        </main>
       </div>
 
       <nav
