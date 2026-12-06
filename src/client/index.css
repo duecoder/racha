@@ -217,3 +217,14 @@
     0 6px 14px rgb(0 0 0 / 0.6),
     0 0 0 1px rgb(0 0 0 / 0.5);
 }
+
+@media (pointer: coarse), (display-mode: standalone) {
+  html,
+  body,
+  * {
+    scrollbar-width: none;
+  }
+  *::-webkit-scrollbar {
+    display: none;
+  }
+}
