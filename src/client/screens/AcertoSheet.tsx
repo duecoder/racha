@@ -6,9 +6,8 @@ import { api } from '../api'
 import { DatePicker } from '../components/DatePicker'
 import { MoneyInput } from '../components/MoneyInput'
 import { Select } from '../components/Select'
-import { Sheet } from '../components/Sheet'
+import { Sheet, useSheetClose } from '../components/Sheet'
 import { todayIso } from '../format'
-import { closeSheet } from '../router'
 import { useApp } from '../store'
 
 type Props = { entryId: string | null; query: URLSearchParams; fallback: string }
@@ -18,7 +17,7 @@ export function AcertoSheet({ entryId, query, fallback }: Props) {
   const members = state?.members ?? []
   const existingEntry = state?.entries.find((entry) => entry.id === entryId)
   const existing = existingEntry?.kind === 'payment' ? (existingEntry as PaymentEntry) : null
-  const close = () => closeSheet(fallback)
+  const { closing, close, onClosed } = useSheetClose(fallback)
 
   const [from, setFrom] = useState(existing?.from ?? query.get('from') ?? meId ?? members[0]?.id ?? '')
   const [to, setTo] = useState(
@@ -84,7 +83,7 @@ export function AcertoSheet({ entryId, query, fallback }: Props) {
   const options = members.map((member) => ({ value: member.id, label: member.id === meId ? `${member.name} (você)` : member.name }))
 
   return (
-    <Sheet title={existing ? 'Editar acerto' : 'Registrar acerto'} onClose={close} footer={footer}>
+    <Sheet title={existing ? 'Editar acerto' : 'Registrar acerto'} onClose={close} closing={closing} onClosed={onClosed} footer={footer}>
       <form id="payment-form" onSubmit={(event) => void submit(event)} className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
           <div className="min-w-0">
