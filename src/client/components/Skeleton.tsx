@@ -97,21 +97,13 @@ export function AppSkeleton() {
       <main className="mx-auto max-w-[640px] px-4 pt-4 pb-36 md:pt-6 lg:max-w-[1100px] lg:px-8 lg:pb-12">
         <SummarySkeleton />
       </main>
-      <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-bg/92 pb-[env(safe-area-inset-bottom)] lg:hidden">
-        <div className="mx-auto grid max-w-[640px] grid-cols-4 items-end">
-          {[0, 1].map((item) => (
-            <div key={item} className="flex min-h-16 flex-col items-center justify-center gap-2">
-              <Skeleton className="size-6 rounded-md" />
-              <Skeleton className="h-2.5 w-12 rounded-full" />
+      <nav className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] lg:hidden">
+        <div className="floating-bar mx-auto flex w-fit items-center gap-3 rounded-full bg-raised/92 p-2 ring-1 ring-white/10">
+          {[0, 1, 2, 3].map((item) => (
+            <div key={item} className="flex size-[52px] items-center justify-center">
+              <Skeleton className="size-[52px] rounded-full bg-overlay/60" />
             </div>
           ))}
-          <div className="flex justify-center pb-1">
-            <Skeleton className="-mt-5 size-14 rounded-full" />
-          </div>
-          <div className="flex min-h-16 flex-col items-center justify-center gap-2">
-            <Skeleton className="size-6 rounded-md" />
-            <Skeleton className="h-2.5 w-12 rounded-full" />
-          </div>
         </div>
       </nav>
     </div>

@@ -210,3 +210,10 @@
     padding-top: 0;
   }
 }
+
+.floating-bar {
+  box-shadow:
+    0 20px 44px rgb(0 0 0 / 0.8),
+    0 6px 14px rgb(0 0 0 / 0.6),
+    0 0 0 1px rgb(0 0 0 / 0.5);
+}
