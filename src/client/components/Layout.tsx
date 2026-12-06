@@ -26,12 +26,17 @@ function TabLink({ tab, active }: { tab: Tab; active: boolean }) {
     <a
       href={`#${tab.path}`}
       aria-current={active ? 'page' : undefined}
-      className={`flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold ${
-        active ? 'text-brand' : 'text-muted'
-      }`}
+      aria-label={tab.label}
+      title={tab.label}
+      className="flex h-full items-center justify-center"
     >
-      <Icon size={22} />
-      {tab.label}
+      <span
+        className={`inline-flex size-12 items-center justify-center rounded-full ${
+          active ? 'bg-brand/14 text-brand' : 'text-muted'
+        }`}
+      >
+        <Icon size={24} strokeWidth={active ? 2.4 : 2} />
+      </span>
     </a>
   )
 }
@@ -212,20 +217,20 @@ export function Layout({ activeTab, children }: Props) {
 
       <nav
         aria-label="Principal"
-        className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-bg/92 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] lg:hidden"
       >
-        <div className="mx-auto grid max-w-[640px] grid-cols-4 items-end">
+        <div className="floating-bar pointer-events-auto mx-auto grid h-16 max-w-[420px] grid-cols-4 items-center rounded-full bg-surface/90 px-2 ring-1 ring-white/8 backdrop-blur-xl">
           {TABS.slice(0, 2).map((tab) => (
             <TabLink key={tab.path} tab={tab} active={activeTab === tab.path} />
           ))}
-          <div className="flex justify-center pb-1">
+          <div className="flex h-full items-center justify-center">
             <button
               type="button"
               aria-label="Nova despesa"
-              className="-mt-5 inline-flex size-14 items-center justify-center rounded-full bg-brand text-on-brand shadow-float hover:bg-brand-dark"
+              className="inline-flex size-12 items-center justify-center rounded-full bg-brand text-on-brand shadow-glow hover:bg-brand-dark"
               onClick={() => openSheet('/despesa')}
             >
-              <Plus size={28} />
+              <Plus size={26} strokeWidth={2.6} />
             </button>
           </div>
           <TabLink tab={TABS[2]!} active={activeTab === TABS[2]!.path} />
