@@ -219,7 +219,7 @@ export function Layout({ activeTab, children }: Props) {
         aria-label="Principal"
         className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] lg:hidden"
       >
-        <div className="floating-bar pointer-events-auto mx-auto flex w-fit items-center rounded-full bg-raised/92 p-2 ring-1 ring-white/10 backdrop-blur-xl">
+        <div className="floating-bar pointer-events-auto mx-auto flex w-fit items-center gap-3 rounded-full bg-raised/92 p-2 ring-1 ring-white/10 backdrop-blur-xl">
           {TABS.slice(0, 2).map((tab) => (
             <TabLink key={tab.path} tab={tab} active={activeTab === tab.path} />
           ))}

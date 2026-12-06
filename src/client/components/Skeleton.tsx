@@ -98,7 +98,7 @@ export function AppSkeleton() {
         <SummarySkeleton />
       </main>
       <nav className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] lg:hidden">
-        <div className="floating-bar mx-auto flex w-fit items-center rounded-full bg-raised/92 p-2 ring-1 ring-white/10">
+        <div className="floating-bar mx-auto flex w-fit items-center gap-3 rounded-full bg-raised/92 p-2 ring-1 ring-white/10">
           {[0, 1, 2, 3].map((item) => (
             <div key={item} className="flex size-[52px] items-center justify-center">
               <Skeleton className="size-[52px] rounded-full bg-overlay/60" />
