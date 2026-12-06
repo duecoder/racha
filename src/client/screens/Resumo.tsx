@@ -63,7 +63,7 @@ export function Resumo() {
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6">
       <div className="space-y-5">
         <section className="card-hero p-6" aria-label="Seu saldo">
-          <div className="pointer-events-none absolute -top-16 -right-16 size-48 rounded-full bg-brand/10 blur-3xl" aria-hidden="true" />
+          <div className="glow pointer-events-none absolute -top-24 -right-24 size-72" aria-hidden="true" />
           <div className="relative flex items-center justify-between">
             <p className="text-sm font-medium text-muted">Seu saldo</p>
             <span className={`pill ${pill}`}>{status}</span>

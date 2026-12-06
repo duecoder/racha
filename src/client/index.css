@@ -110,6 +110,10 @@
   @apply inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold;
 }
 
+.glow {
+  background: radial-gradient(closest-side, rgb(252 213 53 / 0.12), transparent);
+}
+
 .sheet-backdrop {
   animation: fade-in 200ms ease-out;
 }
@@ -126,6 +130,7 @@
   background: var(--color-surface);
   box-shadow: var(--shadow-sheet);
   animation: sheet-up 220ms ease-out;
+  will-change: transform;
 }
 
 @media (min-width: 768px) {
