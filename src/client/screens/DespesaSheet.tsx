@@ -10,9 +10,8 @@ import { Avatar } from '../components/Avatar'
 import { DatePicker } from '../components/DatePicker'
 import { MoneyInput } from '../components/MoneyInput'
 import { Select } from '../components/Select'
-import { Sheet } from '../components/Sheet'
+import { Sheet, useSheetClose } from '../components/Sheet'
 import { todayIso } from '../format'
-import { closeSheet } from '../router'
 import { useApp } from '../store'
 
 type Mode = 'equal' | 'exact' | 'weights'
@@ -48,7 +47,7 @@ export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fa
   }, [state, entryId])
 
   const members = state?.members ?? []
-  const close = () => closeSheet(fallback)
+  const { closing, close, onClosed } = useSheetClose(fallback)
 
   const [description, setDescription] = useState(existing?.description ?? '')
   const [amount, setAmount] = useState(existing?.amount ?? 0)
@@ -197,7 +196,7 @@ export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fa
   )
 
   return (
-    <Sheet title={existing ? 'Editar despesa' : 'Nova despesa'} onClose={close} footer={footer}>
+    <Sheet title={existing ? 'Editar despesa' : 'Nova despesa'} onClose={close} closing={closing} onClosed={onClosed} footer={footer}>
       <form id="expense-form" onSubmit={(event) => void submit(event)} className="space-y-4">
         <div>
           <label htmlFor="expense-amount" className="label">

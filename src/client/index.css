@@ -110,6 +110,10 @@
   @apply inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold;
 }
 
+.glow {
+  background: radial-gradient(closest-side, rgb(252 213 53 / 0.12), transparent);
+}
+
 .sheet-backdrop {
   animation: fade-in 200ms ease-out;
 }
@@ -126,6 +130,7 @@
   background: var(--color-surface);
   box-shadow: var(--shadow-sheet);
   animation: sheet-up 220ms ease-out;
+  will-change: transform;
 }
 
 @media (min-width: 768px) {
@@ -160,6 +165,44 @@
   animation: toast-in 180ms ease-out;
 }
 
+[data-closing] .sheet-backdrop {
+  animation: fade-out 200ms ease-in forwards;
+}
+[data-closing] .sheet-panel {
+  animation: sheet-down 200ms ease-in forwards;
+}
+@media (min-width: 768px) {
+  [data-closing] .sheet-panel {
+    animation: modal-out 160ms ease-in forwards;
+  }
+}
+@media (min-width: 1024px) {
+  [data-closing] .sheet-panel {
+    animation: drawer-out 200ms ease-in forwards;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes sheet-down {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes modal-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@keyframes drawer-out {
+  to {
+    transform: translateX(100%);
+  }
+}
 @keyframes fade-in {
   from {
     opacity: 0;
@@ -191,6 +234,8 @@
 @media (prefers-reduced-motion: reduce) {
   .sheet-backdrop,
   .sheet-panel,
+  [data-closing] .sheet-backdrop,
+  [data-closing] .sheet-panel,
   .toast,
   .skeleton {
     animation: none;
