@@ -59,6 +59,13 @@ export const api = {
   state: (key?: string) => json<GroupState>('GET', '/state', undefined, key),
   addMember: (name: string) => json<Member>('POST', '/members', { name }),
   renameMember: (id: string, name: string) => json<Member>('PATCH', `/members/${id}`, { name }),
+  setAvatar: async (id: string, image: string) => {
+    await send('PUT', `/members/${id}/avatar`, { image })
+  },
+  removeAvatar: async (id: string) => {
+    await send('DELETE', `/members/${id}/avatar`)
+  },
+  presence: (memberId: string | null) => json<{ online: string[] }>('POST', '/presence', { memberId }),
   createEntry: (input: EntryInput) => json<Entry>('POST', '/entries', input),
   updateEntry: (id: string, input: EntryInput) => json<Entry>('PUT', `/entries/${id}`, input),
   deleteEntry: async (id: string) => {

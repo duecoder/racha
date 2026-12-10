@@ -6,6 +6,8 @@ import { replaceRoute } from './router'
 import { storage } from './storage'
 import { useToast } from './toast'
 
+const PRESENCE_INTERVAL_MS = 45_000
+
 type Phase = 'boot' | 'locked' | 'offline' | 'ready'
 
 type AppValue = {
@@ -17,6 +19,7 @@ type AppValue = {
   meId: string | null
   accessKey: string
   refreshing: boolean
+  online: string[]
   login: (code: string) => Promise<void>
   logout: () => void
   retryBoot: () => void
@@ -53,6 +56,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [meId, setMeId] = useState<string | null>(() => storage.getMe())
   const [accessKey, setAccessKey] = useState('')
   const [refreshing, setRefreshing] = useState(false)
+  const [online, setOnline] = useState<string[]>([])
   const requestCounter = useRef(0)
   const phaseRef = useRef<Phase>('boot')
 
@@ -144,6 +148,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [refresh])
 
+  useEffect(() => {
+    if (phase !== 'ready') {
+      setOnline([])
+      return undefined
+    }
+    let active = true
+    const ping = async () => {
+      if (document.visibilityState !== 'visible') return
+      try {
+        const result = await api.presence(meId)
+        if (active) setOnline(result.online)
+      } catch {
+        return
+      }
+    }
+    void ping()
+    const timer = window.setInterval(() => void ping(), PRESENCE_INTERVAL_MS)
+    const onVisible = () => void ping()
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [phase, meId])
+
   const login = useCallback(
     async (code: string) => {
       const trimmed = code.trim()
@@ -208,6 +238,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       meId,
       accessKey,
       refreshing,
+      online,
       login,
       logout,
       retryBoot: () => void boot(),
@@ -215,7 +246,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setMe,
       mutate,
     }),
-    [phase, notice, loginError, loggingIn, state, meId, accessKey, refreshing, login, logout, boot, refresh, setMe, mutate],
+    [phase, notice, loginError, loggingIn, state, meId, accessKey, refreshing, online, login, logout, boot, refresh, setMe, mutate],
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>

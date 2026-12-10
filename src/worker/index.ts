@@ -18,11 +18,13 @@ import {
   isUniqueViolation,
   renameMember,
   replaceEntry,
+  setAvatar,
+  touchPresence,
 } from './db'
 import type { Env } from './env'
 import { buildEntry, normalizeInput, referencedIds } from './entries'
 import { HttpError, errorBody } from './errors'
-import { entrySchema, memberSchema } from './schemas'
+import { avatarSchema, entrySchema, memberSchema, presenceSchema } from './schemas'
 import { buildState } from './state'
 
 const app = new Hono<{ Bindings: Env }>().basePath('/api')
@@ -137,6 +139,26 @@ app.patch('/members/:id', json(memberSchema), async (c) => {
   }
   const member: Member = { id, name }
   return c.json(member)
+})
+
+app.put('/members/:id/avatar', json(avatarSchema), async (c) => {
+  if (!(await setAvatar(c.env.DB, c.req.param('id'), c.req.valid('json').image))) {
+    throw new HttpError(404, 'not_found', 'Pessoa não encontrada')
+  }
+  return c.body(null, 204)
+})
+
+app.delete('/members/:id/avatar', async (c) => {
+  if (!(await setAvatar(c.env.DB, c.req.param('id'), null))) {
+    throw new HttpError(404, 'not_found', 'Pessoa não encontrada')
+  }
+  return c.body(null, 204)
+})
+
+app.post('/presence', json(presenceSchema), async (c) => {
+  const now = Math.floor(Date.now() / 1000)
+  const online = await touchPresence(c.env.DB, c.req.valid('json').memberId, now, LIMITS.presenceWindowSeconds)
+  return c.json({ online })
 })
 
 app.post('/entries', json(entrySchema), async (c) => {

@@ -41,7 +41,7 @@ export function IdentityPicker({ onPicked }: { onPicked: () => void }) {
                 aria-current={member.id === meId ? 'true' : undefined}
                 className="flex min-h-14 w-full items-center gap-3 px-4 text-left hover:bg-ink/[0.03]"
               >
-                <Avatar name={member.name} />
+                <Avatar name={member.name} src={member.avatar} />
                 <span className="flex-1 font-medium">{member.name}</span>
                 {member.id === meId ? <span className="text-sm text-brand-text">você</span> : null}
               </button>
