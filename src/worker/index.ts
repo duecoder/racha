@@ -1,5 +1,6 @@
 import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
+import type { Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { HTTPException } from 'hono/http-exception'
 import type { ZodType } from 'zod'
@@ -12,19 +13,23 @@ import {
   countMembers,
   deleteEntry,
   existingMemberIds,
+  expenseExists,
+  findReceipt,
   findEntryCreatedAt,
   insertEntry,
   insertMember,
   isUniqueViolation,
+  removeReceipt,
   renameMember,
   replaceEntry,
+  saveReceipt,
   setAvatar,
   touchPresence,
 } from './db'
 import type { Env } from './env'
 import { buildEntry, normalizeInput, referencedIds } from './entries'
 import { HttpError, errorBody } from './errors'
-import { avatarSchema, entrySchema, memberSchema, presenceSchema } from './schemas'
+import { avatarSchema, entrySchema, memberSchema, presenceSchema, receiptSchema } from './schemas'
 import { buildState } from './state'
 
 const app = new Hono<{ Bindings: Env }>().basePath('/api')
@@ -94,13 +99,11 @@ app.route('/admin', admin)
 
 app.use('*', accessKey)
 
-app.use(
-  '*',
-  bodyLimit({
-    maxSize: LIMITS.bodyMaxBytes,
-    onError: (c) => c.json(errorBody('payload_too_large', 'Requisição grande demais'), 413),
-  }),
-)
+const tooLarge = (c: Context) => c.json(errorBody('payload_too_large', 'Requisição grande demais'), 413)
+const smallBody = bodyLimit({ maxSize: LIMITS.bodyMaxBytes, onError: tooLarge })
+const receiptBody = bodyLimit({ maxSize: LIMITS.receiptBodyMaxBytes, onError: tooLarge })
+
+app.use('*', (c, next) => (/^\/api\/entries\/[^/]+\/receipt$/.test(c.req.path) ? receiptBody(c, next) : smallBody(c, next)))
 
 app.get('/state', async (c) => c.json(await buildState(c.env.DB, c.env.GROUP_NAME)))
 
@@ -188,6 +191,26 @@ app.delete('/entries/:id', async (c) => {
   if (!(await deleteEntry(c.env.DB, c.req.param('id')))) {
     throw new HttpError(404, 'not_found', 'Lançamento não encontrado')
   }
+  return c.body(null, 204)
+})
+
+app.put('/entries/:id/receipt', json(receiptSchema), async (c) => {
+  const id = c.req.param('id')
+  if (!(await expenseExists(c.env.DB, id))) throw new HttpError(404, 'not_found', 'Despesa não encontrada')
+  await saveReceipt(c.env.DB, id, c.req.valid('json').image, new Date().toISOString())
+  return c.body(null, 204)
+})
+
+app.get('/entries/:id/receipt', async (c) => {
+  const image = await findReceipt(c.env.DB, c.req.param('id'))
+  if (!image) throw new HttpError(404, 'not_found', 'Nota não encontrada')
+  return c.json({ image })
+})
+
+app.delete('/entries/:id/receipt', async (c) => {
+  const id = c.req.param('id')
+  if (!(await expenseExists(c.env.DB, id))) throw new HttpError(404, 'not_found', 'Despesa não encontrada')
+  await removeReceipt(c.env.DB, id)
   return c.body(null, 204)
 })
 

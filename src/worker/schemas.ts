@@ -22,6 +22,13 @@ export const avatarSchema = z.object({
     .regex(/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/, 'imagem inválida'),
 })
 
+export const receiptSchema = z.object({
+  image: z
+    .string()
+    .max(LIMITS.receiptMaxChars)
+    .regex(/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/, 'imagem inválida'),
+})
+
 export const presenceSchema = z.object({ memberId: id.nullable() })
 
 const shareSchema = z.object({ memberId: id, amount: cents })

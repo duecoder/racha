@@ -15,6 +15,7 @@ type EntryRow = {
   date: string
   created_at: string
   updated_at: string
+  has_receipt: number
 }
 
 type ShareRow = { entry_id: string; member_id: string; amount: number; weight: number | null }
@@ -71,6 +72,30 @@ export async function touchPresence(db: D1Database, memberId: string | null, now
   return (results[results.length - 1]!.results as { id: string }[]).map((row) => row.id)
 }
 
+export async function expenseExists(db: D1Database, id: string): Promise<boolean> {
+  const row = await db.prepare("SELECT 1 AS ok FROM entries WHERE id = ? AND kind = 'expense'").bind(id).first()
+  return row !== null
+}
+
+export async function saveReceipt(db: D1Database, entryId: string, image: string, now: string): Promise<void> {
+  await db
+    .prepare(
+      `INSERT INTO entry_receipts (entry_id, image, created_at) VALUES (?, ?, ?)
+       ON CONFLICT(entry_id) DO UPDATE SET image = excluded.image, created_at = excluded.created_at`,
+    )
+    .bind(entryId, image, now)
+    .run()
+}
+
+export async function findReceipt(db: D1Database, entryId: string): Promise<string | null> {
+  const row = await db.prepare('SELECT image FROM entry_receipts WHERE entry_id = ?').bind(entryId).first<{ image: string }>()
+  return row?.image ?? null
+}
+
+export async function removeReceipt(db: D1Database, entryId: string): Promise<void> {
+  await db.prepare('DELETE FROM entry_receipts WHERE entry_id = ?').bind(entryId).run()
+}
+
 export async function existingMemberIds(db: D1Database, ids: string[]): Promise<Set<string>> {
   if (ids.length === 0) return new Set()
   const placeholders = ids.map(() => '?').join(',')
@@ -124,16 +149,20 @@ export async function replaceEntry(db: D1Database, entry: Entry): Promise<void> 
 
 export async function deleteEntry(db: D1Database, id: string): Promise<boolean> {
   const results = await db.batch([
+    db.prepare('DELETE FROM entry_receipts WHERE entry_id = ?').bind(id),
     db.prepare('DELETE FROM entry_shares WHERE entry_id = ?').bind(id),
     db.prepare('DELETE FROM entries WHERE id = ?').bind(id),
   ])
-  return (results[1]?.meta.changes ?? 0) > 0
+  return (results[2]?.meta.changes ?? 0) > 0
 }
 
 export async function loadAll(db: D1Database): Promise<{ members: Member[]; entries: Entry[] }> {
   const [membersResult, entriesResult, sharesResult] = await db.batch([
     db.prepare('SELECT id, name, avatar FROM members ORDER BY created_at, id'),
-    db.prepare('SELECT * FROM entries ORDER BY date DESC, created_at DESC, id DESC'),
+    db.prepare(
+      `SELECT entries.*, EXISTS(SELECT 1 FROM entry_receipts r WHERE r.entry_id = entries.id) AS has_receipt
+       FROM entries ORDER BY date DESC, created_at DESC, id DESC`,
+    ),
     db.prepare('SELECT entry_id, member_id, amount, weight FROM entry_shares ORDER BY member_id'),
   ])
 
@@ -169,6 +198,7 @@ export async function loadAll(db: D1Database): Promise<{ members: Member[]; entr
       date: row.date,
       splitMode: resolveSplitMode(row.split_mode, shares),
       shares,
+      ...(row.has_receipt ? { hasReceipt: true as const } : {}),
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     }

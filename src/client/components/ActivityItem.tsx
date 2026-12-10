@@ -1,4 +1,4 @@
-import { ArrowRightLeft, Receipt } from 'lucide-react'
+import { ArrowRightLeft, Paperclip, Receipt } from 'lucide-react'
 import type { Entry } from '../../shared/contract'
 import { formatBRL } from '../../shared/money'
 import { entryImpact } from '../../shared/settle'
@@ -50,7 +50,10 @@ export function ActivityItem({ entry, names, meId, onOpen }: Props) {
         {isPayment ? <ArrowRightLeft size={20} /> : <Receipt size={20} />}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] font-semibold">{title}</span>
+        <span className="flex items-center gap-1.5 text-[15px] font-semibold">
+          <span className="truncate">{title}</span>
+          {entry.kind === 'expense' && entry.hasReceipt ? <Paperclip size={14} className="shrink-0 text-muted" aria-label="Com nota anexada" /> : null}
+        </span>
         <span className="line-clamp-2 text-[13px] text-muted">
           {detail} · {dayLabel(entry.date)}
         </span>
