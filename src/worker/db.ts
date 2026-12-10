@@ -1,7 +1,7 @@
 import type { D1Database, D1PreparedStatement } from '@cloudflare/workers-types'
 import type { Entry, Member, Share } from '../shared/contract'
 
-type MemberRow = { id: string; name: string }
+type MemberRow = { id: string; name: string; avatar: string | null }
 
 type EntryRow = {
   id: string
@@ -55,6 +55,20 @@ export async function renameMember(db: D1Database, id: string, name: string): Pr
     .bind(name, nameKey(name), id)
     .run()
   return result.meta.changes > 0
+}
+
+export async function setAvatar(db: D1Database, id: string, avatar: string | null): Promise<boolean> {
+  const result = await db.prepare('UPDATE members SET avatar = ? WHERE id = ?').bind(avatar, id).run()
+  return result.meta.changes > 0
+}
+
+export async function touchPresence(db: D1Database, memberId: string | null, now: number, windowSeconds: number): Promise<string[]> {
+  const statements = [
+    ...(memberId ? [db.prepare('UPDATE members SET last_seen = ? WHERE id = ?').bind(now, memberId)] : []),
+    db.prepare('SELECT id FROM members WHERE last_seen >= ? ORDER BY created_at, id').bind(now - windowSeconds),
+  ]
+  const results = await db.batch(statements)
+  return (results[results.length - 1]!.results as { id: string }[]).map((row) => row.id)
 }
 
 export async function existingMemberIds(db: D1Database, ids: string[]): Promise<Set<string>> {
@@ -118,12 +132,12 @@ export async function deleteEntry(db: D1Database, id: string): Promise<boolean> 
 
 export async function loadAll(db: D1Database): Promise<{ members: Member[]; entries: Entry[] }> {
   const [membersResult, entriesResult, sharesResult] = await db.batch([
-    db.prepare('SELECT id, name FROM members ORDER BY created_at, id'),
+    db.prepare('SELECT id, name, avatar FROM members ORDER BY created_at, id'),
     db.prepare('SELECT * FROM entries ORDER BY date DESC, created_at DESC, id DESC'),
     db.prepare('SELECT entry_id, member_id, amount, weight FROM entry_shares ORDER BY member_id'),
   ])
 
-  const members = (membersResult!.results as MemberRow[]).map((row) => ({ id: row.id, name: row.name }))
+  const members = (membersResult!.results as MemberRow[]).map((row): Member => (row.avatar ? { id: row.id, name: row.name, avatar: row.avatar } : { id: row.id, name: row.name }))
 
   const sharesByEntry = new Map<string, Share[]>()
   for (const row of sharesResult!.results as ShareRow[]) {

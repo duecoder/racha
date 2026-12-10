@@ -1,4 +1,4 @@
-export type Member = { id: string; name: string }
+export type Member = { id: string; name: string; avatar?: string }
 
 export type Share = { memberId: string; amount: number; weight?: number }
 
@@ -90,4 +90,6 @@ export const LIMITS = {
   adminKeyMinLength: 32,
   authMaxFailures: 5,
   authLockoutSeconds: 2 * 60 * 60,
+  avatarMaxChars: 14_000,
+  presenceWindowSeconds: 100,
 } as const

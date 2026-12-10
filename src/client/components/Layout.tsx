@@ -7,6 +7,7 @@ import { openSheet } from '../router'
 import { useApp } from '../store'
 import { Avatar } from './Avatar'
 import { Logo } from './Logo'
+import { OnlineBubbles } from './OnlineBubbles'
 import { RefreshIndicator } from './RefreshIndicator'
 import { ListSkeleton, SummarySkeleton } from './Skeleton'
 import { usePullToRefresh } from './usePullToRefresh'
@@ -113,7 +114,7 @@ type Props = {
 }
 
 export function Layout({ activeTab, children }: Props) {
-  const { state, meId, refresh, logout } = useApp()
+  const { state, meId, refresh, logout, online } = useApp()
   const invite = useInvite()
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
@@ -160,7 +161,7 @@ export function Layout({ activeTab, children }: Props) {
         </nav>
         {me ? (
           <div className="mt-auto flex min-h-11 items-center gap-3 px-2">
-            <Avatar name={me.name} size={32} />
+            <Avatar name={me.name} src={me.avatar} size={32} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium">{me.name}</span>
               <span className="block text-xs text-muted">Você</span>
@@ -185,9 +186,10 @@ export function Layout({ activeTab, children }: Props) {
           <div className="mx-auto flex max-w-[1100px] items-center gap-2 px-4 py-2 lg:px-8 lg:py-5">
             <span className="lg:hidden"><Logo size={36} /></span>
             <h1 className="flex min-w-0 flex-1 items-center">
-              <Wordmark height={16} className="lg:hidden" />
+              <Wordmark height={16} className={online.length > 0 ? 'max-[399px]:hidden lg:hidden' : 'lg:hidden'} />
               <span className="sr-only lg:hidden">{state?.groupName ?? 'Racha'}</span>
             </h1>
+            <OnlineBubbles />
             <button
               type="button"
               className="icon-btn hover:bg-ink/6"

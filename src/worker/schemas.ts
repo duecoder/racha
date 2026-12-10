@@ -15,6 +15,15 @@ const cents = z.number().int()
 
 export const memberSchema = z.object({ name: z.string() })
 
+export const avatarSchema = z.object({
+  image: z
+    .string()
+    .max(LIMITS.avatarMaxChars)
+    .regex(/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/, 'imagem inválida'),
+})
+
+export const presenceSchema = z.object({ memberId: id.nullable() })
+
 const shareSchema = z.object({ memberId: id, amount: cents })
 
 const splitSchema = z.discriminatedUnion('mode', [

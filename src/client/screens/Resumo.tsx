@@ -99,6 +99,7 @@ export function Resumo() {
               {settlements.map((transfer) => {
                 const mineTransfer = involvesMe(transfer)
                 const youPay = transfer.from === meId
+                const otherId = youPay ? transfer.to : transfer.from
                 return (
                   <li key={`${transfer.from}-${transfer.to}`}>
                     <button
@@ -109,7 +110,7 @@ export function Resumo() {
                       }
                       aria-label={`Registrar acerto: ${transferText(transfer, meId, names)}`}
                     >
-                      <Avatar name={names(youPay ? transfer.to : transfer.from)} size={44} />
+                      <Avatar name={names(otherId)} src={state.members.find((member) => member.id === otherId)?.avatar} size={44} />
                       <span className="min-w-0 flex-1">
                         <span className={`block truncate text-[15px] font-semibold ${mineTransfer ? '' : 'text-muted'}`}>
                           {transfer.from === meId ? 'Você' : names(transfer.from)} → {transfer.to === meId ? 'você' : names(transfer.to)}

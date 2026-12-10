@@ -1,14 +1,24 @@
 import { avatarColors, initials } from '../format'
 
-export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
+type Props = { name: string; size?: number; src?: string | null; online?: boolean }
+
+export function Avatar({ name, size = 40, src, online = false }: Props) {
   const { background, color } = avatarColors(name)
+  const dot = Math.max(8, Math.round(size * 0.28))
   return (
-    <span
-      aria-hidden="true"
-      className="inline-flex shrink-0 items-center justify-center rounded-full font-semibold select-none"
-      style={{ background, color, width: size, height: size, fontSize: size * 0.38 }}
-    >
-      {initials(name)}
+    <span aria-hidden="true" className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
+      <span
+        className="inline-flex size-full items-center justify-center overflow-hidden rounded-full font-semibold select-none"
+        style={{ background, color, fontSize: size * 0.38 }}
+      >
+        {src ? <img src={src} alt="" className="size-full object-cover" draggable={false} /> : initials(name)}
+      </span>
+      {online ? (
+        <span
+          className="absolute right-0 bottom-0 rounded-full bg-positive ring-2 ring-(--avatar-ring,var(--color-surface))"
+          style={{ width: dot, height: dot }}
+        />
+      ) : null}
     </span>
   )
 }

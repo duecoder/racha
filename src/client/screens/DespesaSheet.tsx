@@ -255,7 +255,7 @@ export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fa
                         checked={selected.has(member.id)}
                         onChange={() => toggle(member.id)}
                       />
-                      <Avatar name={member.name} size={32} />
+                      <Avatar name={member.name} src={member.avatar} size={32} />
                       <span className="flex-1">{member.name}</span>
                     </label>
                   </li>
@@ -283,7 +283,7 @@ export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fa
                   const share = weightShares.find((item) => item.memberId === member.id)
                   return (
                     <li key={member.id} className="flex min-h-14 items-center gap-3 px-3 py-1.5">
-                      <Avatar name={member.name} size={32} />
+                      <Avatar name={member.name} src={member.avatar} size={32} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate">{member.name}</span>
                         <span className="block text-xs text-muted">{share && amount > 0 ? formatBRL(share.amount) : '—'}</span>
@@ -324,7 +324,7 @@ export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fa
             <ul className="card divide-y divide-line overflow-hidden">
               {members.map((member) => (
                 <li key={member.id} className="flex min-h-14 items-center gap-3 px-3 py-1.5">
-                  <Avatar name={member.name} size={32} />
+                  <Avatar name={member.name} src={member.avatar} size={32} />
                   <span className="min-w-0 flex-1 truncate">{member.name}</span>
                   <div className="w-36 shrink-0">
                     <MoneyInput
