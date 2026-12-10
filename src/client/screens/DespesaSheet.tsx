@@ -9,9 +9,11 @@ import { api } from '../api'
 import { Avatar } from '../components/Avatar'
 import { DatePicker } from '../components/DatePicker'
 import { MoneyInput } from '../components/MoneyInput'
+import { ReceiptTools } from '../components/ReceiptTools'
 import { Select } from '../components/Select'
 import { Sheet, useSheetClose } from '../components/Sheet'
 import { todayIso } from '../format'
+import { useToast } from '../toast'
 import { useApp } from '../store'
 
 type Mode = 'equal' | 'exact' | 'weights'
@@ -41,6 +43,7 @@ function Segmented({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => v
 
 export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fallback: string }) {
   const { state, meId, mutate } = useApp()
+  const toast = useToast()
   const existing = useMemo(() => {
     const found = state?.entries.find((entry) => entry.id === entryId)
     return found?.kind === 'expense' ? (found as ExpenseEntry) : null
@@ -65,6 +68,7 @@ export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fa
       ? Object.fromEntries(existing.shares.map((share) => [share.memberId, share.weight ?? 0]))
       : {},
   )
+  const [receipt, setReceipt] = useState<string | null | undefined>(undefined)
   const [saving, setSaving] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
 
@@ -125,7 +129,18 @@ export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fa
     }
     setSaving(true)
     const result = await mutate(
-      () => (existing ? api.updateEntry(existing.id, input) : api.createEntry(input)),
+      async () => {
+        const entry = existing ? await api.updateEntry(existing.id, input) : await api.createEntry(input)
+        if (receipt !== undefined) {
+          try {
+            if (receipt === null) await api.removeReceipt(entry.id)
+            else await api.setReceipt(entry.id, receipt)
+          } catch {
+            toast.show('Despesa salva, mas não consegui enviar a foto da nota.', { tone: 'error' })
+          }
+        }
+        return entry
+      },
       () => void submit(),
     )
     setSaving(false)
@@ -204,6 +219,16 @@ export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fa
           </label>
           <MoneyInput id="expense-amount" label="Valor da despesa" value={amount} onChange={setAmount} large />
         </div>
+        <ReceiptTools
+          entryId={existing?.id ?? null}
+          hasReceipt={existing?.hasReceipt === true}
+          receipt={receipt}
+          onReceipt={setReceipt}
+          amount={amount}
+          onUseAmount={setAmount}
+          description={description}
+          onSuggestDescription={setDescription}
+        />
         <div>
           <label htmlFor="expense-description" className="label">
             Descrição

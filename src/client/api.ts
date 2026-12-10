@@ -65,6 +65,13 @@ export const api = {
   removeAvatar: async (id: string) => {
     await send('DELETE', `/members/${id}/avatar`)
   },
+  setReceipt: async (id: string, image: string) => {
+    await send('PUT', `/entries/${id}/receipt`, { image })
+  },
+  removeReceipt: async (id: string) => {
+    await send('DELETE', `/entries/${id}/receipt`)
+  },
+  getReceipt: async (id: string) => (await json<{ image: string }>('GET', `/entries/${id}/receipt`)).image,
   presence: (memberId: string | null) => json<{ online: string[] }>('POST', '/presence', { memberId }),
   createEntry: (input: EntryInput) => json<Entry>('POST', '/entries', input),
   updateEntry: (id: string, input: EntryInput) => json<Entry>('PUT', `/entries/${id}`, input),

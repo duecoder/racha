@@ -37,6 +37,7 @@ export type ExpenseEntry = {
   date: string
   splitMode: 'equal' | 'exact' | 'weights'
   shares: Share[]
+  hasReceipt?: true
   createdAt: string
   updatedAt: string
 }
@@ -91,5 +92,7 @@ export const LIMITS = {
   authMaxFailures: 5,
   authLockoutSeconds: 2 * 60 * 60,
   avatarMaxChars: 14_000,
+  receiptMaxChars: 700_000,
+  receiptBodyMaxBytes: 800 * 1024,
   presenceWindowSeconds: 100,
 } as const

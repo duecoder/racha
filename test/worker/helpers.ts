@@ -4,6 +4,7 @@ export const KEY = 'chave-de-teste'
 
 export async function resetDb(): Promise<void> {
   await env.DB.batch([
+    env.DB.prepare('DELETE FROM entry_receipts'),
     env.DB.prepare('DELETE FROM entry_shares'),
     env.DB.prepare('DELETE FROM entries'),
     env.DB.prepare('DELETE FROM members'),
