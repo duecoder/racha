@@ -59,13 +59,13 @@ export const SCENARIOS: Scenario[] = [
   {
     id: 'sem-credito',
     title: 'Prioridade impossível (ignorada)',
-    note: 'Bia escolheu o Caio como prioridade, mas o Caio também deve. A regra é ignorada e os dois pagam à Ana.',
+    note: 'Bia escolheu o Caio como prioridade, mas o Caio também deve. A regra é ignorada e os dois pagam à Ana (Bia R$ 40, Caio R$ 20).',
     members: ['Ana', 'Bia', 'Caio'],
     priorities: { Bia: 'Caio' },
-    expenses: [{ description: 'Pizza', paidBy: 'Ana', shares: { Ana: 3000, Bia: 3000, Caio: 3000 } }],
+    expenses: [{ description: 'Pizza', paidBy: 'Ana', shares: { Ana: 3000, Bia: 4000, Caio: 2000 } }],
     expected: [
-      { from: 'Bia', to: 'Ana', amount: 3000 },
-      { from: 'Caio', to: 'Ana', amount: 3000 },
+      { from: 'Bia', to: 'Ana', amount: 4000 },
+      { from: 'Caio', to: 'Ana', amount: 2000 },
     ],
   },
   {
