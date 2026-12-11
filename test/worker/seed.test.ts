@@ -58,6 +58,17 @@ describe('seed scenarios', () => {
     expect(real).toBeTruthy()
   })
 
+  it('wipes every member and entry with /seed/all', async () => {
+    await addMember('Maria')
+    await admin('/seed/basico', { method: 'PUT' })
+    const removed = (await (await admin('/seed/all', { method: 'DELETE' })).json()) as { removed: { members: number; entries: number } }
+    expect(removed.removed).toEqual({ members: 4, entries: 2 })
+    const state = (await (await api('/state')).json()) as State
+    expect(state.members).toEqual([])
+    expect(state.entries).toEqual([])
+    expect((await admin('/seed/all', { method: 'DELETE' }, null)).status).toBe(401)
+  })
+
   it('rejects unknown scenarios and unauthenticated calls', async () => {
     expect((await admin('/seed/nope', { method: 'PUT' })).status).toBe(404)
     expect((await admin('/seed/basico', { method: 'PUT' }, null)).status).toBe(401)
@@ -71,6 +82,7 @@ describe('seed scenarios', () => {
       expect((await admin('/seed')).status).toBe(404)
       expect((await admin('/seed/basico', { method: 'PUT' })).status).toBe(404)
       expect((await admin('/seed', { method: 'DELETE' })).status).toBe(404)
+      expect((await admin('/seed/all', { method: 'DELETE' })).status).toBe(404)
     } finally {
       env.SEED_ENABLED = original
     }

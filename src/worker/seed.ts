@@ -3,7 +3,7 @@ import type { EntryInput } from '../shared/contract'
 import { namedTransfers } from '../shared/scenarios'
 import type { Scenario } from '../shared/scenarios'
 import { buildEntry, normalizeInput } from './entries'
-import { insertEntry, insertMember, setPriorityReceiver } from './db'
+import { countEntries, countMembers, insertEntry, insertMember, setPriorityReceiver } from './db'
 import { buildState } from './state'
 
 export const SEED_SUFFIX = ' (teste)'
@@ -42,6 +42,17 @@ export async function clearSeed(db: D1Database): Promise<{ members: number; entr
   statements.push(db.prepare(`DELETE FROM members WHERE id IN (${marks})`).bind(...memberIds))
   await db.batch(statements)
   return { members: memberIds.length, entries: entryIds.length }
+}
+
+export async function clearAll(db: D1Database): Promise<{ members: number; entries: number }> {
+  const [members, entries] = await Promise.all([countMembers(db), countEntries(db)])
+  await db.batch([
+    db.prepare('DELETE FROM entry_receipts'),
+    db.prepare('DELETE FROM entry_shares'),
+    db.prepare('DELETE FROM entries'),
+    db.prepare('DELETE FROM members'),
+  ])
+  return { members, entries }
 }
 
 export async function seedScenario(db: D1Database, groupName: string, scenario: Scenario) {

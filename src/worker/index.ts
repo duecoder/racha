@@ -33,7 +33,7 @@ import { buildEntry, normalizeInput, referencedIds } from './entries'
 import { HttpError, errorBody } from './errors'
 import { avatarSchema, entrySchema, memberSchema, presenceSchema, prioritySchema, receiptSchema } from './schemas'
 import { SCENARIOS } from '../shared/scenarios'
-import { clearSeed, seedScenario } from './seed'
+import { clearAll, clearSeed, seedScenario } from './seed'
 import { buildState } from './state'
 
 const app = new Hono<{ Bindings: Env }>().basePath('/api')
@@ -114,6 +114,8 @@ admin.put('/seed/:id', async (c) => {
   if (!scenario) throw new HttpError(404, 'not_found', 'Cenário não encontrado')
   return c.json(await seedScenario(c.env.DB, c.env.GROUP_NAME, scenario))
 })
+
+admin.delete('/seed/all', async (c) => c.json({ removed: await clearAll(c.env.DB) }))
 
 admin.delete('/seed', async (c) => c.json({ removed: await clearSeed(c.env.DB) }))
 
