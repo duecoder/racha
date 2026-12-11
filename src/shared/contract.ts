@@ -1,4 +1,4 @@
-export type Member = { id: string; name: string; avatar?: string }
+export type Member = { id: string; name: string; avatar?: string; priorityReceiverId?: string }
 
 export type Share = { memberId: string; amount: number; weight?: number }
 

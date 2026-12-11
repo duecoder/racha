@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { api, post, resetDb } from './helpers'
+import { addMember, api, post, resetDb } from './helpers'
 
 beforeEach(resetDb)
 
@@ -47,5 +47,50 @@ describe('members', () => {
   it('limits the group to 30 people', async () => {
     for (let i = 0; i < 30; i++) expect((await post('/members', { name: `P${i}` })).status).toBe(201)
     expect((await post('/members', { name: 'extra' })).status).toBe(422)
+  })
+})
+
+describe('priority receiver', () => {
+  function putPriority(id: string, receiverId: string | null) {
+    return api(`/members/${id}/priority`, { method: 'PUT', body: JSON.stringify({ receiverId }) })
+  }
+
+  type State = {
+    members: { id: string; name: string; priorityReceiverId?: string }[]
+    settlements: { from: string; to: string; amount: number }[]
+  }
+
+  it('stores and clears the priority receiver', async () => {
+    const palito = await addMember('Palito')
+    const eduardo = await addMember('Eduardo')
+    expect((await putPriority(palito, eduardo)).status).toBe(204)
+    let state = (await (await api('/state')).json()) as State
+    expect(state.members.find((m) => m.id === palito)?.priorityReceiverId).toBe(eduardo)
+    expect((await putPriority(palito, null)).status).toBe(204)
+    state = (await (await api('/state')).json()) as State
+    expect(state.members.find((m) => m.id === palito)).toEqual({ id: palito, name: 'Palito' })
+  })
+
+  it('validates the members involved', async () => {
+    const palito = await addMember('Palito')
+    expect((await putPriority(palito, palito)).status).toBe(422)
+    expect((await putPriority(palito, 'nope')).status).toBe(400)
+    expect((await putPriority('nope', null)).status).toBe(404)
+  })
+
+  it('routes the largest payment to the priority receiver in the settlements', async () => {
+    const ana = await addMember('Ana')
+    const eduardo = await addMember('Eduardo')
+    const palito = await addMember('Palito')
+    await post('/entries', { kind: 'expense', description: 'A', amount: 7000, paidBy: ana, date: '2026-12-04', split: { mode: 'equal', memberIds: [palito] } })
+    await post('/entries', { kind: 'expense', description: 'E', amount: 3000, paidBy: eduardo, date: '2026-12-04', split: { mode: 'equal', memberIds: [palito] } })
+    const before = (await (await api('/state')).json()) as State
+    expect(before.settlements[0]).toEqual({ from: palito, to: ana, amount: 7000 })
+    await putPriority(palito, eduardo)
+    const after = (await (await api('/state')).json()) as State
+    expect(after.settlements).toEqual([
+      { from: palito, to: eduardo, amount: 3000 },
+      { from: palito, to: ana, amount: 7000 },
+    ])
   })
 })

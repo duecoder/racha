@@ -72,6 +72,9 @@ export const api = {
     await send('DELETE', `/entries/${id}/receipt`)
   },
   getReceipt: async (id: string) => (await json<{ image: string }>('GET', `/entries/${id}/receipt`)).image,
+  setPriority: async (id: string, receiverId: string | null) => {
+    await send('PUT', `/members/${id}/priority`, { receiverId })
+  },
   presence: (memberId: string | null) => json<{ online: string[] }>('POST', '/presence', { memberId }),
   createEntry: (input: EntryInput) => json<Entry>('POST', '/entries', input),
   updateEntry: (id: string, input: EntryInput) => json<Entry>('PUT', `/entries/${id}`, input),

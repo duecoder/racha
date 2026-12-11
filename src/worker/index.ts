@@ -2,6 +2,7 @@ import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
+import { createMiddleware } from 'hono/factory'
 import { HTTPException } from 'hono/http-exception'
 import type { ZodType } from 'zod'
 import { LIMITS } from '../shared/contract'
@@ -24,12 +25,15 @@ import {
   replaceEntry,
   saveReceipt,
   setAvatar,
+  setPriorityReceiver,
   touchPresence,
 } from './db'
 import type { Env } from './env'
 import { buildEntry, normalizeInput, referencedIds } from './entries'
 import { HttpError, errorBody } from './errors'
-import { avatarSchema, entrySchema, memberSchema, presenceSchema, receiptSchema } from './schemas'
+import { avatarSchema, entrySchema, memberSchema, presenceSchema, prioritySchema, receiptSchema } from './schemas'
+import { SCENARIOS } from '../shared/scenarios'
+import { clearAll, clearSeed, seedScenario } from './seed'
 import { buildState } from './state'
 
 const app = new Hono<{ Bindings: Env }>().basePath('/api')
@@ -67,6 +71,11 @@ app.use('*', async (c, next) => {
   c.header('X-Content-Type-Options', 'nosniff')
 })
 
+const seedEnabled = createMiddleware<{ Bindings: Env }>(async (c, next) => {
+  if (c.env.SEED_ENABLED !== 'true') throw new HttpError(404, 'not_found', 'Rota não encontrada')
+  await next()
+})
+
 const admin = new Hono<{ Bindings: Env }>()
 
 admin.use('*', adminKey)
@@ -94,6 +103,21 @@ admin.delete('/locks/:prefix', async (c) => {
   if (released === 0) throw new HttpError(404, 'not_found', 'Nenhum cliente com esse prefixo')
   return c.json({ released })
 })
+
+admin.use('/seed', seedEnabled)
+admin.use('/seed/*', seedEnabled)
+
+admin.get('/seed', (c) => c.json({ scenarios: SCENARIOS.map(({ id, title, note }) => ({ id, title, note })) }))
+
+admin.put('/seed/:id', async (c) => {
+  const scenario = SCENARIOS.find((item) => item.id === c.req.param('id'))
+  if (!scenario) throw new HttpError(404, 'not_found', 'Cenário não encontrado')
+  return c.json(await seedScenario(c.env.DB, c.env.GROUP_NAME, scenario))
+})
+
+admin.delete('/seed/all', async (c) => c.json({ removed: await clearAll(c.env.DB) }))
+
+admin.delete('/seed', async (c) => c.json({ removed: await clearSeed(c.env.DB) }))
 
 app.route('/admin', admin)
 
@@ -155,6 +179,19 @@ app.delete('/members/:id/avatar', async (c) => {
   if (!(await setAvatar(c.env.DB, c.req.param('id'), null))) {
     throw new HttpError(404, 'not_found', 'Pessoa não encontrada')
   }
+  return c.body(null, 204)
+})
+
+app.put('/members/:id/priority', json(prioritySchema), async (c) => {
+  const id = c.req.param('id')
+  const { receiverId } = c.req.valid('json')
+  if (receiverId !== null) {
+    if (receiverId === id) throw new HttpError(422, 'invalid_priority', 'A pessoa não pode ser o próprio recebedor')
+    if (!(await existingMemberIds(c.env.DB, [receiverId])).has(receiverId)) {
+      throw new HttpError(400, 'unknown_member', 'Alguma pessoa informada não existe')
+    }
+  }
+  if (!(await setPriorityReceiver(c.env.DB, id, receiverId))) throw new HttpError(404, 'not_found', 'Pessoa não encontrada')
   return c.body(null, 204)
 })
 

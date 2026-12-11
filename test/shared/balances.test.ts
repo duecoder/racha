@@ -135,6 +135,61 @@ describe('simplifyDebts', () => {
   })
 })
 
+describe('simplifyDebts with priority receivers', () => {
+  const net = (values: Record<string, number>) => Object.entries(values).map(([memberId, n]) => ({ memberId, net: n }))
+  const priority = (pairs: Record<string, string>) => new Map(Object.entries(pairs))
+
+  it('sends the largest possible part to the priority receiver', () => {
+    const balances = net({ ana: 7000, eduardo: 3000, palito: -10000 })
+    expect(simplifyDebts(balances)).toEqual([
+      { from: 'palito', to: 'ana', amount: 7000 },
+      { from: 'palito', to: 'eduardo', amount: 3000 },
+    ])
+    expect(simplifyDebts(balances, priority({ palito: 'eduardo' }))).toEqual([
+      { from: 'palito', to: 'eduardo', amount: 3000 },
+      { from: 'palito', to: 'ana', amount: 7000 },
+    ])
+  })
+
+  it('pays everything to the priority receiver when the credit allows', () => {
+    const balances = net({ ana: 7000, eduardo: 20000, palito: -5000, bia: -22000 })
+    const transfers = simplifyDebts(balances, priority({ palito: 'eduardo' }))
+    expect(transfers.filter((t) => t.from === 'palito')).toEqual([{ from: 'palito', to: 'eduardo', amount: 5000 }])
+  })
+
+  it('ignores a priority receiver who is not owed anything', () => {
+    const balances = net({ ana: 5000, bia: -2000, caio: -3000 })
+    expect(simplifyDebts(balances, priority({ bia: 'caio' }))).toEqual(simplifyDebts(balances))
+    expect(simplifyDebts(balances, priority({ bia: 'ninguem' }))).toEqual(simplifyDebts(balances))
+  })
+
+  it('gives the larger debtor the first claim on a shared priority receiver', () => {
+    const balances = net({ eduardo: 6000, ana: 9000, palito: -5000, bia: -10000 })
+    const transfers = simplifyDebts(balances, priority({ palito: 'eduardo', bia: 'eduardo' }))
+    expect(transfers.filter((t) => t.to === 'eduardo')).toEqual([
+      { from: 'bia', to: 'eduardo', amount: 6000 },
+    ])
+  })
+
+  it('always settles every balance', () => {
+    const random = mulberry32(7)
+    for (let round = 0; round < 200; round++) {
+      const ids = ['a', 'b', 'c', 'd', 'e', 'f']
+      const values = ids.map(() => Math.round((random() - 0.5) * 20000))
+      values[0] = (values[0] ?? 0) - values.reduce((sum, value) => sum + value, 0)
+      const balances = ids.map((id, index) => ({ memberId: id, net: values[index]! }))
+      const priorities = new Map(ids.map((id) => [id, ids[Math.floor(random() * ids.length)]!]))
+      const applied = new Map(ids.map((id, index) => [id, values[index]!]))
+      for (const t of simplifyDebts(balances, priorities)) {
+        expect(t.amount).toBeGreaterThan(0)
+        applied.set(t.from, applied.get(t.from)! + t.amount)
+        applied.set(t.to, applied.get(t.to)! - t.amount)
+      }
+      expect([...applied.values()].every((value) => value === 0)).toBe(true)
+    }
+  })
+})
+
 describe('entryImpact', () => {
   const e = expense('e', 9000, 'a', ['a', 'b', 'c'])
 

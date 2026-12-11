@@ -1,7 +1,7 @@
 import type { D1Database, D1PreparedStatement } from '@cloudflare/workers-types'
 import type { Entry, Member, Share } from '../shared/contract'
 
-type MemberRow = { id: string; name: string; avatar: string | null }
+type MemberRow = { id: string; name: string; avatar: string | null; priority_receiver_id: string | null }
 
 type EntryRow = {
   id: string
@@ -96,6 +96,11 @@ export async function removeReceipt(db: D1Database, entryId: string): Promise<vo
   await db.prepare('DELETE FROM entry_receipts WHERE entry_id = ?').bind(entryId).run()
 }
 
+export async function setPriorityReceiver(db: D1Database, id: string, receiverId: string | null): Promise<boolean> {
+  const result = await db.prepare('UPDATE members SET priority_receiver_id = ? WHERE id = ?').bind(receiverId, id).run()
+  return result.meta.changes > 0
+}
+
 export async function existingMemberIds(db: D1Database, ids: string[]): Promise<Set<string>> {
   if (ids.length === 0) return new Set()
   const placeholders = ids.map(() => '?').join(',')
@@ -158,7 +163,7 @@ export async function deleteEntry(db: D1Database, id: string): Promise<boolean> 
 
 export async function loadAll(db: D1Database): Promise<{ members: Member[]; entries: Entry[] }> {
   const [membersResult, entriesResult, sharesResult] = await db.batch([
-    db.prepare('SELECT id, name, avatar FROM members ORDER BY created_at, id'),
+    db.prepare('SELECT id, name, avatar, priority_receiver_id FROM members ORDER BY created_at, id'),
     db.prepare(
       `SELECT entries.*, EXISTS(SELECT 1 FROM entry_receipts r WHERE r.entry_id = entries.id) AS has_receipt
        FROM entries ORDER BY date DESC, created_at DESC, id DESC`,
@@ -166,7 +171,14 @@ export async function loadAll(db: D1Database): Promise<{ members: Member[]; entr
     db.prepare('SELECT entry_id, member_id, amount, weight FROM entry_shares ORDER BY member_id'),
   ])
 
-  const members = (membersResult!.results as MemberRow[]).map((row): Member => (row.avatar ? { id: row.id, name: row.name, avatar: row.avatar } : { id: row.id, name: row.name }))
+  const members = (membersResult!.results as MemberRow[]).map(
+    (row): Member => ({
+      id: row.id,
+      name: row.name,
+      ...(row.avatar ? { avatar: row.avatar } : {}),
+      ...(row.priority_receiver_id ? { priorityReceiverId: row.priority_receiver_id } : {}),
+    }),
+  )
 
   const sharesByEntry = new Map<string, Share[]>()
   for (const row of sharesResult!.results as ShareRow[]) {

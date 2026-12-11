@@ -1,8 +1,12 @@
 import type { D1Database } from '@cloudflare/workers-types'
 import { computeBalances, totalSpent } from '../shared/balances'
-import type { GroupState } from '../shared/contract'
+import type { GroupState, Member } from '../shared/contract'
 import { simplifyDebts } from '../shared/settle'
 import { loadAll } from './db'
+
+function priorityMap(members: Member[]): Map<string, string> {
+  return new Map(members.flatMap((member): [string, string][] => (member.priorityReceiverId ? [[member.id, member.priorityReceiverId]] : [])))
+}
 
 export async function buildState(db: D1Database, groupName: string): Promise<GroupState> {
   const { members, entries } = await loadAll(db)
@@ -13,7 +17,7 @@ export async function buildState(db: D1Database, groupName: string): Promise<Gro
     members,
     entries,
     balances,
-    settlements: simplifyDebts(balances),
+    settlements: simplifyDebts(balances, priorityMap(members)),
     totalSpent: totalSpent(entries),
   }
 }

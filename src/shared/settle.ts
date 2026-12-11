@@ -5,7 +5,10 @@ function byAmountThenId(a: { id: string; amount: number }, b: { id: string; amou
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
 }
 
-export function simplifyDebts(balances: Pick<MemberBalance, 'memberId' | 'net'>[]): Transfer[] {
+export function simplifyDebts(
+  balances: Pick<MemberBalance, 'memberId' | 'net'>[],
+  priorities: ReadonlyMap<string, string> = new Map(),
+): Transfer[] {
   const creditors = balances
     .filter((balance) => balance.net > 0)
     .map((balance) => ({ id: balance.memberId, amount: balance.net }))
@@ -16,6 +19,19 @@ export function simplifyDebts(balances: Pick<MemberBalance, 'memberId' | 'net'>[
     .sort(byAmountThenId)
 
   const transfers: Transfer[] = []
+
+  for (const debtor of [...debtors].sort(byAmountThenId)) {
+    const target = creditors.find((creditor) => creditor.id === priorities.get(debtor.id))
+    if (!target || target.amount === 0) continue
+    const amount = Math.min(target.amount, debtor.amount)
+    transfers.push({ from: debtor.id, to: target.id, amount })
+    target.amount -= amount
+    debtor.amount -= amount
+  }
+  for (const list of [creditors, debtors]) {
+    for (let index = list.length - 1; index >= 0; index--) if (list[index]!.amount === 0) list.splice(index, 1)
+  }
+
   while (creditors.length > 0 && debtors.length > 0) {
     creditors.sort(byAmountThenId)
     debtors.sort(byAmountThenId)
