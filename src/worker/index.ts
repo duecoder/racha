@@ -24,12 +24,13 @@ import {
   replaceEntry,
   saveReceipt,
   setAvatar,
+  setPriorityReceiver,
   touchPresence,
 } from './db'
 import type { Env } from './env'
 import { buildEntry, normalizeInput, referencedIds } from './entries'
 import { HttpError, errorBody } from './errors'
-import { avatarSchema, entrySchema, memberSchema, presenceSchema, receiptSchema } from './schemas'
+import { avatarSchema, entrySchema, memberSchema, presenceSchema, prioritySchema, receiptSchema } from './schemas'
 import { buildState } from './state'
 
 const app = new Hono<{ Bindings: Env }>().basePath('/api')
@@ -155,6 +156,19 @@ app.delete('/members/:id/avatar', async (c) => {
   if (!(await setAvatar(c.env.DB, c.req.param('id'), null))) {
     throw new HttpError(404, 'not_found', 'Pessoa não encontrada')
   }
+  return c.body(null, 204)
+})
+
+app.put('/members/:id/priority', json(prioritySchema), async (c) => {
+  const id = c.req.param('id')
+  const { receiverId } = c.req.valid('json')
+  if (receiverId !== null) {
+    if (receiverId === id) throw new HttpError(422, 'invalid_priority', 'A pessoa não pode ser o próprio recebedor')
+    if (!(await existingMemberIds(c.env.DB, [receiverId])).has(receiverId)) {
+      throw new HttpError(400, 'unknown_member', 'Alguma pessoa informada não existe')
+    }
+  }
+  if (!(await setPriorityReceiver(c.env.DB, id, receiverId))) throw new HttpError(404, 'not_found', 'Pessoa não encontrada')
   return c.body(null, 204)
 })
 

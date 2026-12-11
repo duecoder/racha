@@ -4,6 +4,7 @@ import type { FormEvent } from 'react'
 import { api } from '../api'
 import { Avatar } from '../components/Avatar'
 import { ListSkeleton } from '../components/Skeleton'
+import { Select } from '../components/Select'
 import { ImageError, toAvatar } from '../image'
 import { useToast } from '../toast'
 import { formatBRL } from '../../shared/money'
@@ -105,6 +106,7 @@ function AvatarPicker({ id, name, avatar, online }: { id: string; name: string; 
 export function Pessoas() {
   const { state, mutate, meId, online } = useApp()
   const [editing, setEditing] = useState<string | null>(null)
+  const [choosing, setChoosing] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -147,7 +149,7 @@ export function Pessoas() {
           const net = balance?.net ?? 0
           const tone = net > 0 ? 'text-positive' : net < 0 ? 'text-negative' : 'text-muted'
           return (
-            <li key={member.id} className="flex min-h-[72px] items-center gap-3.5 px-5 py-3 lg:px-6">
+            <li key={member.id} className="flex min-h-[72px] flex-wrap items-center gap-3.5 px-5 py-3 lg:px-6">
               {member.id === meId ? (
                 <AvatarPicker id={member.id} name={member.name} avatar={member.avatar} online={online.includes(member.id)} />
               ) : (
@@ -170,6 +172,16 @@ export function Pessoas() {
                     <p className="text-xs text-muted">
                       Pagou {formatBRL(balance?.paidExpenses ?? 0)} · Consumiu {formatBRL(balance?.consumedExpenses ?? 0)}
                     </p>
+                    <button
+                      type="button"
+                      className="mt-0.5 block max-w-full truncate text-xs font-semibold text-brand-text"
+                      onClick={() => setChoosing(choosing === member.id ? null : member.id)}
+                      aria-expanded={choosing === member.id}
+                    >
+                      {member.priorityReceiverId
+                        ? `Paga primeiro a ${state.members.find((item) => item.id === member.priorityReceiverId)?.name ?? 'alguém'}`
+                        : 'Definir recebedor prioritário'}
+                    </button>
                     {member.id === meId && member.avatar ? (
                       <button
                         type="button"
@@ -186,6 +198,27 @@ export function Pessoas() {
                   </div>
                 </>
               )}
+              {choosing === member.id && editing !== member.id ? (
+                <div className="basis-full pt-1 pl-[58px]">
+                  <label htmlFor={`priority-${member.id}`} className="label">
+                    Recebedor prioritário de {member.name}
+                  </label>
+                  <Select
+                    id={`priority-${member.id}`}
+                    label={`Recebedor prioritário de ${member.name}`}
+                    value={member.priorityReceiverId ?? ''}
+                    options={[
+                      { value: '', label: 'Ninguém (automático)' },
+                      ...state.members.filter((item) => item.id !== member.id).map((item) => ({ value: item.id, label: item.name })),
+                    ]}
+                    onChange={(value) => {
+                      setChoosing(null)
+                      void mutate(() => api.setPriority(member.id, value === '' ? null : value))
+                    }}
+                  />
+                  <p className="mt-1.5 text-xs text-muted">Em "Como acertar", o maior valor que {member.name} paga vai para essa pessoa, quando ela tiver a receber.</p>
+                </div>
+              ) : null}
             </li>
           )
         })}
