@@ -29,6 +29,7 @@ export default defineConfig({
                 bindings: {
                   GROUP_KEY: 'chave-de-teste',
                   ADMIN_KEY: 'chave-admin-de-teste-com-32-caracteres',
+                  SEED_ENABLED: 'true',
                   TEST_MIGRATIONS: migrations,
                 },
               },

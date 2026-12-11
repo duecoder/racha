@@ -20,7 +20,7 @@
   "env": {
     "dev": {
       "name": "racha-dev",
-      "vars": { "GROUP_NAME": "Racha (dev)" },
+      "vars": { "GROUP_NAME": "Racha (dev)", "SEED_ENABLED": "true" },
       "assets": {
         "not_found_handling": "single-page-application",
         "run_worker_first": ["/api/*"]
