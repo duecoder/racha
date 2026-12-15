@@ -143,8 +143,8 @@ describe('otp verify', () => {
     expect(cookie).toContain('SameSite=Lax')
     expect(cookie).toContain('Path=/')
     expect(cookie).toContain('Max-Age=7776000')
-    const body = (await res.json()) as { user: { email: string; name: string; isAdmin: boolean; memberId: string | null } }
-    expect(body.user).toMatchObject({ email: 'ana.silva@example.com', name: 'Ana Silva', isAdmin: false, memberId: null })
+    const body = (await res.json()) as { user: { email: string; name: string; isAdmin: boolean } }
+    expect(body.user).toMatchObject({ email: 'ana.silva@example.com', name: 'Ana Silva', isAdmin: false })
 
     const token = /racha_session=([0-9a-f]+)/.exec(cookie)![1]!
     const stored = await env.DB.prepare('SELECT id FROM sessions').all<{ id: string }>()

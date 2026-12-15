@@ -74,8 +74,8 @@ describe('entry permissions', () => {
     const old = await addMember('Antigo')
     const insert = (id: string, kind: string, paidBy: string | null, from: string | null, to: string | null) =>
       env.DB.prepare(
-        `INSERT INTO entries (id, kind, description, amount, paid_by, from_id, to_id, split_mode, date, created_at, updated_at)
-         VALUES (?, ?, ?, 3000, ?, ?, ?, ?, '2026-12-01', 'x', 'x')`,
+        `INSERT INTO entries (id, kind, description, amount, paid_by, from_id, to_id, split_mode, date, created_at, updated_at, group_id)
+         VALUES (?, ?, ?, 3000, ?, ?, ?, ?, '2026-12-01', 'x', 'x', 'g1')`,
       )
         .bind(id, kind, kind === 'expense' ? 'Velho' : null, paidBy, from, to, kind === 'expense' ? 'exact' : null)
         .run()
@@ -95,16 +95,16 @@ describe('entry permissions', () => {
     expect((await api('/entries/p1', { method: 'DELETE' }, ana.cookie)).status).toBe(204)
   })
 
-  it('denies legacy edits to accounts without a member', async () => {
+  it('hides the group from accounts without a member', async () => {
     const ana = await memberFor('ana@example.com', 'Ana')
     await env.DB.prepare(
-      `INSERT INTO entries (id, kind, description, amount, paid_by, split_mode, date, created_at, updated_at)
-       VALUES ('e1', 'expense', 'Velho', 100, ?, 'exact', '2026-12-01', 'x', 'x')`,
+      `INSERT INTO entries (id, kind, description, amount, paid_by, split_mode, date, created_at, updated_at, group_id)
+       VALUES ('e1', 'expense', 'Velho', 100, ?, 'exact', '2026-12-01', 'x', 'x', 'g1')`,
     )
       .bind(ana.id)
       .run()
     const stranger = await loginAs('sem-membro@example.com', 'Sem Membro')
-    expect((await api('/entries/e1', { method: 'DELETE' }, stranger.cookie)).status).toBe(403)
+    expect((await api('/entries/e1', { method: 'DELETE' }, stranger.cookie)).status).toBe(404)
   })
 
   it('reports canEdit for each viewer', async () => {

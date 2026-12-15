@@ -1,14 +1,14 @@
 import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { GroupState } from '../../src/shared/contract'
-import { addMember, api, loginAs, memberFor, post, put, resetDb, sha256Hex } from './helpers'
+import { addMember, api, claim, loginAs, memberFor, post, put, resetDb, sha256Hex } from './helpers'
 
 beforeEach(resetDb)
 
 const PIXEL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBD'
 const OTHER = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBE'
 
-type Me = { user: { name: string; avatar?: string; memberId: string | null; googlePhoto: boolean } }
+type Me = { user: { name: string; avatar?: string; googlePhoto: boolean } }
 
 async function me(cookie: string): Promise<Me['user']> {
   return ((await (await api('/auth/me', {}, cookie)).json()) as Me).user
@@ -88,7 +88,7 @@ describe('profile', () => {
     await put(`/members/${id}/avatar`, { image: OTHER })
     const session = await loginAs('ana@example.com', 'Ana')
     await env.DB.prepare('UPDATE users SET avatar = ?1, avatar_google = ?1, google_sub = ? WHERE id = ?').bind(PIXEL, 'sub-ana', session.userId).run()
-    await post('/me/claim', { memberId: id }, session.cookie)
+    await claim({ memberId: id }, session.cookie)
     expect((await me(session.cookie)).avatar).toBe(OTHER)
     const row = await env.DB.prepare('SELECT avatar_google FROM users WHERE id = ?').bind(session.userId).first<{ avatar_google: string }>()
     expect(row?.avatar_google).toBe(PIXEL)
@@ -98,14 +98,14 @@ describe('profile', () => {
     const id = await addMember('Ana')
     await put(`/members/${id}/avatar`, { image: OTHER })
     const first = await loginAs('ana@example.com', 'Ana')
-    await post('/me/claim', { memberId: id }, first.cookie)
+    await claim({ memberId: id }, first.cookie)
     expect((await me(first.cookie)).avatar).toBe(OTHER)
 
     const second = await loginAs('bia@example.com', 'Bia')
     await put('/me/avatar', { image: PIXEL }, second.cookie)
     const other = await addMember('Bia')
     await put(`/members/${other}/avatar`, { image: OTHER })
-    await post('/me/claim', { memberId: other }, second.cookie)
+    await claim({ memberId: other }, second.cookie)
     expect((await me(second.cookie)).avatar).toBe(PIXEL)
   })
 
@@ -174,7 +174,7 @@ describe('account deletion', () => {
     const session = await loginAs('ana@example.com', 'Ana')
     await del('/me', session.cookie)
     const again = await loginAs('ana@example.com', 'Ana')
-    expect((await me(again.cookie)).memberId).toBeNull()
+    expect(((await (await api('/groups', {}, again.cookie)).json()) as { groups: unknown[] }).groups).toEqual([])
   })
 
   it('needs a session', async () => {

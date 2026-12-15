@@ -4,7 +4,7 @@ import { ADMIN_EMAIL, api, loginAs, post, resetDb, sha256Hex } from './helpers'
 
 beforeEach(resetDb)
 
-type Me = { user: { email: string; isAdmin: boolean; memberId: string | null } | null; googleClientId: string | null }
+type Me = { user: { email: string; isAdmin: boolean; googlePhoto?: boolean } | null; googleClientId: string | null }
 
 async function me(cookie: string | null): Promise<Me> {
   return (await (await api('/auth/me', {}, cookie)).json()) as Me
@@ -18,7 +18,7 @@ describe('auth me', () => {
   it('returns the account of the session', async () => {
     const session = await loginAs('ana@example.com', 'Ana')
     const body = await me(session.cookie)
-    expect(body.user).toMatchObject({ email: 'ana@example.com', name: 'Ana', isAdmin: false, memberId: null })
+    expect(body.user).toMatchObject({ email: 'ana@example.com', name: 'Ana', isAdmin: false })
   })
 
   it('flags admins from ADMIN_EMAILS ignoring case and spaces', async () => {
@@ -74,7 +74,7 @@ describe('sessions', () => {
 
   it('renews sessions with less than thirty days left', async () => {
     const session = await loginAs('ana@example.com', 'Ana', 10 * 24 * 60 * 60)
-    const res = await api('/state', {}, session.cookie)
+    const res = await api('/groups', {}, session.cookie)
     expect(res.status).toBe(200)
     expect(res.headers.get('Set-Cookie')).toContain(`racha_session=${session.token}`)
     const row = await env.DB.prepare('SELECT expires_at FROM sessions WHERE id = ?').bind(await sha256Hex(session.token)).first<{ expires_at: number }>()
@@ -96,7 +96,7 @@ describe('sessions', () => {
     const first = await loginAs('ana@example.com', 'Ana')
     const second = await loginAs('ana@example.com', 'Ana')
     await post('/auth/logout', {}, first.cookie)
-    expect((await api('/state', {}, second.cookie)).status).toBe(200)
+    expect((await api('/groups', {}, second.cookie)).status).toBe(200)
   })
 })
 
@@ -104,7 +104,7 @@ describe('csrf', () => {
   const body = JSON.stringify({ name: 'Ana' })
 
   it('refuses changes without the custom header', async () => {
-    const res = await SELF.fetch('https://racha.test/api/members', {
+    const res = await SELF.fetch('https://racha.test/api/groups/g1/members', {
       method: 'POST',
       headers: { Cookie: (await loginAs('c@example.com', 'C')).cookie, 'Content-Type': 'application/json' },
       body,
@@ -114,7 +114,7 @@ describe('csrf', () => {
   })
 
   it('refuses another origin even with the header', async () => {
-    const res = await SELF.fetch('https://racha.test/api/members', {
+    const res = await SELF.fetch('https://racha.test/api/groups/g1/members', {
       method: 'POST',
       headers: {
         Cookie: (await loginAs('c@example.com', 'C')).cookie,
@@ -128,14 +128,14 @@ describe('csrf', () => {
   })
 
   it('accepts the same origin and does not guard reads', async () => {
-    const cookie = (await loginAs('c@example.com', 'C')).cookie
-    const same = await SELF.fetch('https://racha.test/api/members', {
+    const cookie = (await loginAs(ADMIN_EMAIL, 'C')).cookie
+    const same = await SELF.fetch('https://racha.test/api/groups/g1/members', {
       method: 'POST',
       headers: { Cookie: cookie, 'Content-Type': 'application/json', 'X-Requested-With': 'racha', Origin: 'https://racha.test' },
       body,
     })
     expect(same.status).toBe(201)
-    expect((await SELF.fetch('https://racha.test/api/state', { headers: { Cookie: cookie } })).status).toBe(200)
+    expect((await SELF.fetch('https://racha.test/api/groups/g1/state', { headers: { Cookie: cookie } })).status).toBe(200)
   })
 })
 
@@ -144,7 +144,9 @@ describe('admin export', () => {
     const res = await api('/admin/export', { headers: { 'X-Admin-Key': 'chave-admin-de-teste-com-32-caracteres' } }, null)
     expect(res.status).toBe(200)
     expect(res.headers.get('Content-Disposition')).toMatch(/^attachment; filename="racha-\d{4}-\d{2}-\d{2}\.json"$/)
-    expect(((await res.json()) as { currency: string }).currency).toBe('BRL')
+    const body = (await res.json()) as { groups: { currency: string; groupId: string }[] }
+    expect(body.groups.map((group) => group.groupId)).toEqual(['g1'])
+    expect(body.groups[0]?.currency).toBe('BRL')
     expect((await api('/admin/export', {}, null)).status).toBe(401)
   })
 })

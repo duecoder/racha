@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { addMember, api, loginAs, post, resetDb } from './helpers'
+import { addMember, api, claim, loginAs, post, resetDb } from './helpers'
 
 beforeEach(resetDb)
 
@@ -48,7 +48,7 @@ describe('avatar', () => {
 describe('presence', () => {
   async function linked(name: string, email: string): Promise<{ id: string; cookie: string }> {
     const session = await loginAs(email, name)
-    const res = await post('/me/claim', { newName: name }, session.cookie)
+    const res = await claim({ newName: name }, session.cookie)
     return { id: ((await res.json()) as { memberId: string }).memberId, cookie: session.cookie }
   }
 
