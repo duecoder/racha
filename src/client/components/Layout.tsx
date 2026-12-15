@@ -305,7 +305,7 @@ export function Layout({ activeTab, children, global = false }: Props) {
         </header>
 
         <main className="mx-auto max-w-[640px] px-4 pt-4 pb-36 md:pt-6 lg:max-w-[1100px] lg:px-8 lg:pb-12">
-          {global ? null : <GroupSwitcher withIcon className="mb-3 lg:hidden" />}
+          {global ? null : <GroupSwitcher className="mb-3 lg:hidden" />}
           {busy ? activeTab === '/' || global ? <SummarySkeleton /> : <ListSkeleton /> : null}
           <div className={busy ? 'hidden' : undefined}>{children}</div>
         </main>

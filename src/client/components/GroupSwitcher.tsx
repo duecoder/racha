@@ -8,10 +8,9 @@ import { Popover } from './Popover'
 
 type Props = {
   className?: string
-  withIcon?: boolean
 }
 
-export function GroupSwitcher({ className = '', withIcon = false }: Props) {
+export function GroupSwitcher({ className = '' }: Props) {
   const { groups, groupId, state } = useApp()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
@@ -35,7 +34,15 @@ export function GroupSwitcher({ className = '', withIcon = false }: Props) {
         aria-label={`Trocar de grupo: ${label}`}
         onClick={() => setOpen((value) => !value)}
       >
-        {photo ? <span className="inline-flex shrink-0 rounded-full ring-1 ring-brand/30"><Avatar name={label} src={photo} size={28} /></span> : withIcon ? <IconBadge><Users size={16} /></IconBadge> : null}
+        {photo ? (
+          <span className="inline-flex shrink-0 rounded-full ring-1 ring-brand/30">
+            <Avatar name={label} src={photo} size={28} />
+          </span>
+        ) : (
+          <IconBadge>
+            <Users size={16} />
+          </IconBadge>
+        )}
         <span className="min-w-0 flex-1 truncate">{label}</span>
         <ChevronsUpDown size={16} className="shrink-0 text-muted" />
       </button>
@@ -50,7 +57,15 @@ export function GroupSwitcher({ className = '', withIcon = false }: Props) {
               onClick={() => choose(group.id)}
             >
               <span className="flex min-w-0 items-center gap-2.5">
-                {group.avatar ? <Avatar name={group.name} src={group.avatar} size={28} /> : null}
+                {group.avatar ? (
+                  <span className="inline-flex shrink-0 rounded-full ring-1 ring-brand/30">
+                    <Avatar name={group.name} src={group.avatar} size={28} />
+                  </span>
+                ) : (
+                  <IconBadge>
+                    <Users size={16} />
+                  </IconBadge>
+                )}
                 <span className="min-w-0 truncate">{group.name}</span>
               </span>
               {group.id === groupId ? <Check size={18} className="shrink-0 text-brand-text" /> : null}
