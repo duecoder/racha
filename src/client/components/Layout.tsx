@@ -1,4 +1,4 @@
-import { Download, Home, ListChecks, MoreVertical, Plus, RefreshCw, Settings, Share2, Users, Layers } from 'lucide-react'
+import { Download, Home, ListChecks, MoreVertical, Plus, RefreshCw, Settings, Share2, Users, LayoutGrid } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -50,7 +50,7 @@ function GroupsTab({ active }: { active: boolean }) {
       <span
         className={`inline-flex size-[52px] items-center justify-center rounded-full ${active ? 'bg-brand/14 text-brand' : 'text-muted'}`}
       >
-        <Layers size={24} strokeWidth={active ? 2.4 : 2} />
+        <LayoutGrid size={24} strokeWidth={active ? 2.4 : 2} />
       </span>
     </a>
   )
@@ -215,7 +215,7 @@ export function Layout({ activeTab, children, global = false }: Props) {
               global ? 'bg-brand/12 text-brand' : 'text-muted hover:bg-ink/6 hover:text-ink'
             }`}
           >
-            <Layers size={20} /> Grupos
+            <LayoutGrid size={20} /> Grupos
           </a>
         </nav>
         {account ? (
