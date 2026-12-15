@@ -3,6 +3,7 @@ import { Layout } from './components/Layout'
 import { AppSkeleton } from './components/Skeleton'
 import { groupPath, isTab, parseGroupRoute, replaceRoute, useRoute } from './router'
 import { readLastGroup } from './storage'
+import { BackOffice } from './screens/BackOffice'
 import { AcertoSheet } from './screens/AcertoSheet'
 import { Atividade } from './screens/Atividade'
 import { DespesaSheet } from './screens/DespesaSheet'
@@ -111,6 +112,7 @@ function Shell() {
   if (phase === 'offline') return <Offline />
   if (phase === 'anonymous') return <Entrar invite={invite !== null} />
   if (invite) return <ConviteScreen key={invite} token={invite} />
+  if (route.path === '/admin') return <BackOffice />
   if (groupRoute) {
     if (!state || groupId !== groupRoute.groupId) return <Splash />
     return <Main groupId={groupRoute.groupId} inner={groupRoute.inner} />

@@ -1,0 +1,628 @@
+import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronDown, Cloud, Crown, Info, Lock, RefreshCw, Search, ShieldCheck, UserX } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import type { AdminGroup, AdminLock, AdminUser, OverviewResponse } from '../../shared/contract'
+import { RANGES, RANGE_IDS } from '../../shared/ops'
+import type { Anomaly, RangeId } from '../../shared/ops'
+import { ApiFailure, backoffice } from '../api'
+import { Avatar } from '../components/Avatar'
+import { Lines, SplitBar, TimeBars, fullTime } from '../components/opsCharts'
+import { navigate } from '../router'
+import { useApp } from '../store'
+import { useToast } from '../toast'
+
+type Tab = 'overview' | 'accounts' | 'groups' | 'security'
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'overview', label: 'Visão geral' },
+  { id: 'accounts', label: 'Contas' },
+  { id: 'groups', label: 'Grupos' },
+  { id: 'security', label: 'Segurança' },
+]
+
+const number = (value: number) => value.toLocaleString('pt-BR')
+const ms = (value: number) => (value >= 1000 ? `${(value / 1000).toFixed(1).replace('.', ',')} s` : `${Math.round(value)} ms`)
+const bytes = (value: number) => (value >= 1048576 ? `${(value / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(value / 1024))} KB`)
+const date = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })
+
+function ago(seconds: number | null): string {
+  if (seconds === null) return 'nunca'
+  const diff = Math.max(0, Math.floor(Date.now() / 1000) - seconds)
+  if (diff < 90) return 'agora há pouco'
+  if (diff < 3600) return `há ${Math.round(diff / 60)} min`
+  if (diff < 86400) return `há ${Math.round(diff / 3600)} h`
+  return `há ${Math.round(diff / 86400)} d`
+}
+
+function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="card space-y-4 p-5" aria-label={title}>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-lg font-bold">{title}</h2>
+        {aside}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function Stat({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: string }) {
+  return (
+    <div className="rounded-2xl bg-raised p-4">
+      <p className="text-xs text-muted">{label}</p>
+      <p className={`mt-1 text-xl font-bold ${tone ?? ''}`}>{value}</p>
+      {hint ? <p className="mt-0.5 truncate text-xs text-muted">{hint}</p> : null}
+    </div>
+  )
+}
+
+const SEVERITY = {
+  danger: { icon: AlertTriangle, tone: 'text-negative', ring: 'bg-negative/10' },
+  warning: { icon: AlertTriangle, tone: 'text-brand', ring: 'bg-brand/10' },
+  info: { icon: Info, tone: 'text-muted', ring: 'bg-raised' },
+} as const
+
+function Anomalies({ list }: { list: Anomaly[] }) {
+  if (list.length === 0) {
+    return (
+      <div className="card flex items-center gap-3 p-4">
+        <span className="inline-flex size-10 items-center justify-center rounded-full bg-positive/12 text-positive">
+          <CheckCircle2 size={22} />
+        </span>
+        <div>
+          <p className="font-semibold">Tudo certo</p>
+          <p className="text-sm text-muted">Nenhuma anomalia no período.</p>
+        </div>
+      </div>
+    )
+  }
+  return (
+    <ul className="space-y-2" aria-label="Anomalias">
+      {list.map((item) => {
+        const { icon: Icon, tone, ring } = SEVERITY[item.severity]
+        return (
+          <li key={item.id} className={`card flex items-start gap-3 p-4 ${ring}`}>
+            <Icon size={20} className={`mt-0.5 shrink-0 ${tone}`} />
+            <div className="min-w-0">
+              <p className="font-semibold">{item.title}</p>
+              <p className="text-sm text-muted">
+                {item.detail}
+                {item.at ? ` · ${fullTime(item.at)}` : ''}
+              </p>
+            </div>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+function Overview() {
+  const [range, setRange] = useState<RangeId>('24h')
+  const [data, setData] = useState<OverviewResponse | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [updated, setUpdated] = useState<Date | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const load = useCallback(
+    async (id: RangeId) => {
+      setBusy(true)
+      try {
+        setData(await backoffice.overview(id))
+        setUpdated(new Date())
+        setError(null)
+      } catch (failure) {
+        setError(failure instanceof ApiFailure ? failure.message : 'Não consegui carregar os dados.')
+      } finally {
+        setBusy(false)
+      }
+    },
+    [],
+  )
+
+  useEffect(() => {
+    void load(range)
+    const timer = window.setInterval(() => void load(range), 60000)
+    return () => window.clearInterval(timer)
+  }, [range, load])
+
+  const own = data?.own
+  const totals = useMemo(() => {
+    if (!own) return null
+    const requests = own.points.reduce((sum, point) => sum + point.requests, 0)
+    const server = own.points.reduce((sum, point) => sum + point.serverErrors, 0)
+    const client = own.points.reduce((sum, point) => sum + point.clientErrors, 0)
+    const weighted = own.points.reduce((sum, point) => sum + point.avgMs * point.requests, 0)
+    return { requests, server, client, avg: requests === 0 ? 0 : weighted / requests }
+  }, [own])
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto rounded-full bg-raised p-1" role="tablist" aria-label="Período">
+          {RANGE_IDS.map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={range === id}
+              className={`min-h-9 min-w-12 flex-1 rounded-full px-3 text-sm font-semibold ${range === id ? 'bg-brand text-on-brand' : 'text-muted hover:text-ink'}`}
+              onClick={() => setRange(id)}
+              title={RANGES[id].label}
+            >
+              {id}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-raised hover:bg-overlay" aria-label="Atualizar dados" onClick={() => void load(range)}>
+          <RefreshCw size={18} className={busy ? 'animate-spin text-brand' : ''} />
+        </button>
+      </div>
+      {updated ? <p className="-mt-3 text-xs text-muted">Atualizado às {updated.toLocaleTimeString('pt-BR')} · renova sozinho a cada minuto</p> : null}
+      {error ? (
+        <p className="card p-4 text-sm text-negative" role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      {!data || !own || !totals ? (
+        error ? null : <div className="skeleton h-72 rounded-2xl" aria-busy="true" />
+      ) : (
+        <>
+          <Anomalies list={data.anomalies} />
+
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Stat label="Requisições" value={number(totals.requests)} hint={`em ${RANGES[range].label}`} />
+            <Stat label="Erros do servidor" value={number(totals.server)} hint={totals.requests ? `${Math.round((totals.server / totals.requests) * 1000) / 10}% do total` : undefined} tone={totals.server > 0 ? 'text-negative' : 'text-positive'} />
+            <Stat label="Resposta média" value={ms(totals.avg)} hint="medida no próprio app" />
+            <Stat label="Contas ativas" value={number(data.totals.activeSessions)} hint={`${data.totals.logins24h} ${data.totals.logins24h === 1 ? 'entrada' : 'entradas'} em 24 h`} />
+          </div>
+
+          <Section title="Requisições" aside={<span className="text-xs text-muted">a cada {data.step >= 86400 ? '1 dia' : data.step >= 3600 ? `${data.step / 3600} h` : `${data.step / 60} min`}</span>}>
+            <TimeBars points={own.points.map((point) => ({ t: point.t, total: point.requests, bad: point.serverErrors }))} step={data.step} unit="requisições" ariaLabel="Requisições ao longo do tempo" />
+            {own.since === null ? <p className="text-sm text-muted">A medição começa com o próximo acesso.</p> : null}
+          </Section>
+
+          <Section title="Respostas">
+            <SplitBar
+              parts={[
+                { label: 'Sucesso (2xx)', value: own.statuses.ok, tone: 'bg-positive' },
+                { label: 'Redirecionamento', value: own.statuses.redirect, tone: 'bg-muted' },
+                { label: 'Erro do cliente (4xx)', value: own.statuses.clientError, tone: 'bg-brand' },
+                { label: 'Erro do servidor (5xx)', value: own.statuses.serverError, tone: 'bg-negative' },
+              ]}
+            />
+          </Section>
+
+          <Section title="Rotas mais usadas">
+            {own.routes.length === 0 ? (
+              <p className="text-sm text-muted">Sem tráfego no período.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[420px] text-left text-sm">
+                  <thead className="text-xs text-muted">
+                    <tr>
+                      <th className="pb-2 font-medium">Rota</th>
+                      <th className="pb-2 text-right font-medium">Req.</th>
+                      <th className="pb-2 text-right font-medium">Média</th>
+                      <th className="pb-2 text-right font-medium">Máx.</th>
+                      <th className="pb-2 text-right font-medium">5xx</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {own.routes.map((row) => (
+                      <tr key={row.route} className="border-t border-line">
+                        <td className="max-w-[220px] truncate py-2 font-mono text-xs" title={row.route}>
+                          {row.route.replace('/api', '')}
+                        </td>
+                        <td className="py-2 text-right">{number(row.requests)}</td>
+                        <td className="py-2 text-right">{ms(row.avgMs)}</td>
+                        <td className="py-2 text-right text-muted">{ms(row.maxMs)}</td>
+                        <td className={`py-2 text-right ${row.errors ? 'font-semibold text-negative' : 'text-muted'}`}>{row.errors}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Section>
+
+          <CloudflareSection data={data} />
+
+          <Section title="O app em números">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <Stat label="Contas" value={number(data.totals.users)} />
+              <Stat label="Grupos" value={number(data.totals.groups)} />
+              <Stat label="Pessoas" value={number(data.totals.people)} />
+              <Stat label="Lançamentos" value={number(data.totals.entries)} />
+            </div>
+          </Section>
+        </>
+      )}
+    </div>
+  )
+}
+
+function CloudflareSection({ data }: { data: OverviewResponse }) {
+  const cf = data.cloudflare
+  if (!cf.configured) {
+    return (
+      <Section title="Cloudflare" aside={<Cloud size={20} className="text-muted" />}>
+        <p className="text-sm text-muted">
+          Para ver as métricas oficiais do Worker e do banco (CPU, tempo de resposta, consultas, tamanho), crie um token de API com permissão <strong className="text-ink">Account Analytics: Leitura</strong> e salve em
+          Workers &gt; racha &gt; Configurações &gt; Variáveis e segredos, como segredos: <code className="rounded bg-raised px-1.5 py-0.5 text-xs">CF_API_TOKEN</code> e{' '}
+          <code className="rounded bg-raised px-1.5 py-0.5 text-xs">CF_ACCOUNT_ID</code>.
+        </p>
+      </Section>
+    )
+  }
+  if (cf.error) {
+    return (
+      <Section title="Cloudflare" aside={<Cloud size={20} className="text-muted" />}>
+        <p className="text-sm text-negative" role="alert">
+          {cf.error}
+        </p>
+      </Section>
+    )
+  }
+  const points = cf.points
+  const requests = points.reduce((sum, point) => sum + point.requests, 0)
+  const errors = points.reduce((sum, point) => sum + point.errors, 0)
+  const active = points.filter((point) => point.requests > 0)
+  const avgCpu = active.length === 0 ? 0 : active.reduce((sum, point) => sum + point.cpuP50 * point.requests, 0) / Math.max(1, requests)
+  const worstCpu = Math.max(0, ...points.map((point) => point.cpuP99))
+  const d1 = cf.d1
+  const d1Totals = d1?.points.reduce((sum, point) => ({ reads: sum.reads + point.reads, writes: sum.writes + point.writes, rowsRead: sum.rowsRead + point.rowsRead, rowsWritten: sum.rowsWritten + point.rowsWritten }), { reads: 0, writes: 0, rowsRead: 0, rowsWritten: 0 })
+  const d1Worst = Math.max(0, ...(d1?.points.map((point) => point.p99) ?? [0]))
+  return (
+    <>
+      <Section title="Cloudflare · Worker" aside={<Cloud size={20} className="text-brand" />}>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Stat label="Invocações" value={number(requests)} />
+          <Stat label="Com erro" value={number(errors)} tone={errors > 0 ? 'text-negative' : 'text-positive'} />
+          <Stat label="CPU típica" value={`${avgCpu.toFixed(1).replace('.', ',')} ms`} hint="mediana ponderada" />
+          <Stat label="CPU pior caso" value={`${worstCpu.toFixed(1).replace('.', ',')} ms`} hint="p99 do período" />
+        </div>
+        <TimeBars points={points.map((point) => ({ t: point.t, total: point.requests, bad: point.errors }))} step={data.step} unit="invocações" ariaLabel="Invocações do Worker" />
+        <Lines
+          times={points.map((point) => point.t)}
+          step={data.step}
+          format={(value) => ms(value)}
+          ariaLabel="Tempo de resposta do Worker"
+          lines={[
+            { label: 'Duração p50', tone: 'stroke-brand', values: points.map((point) => point.wallP50) },
+            { label: 'Duração p99', tone: 'stroke-negative', values: points.map((point) => point.wallP99) },
+          ]}
+        />
+      </Section>
+      {d1 && d1Totals ? (
+        <Section title="Cloudflare · Banco D1">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Stat label="Tamanho" value={d1.sizeBytes === null ? '-' : bytes(d1.sizeBytes)} />
+            <Stat label="Consultas" value={number(d1Totals.reads + d1Totals.writes)} hint={`${number(d1Totals.reads)} leituras · ${number(d1Totals.writes)} escritas`} />
+            <Stat label="Linhas lidas" value={number(d1Totals.rowsRead)} hint={`${number(d1Totals.rowsWritten)} escritas`} />
+            <Stat label="Consulta mais lenta" value={ms(d1Worst)} hint="p99 do período" />
+          </div>
+          <TimeBars points={d1.points.map((point) => ({ t: point.t, total: point.reads + point.writes, bad: 0 }))} step={3600} unit="consultas" ariaLabel="Consultas ao banco por hora" />
+        </Section>
+      ) : null}
+    </>
+  )
+}
+
+function Confirm({ label, onYes, onNo }: { label: string; onYes: () => void; onNo: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-negative/10 p-3 text-sm">
+      <span className="min-w-0 flex-1 font-medium">{label}</span>
+      <button type="button" className="btn-ghost px-3" onClick={onNo}>
+        Cancelar
+      </button>
+      <button type="button" className="btn-danger px-3" onClick={onYes}>
+        Confirmar
+      </button>
+    </div>
+  )
+}
+
+function AccountRow({ user, onChange }: { user: AdminUser; onChange: () => void }) {
+  const { account } = useApp()
+  const toast = useToast()
+  const [open, setOpen] = useState(false)
+  const [ask, setAsk] = useState<'signout' | 'delete' | null>(null)
+  const self = account?.id === user.id
+
+  const run = async (action: () => Promise<unknown>, done: string) => {
+    try {
+      await action()
+      toast.show(done)
+      setAsk(null)
+      onChange()
+    } catch (failure) {
+      toast.show(failure instanceof ApiFailure ? failure.message : 'Algo deu errado.', { tone: 'error' })
+    }
+  }
+
+  return (
+    <li className="border-t border-line first:border-t-0">
+      <button type="button" className="flex min-h-16 w-full items-center gap-3 py-2 text-left" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        <Avatar name={user.name} size={40} />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-2">
+            <span className="truncate font-semibold">{user.name}</span>
+            {user.admin ? <span className="pill shrink-0 text-brand">admin</span> : null}
+          </span>
+          <span className="block truncate text-sm text-muted">{user.email}</span>
+        </span>
+        <span className="shrink-0 text-right text-xs text-muted">{ago(user.lastLoginAt)}</span>
+        <ChevronDown size={18} className={`shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open ? (
+        <div className="space-y-3 pb-4 pl-[52px]">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+            <div>
+              <dt className="text-xs text-muted">Entrou com</dt>
+              <dd>{user.google ? 'Google' : 'Código por e-mail'}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Conta criada</dt>
+              <dd>{date(user.createdAt)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Sessões ativas</dt>
+              <dd>{user.sessions}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Lançamentos criados</dt>
+              <dd>{user.entries}</dd>
+            </div>
+          </dl>
+          <div>
+            <p className="mb-1 text-xs text-muted">Grupos</p>
+            {user.groups.length === 0 ? (
+              <p className="text-sm text-muted">Não está em nenhum grupo.</p>
+            ) : (
+              <ul className="flex flex-wrap gap-1.5">
+                {user.groups.map((group) => (
+                  <li key={group.id} className="pill inline-flex items-center gap-1">
+                    {group.role === 'owner' ? <Crown size={12} className="text-brand" /> : null}
+                    {group.name}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          {ask === 'signout' ? <Confirm label={`Deslogar ${user.name} de todos os aparelhos?`} onNo={() => setAsk(null)} onYes={() => void run(() => backoffice.signOut(user.id), 'Sessões encerradas')} /> : null}
+          {ask === 'delete' ? (
+            <Confirm label={`Excluir a conta de ${user.name}? Os lançamentos ficam como "Ex-participante".`} onNo={() => setAsk(null)} onYes={() => void run(() => backoffice.deleteUser(user.id), 'Conta excluída')} />
+          ) : null}
+          {ask === null ? (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn-soft px-3 text-sm" disabled={user.sessions === 0} onClick={() => setAsk('signout')}>
+                Deslogar de tudo
+              </button>
+              <button type="button" className="btn-ghost px-3 text-sm text-negative" disabled={self} onClick={() => setAsk('delete')}>
+                <UserX size={16} /> Excluir conta
+              </button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </li>
+  )
+}
+
+function Accounts() {
+  const [query, setQuery] = useState('')
+  const [users, setUsers] = useState<AdminUser[] | null>(null)
+  const [total, setTotal] = useState(0)
+  const [error, setError] = useState<string | null>(null)
+  const seq = useRef(0)
+
+  const load = useCallback(async (q: string) => {
+    const mine = ++seq.current
+    try {
+      const body = await backoffice.users(q)
+      if (mine !== seq.current) return
+      setUsers(body.users)
+      setTotal(body.total)
+      setError(null)
+    } catch (failure) {
+      if (mine === seq.current) setError(failure instanceof ApiFailure ? failure.message : 'Não consegui carregar as contas.')
+    }
+  }, [])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => void load(query), query === '' ? 0 : 250)
+    return () => window.clearTimeout(timer)
+  }, [query, load])
+
+  return (
+    <div className="space-y-4">
+      <div className="relative">
+        <Search size={18} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+        <input className="field pl-11" type="search" placeholder="Buscar por nome ou e-mail" aria-label="Buscar contas" value={query} onChange={(event) => setQuery(event.target.value)} autoComplete="off" spellCheck={false} />
+      </div>
+      {error ? (
+        <p className="card p-4 text-sm text-negative" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <section className="card px-5 py-2" aria-label="Contas">
+        {users === null ? (
+          <div className="skeleton my-3 h-40 rounded-2xl" aria-busy="true" />
+        ) : users.length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted">Nenhuma conta encontrada.</p>
+        ) : (
+          <ul>
+            {users.map((user) => (
+              <AccountRow key={user.id} user={user} onChange={() => void load(query)} />
+            ))}
+          </ul>
+        )}
+      </section>
+      <p className="text-center text-xs text-muted">{users === null ? '' : `${users.length} de ${total} ${total === 1 ? 'conta' : 'contas'}`}</p>
+    </div>
+  )
+}
+
+function Groups() {
+  const [groups, setGroups] = useState<AdminGroup[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    backoffice.groups().then(
+      (body) => setGroups(body.groups),
+      (failure: unknown) => setError(failure instanceof ApiFailure ? failure.message : 'Não consegui carregar os grupos.'),
+    )
+  }, [])
+
+  if (error) {
+    return (
+      <p className="card p-4 text-sm text-negative" role="alert">
+        {error}
+      </p>
+    )
+  }
+  if (!groups) return <div className="skeleton h-40 rounded-2xl" aria-busy="true" />
+  return (
+    <div className="space-y-4">
+      {groups.map((group) => (
+        <section key={group.id} className="card space-y-3 p-5" aria-label={group.name}>
+          <div className="flex items-center gap-2">
+            <h2 className="min-w-0 flex-1 truncate text-lg font-bold">{group.name}</h2>
+            {group.archived ? <span className="pill">arquivado</span> : null}
+          </div>
+          <p className="text-sm text-muted">
+            {group.members.length} {group.members.length === 1 ? 'pessoa' : 'pessoas'} · {group.entries} {group.entries === 1 ? 'lançamento' : 'lançamentos'} · criado em {date(group.createdAt)}
+          </p>
+          <ul>
+            {group.members.map((member) => (
+              <li key={member.id} className="flex items-center gap-3 border-t border-line py-2 first:border-t-0">
+                <Avatar name={member.name} size={32} />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1.5">
+                    <span className="truncate text-[15px] font-medium">{member.name}</span>
+                    {member.role === 'owner' ? <Crown size={13} className="shrink-0 text-brand" aria-label="Dono" /> : null}
+                  </span>
+                  <span className="block truncate text-xs text-muted">{member.email ?? 'Ainda sem conta'}</span>
+                </span>
+                <span className="shrink-0 text-xs text-muted">{member.entries}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  )
+}
+
+function Security({ onLocks }: { onLocks?: (count: number) => void }) {
+  const toast = useToast()
+  const [clients, setClients] = useState<AdminLock[] | null>(null)
+  const load = useCallback(async () => {
+    const body = await backoffice.locks()
+    setClients(body.clients)
+    onLocks?.(body.clients.filter((item) => item.lockedFor > 0).length)
+  }, [onLocks])
+
+  useEffect(() => {
+    void load().catch(() => setClients([]))
+  }, [load])
+
+  const release = async () => {
+    try {
+      const body = await backoffice.releaseLocks()
+      toast.show(`${body.released} ${body.released === 1 ? 'cliente liberado' : 'clientes liberados'}`)
+      await load()
+    } catch (failure) {
+      toast.show(failure instanceof ApiFailure ? failure.message : 'Algo deu errado.', { tone: 'error' })
+    }
+  }
+
+  return (
+    <Section
+      title="Tentativas de login"
+      aside={
+        clients && clients.length > 0 ? (
+          <button type="button" className="btn-soft px-3 text-sm" onClick={() => void release()}>
+            Liberar todos
+          </button>
+        ) : null
+      }
+    >
+      <p className="text-sm text-muted">Aparelhos com erros de código ou de chave. Depois de muitas falhas ficam bloqueados por um tempo. Os identificadores são anônimos.</p>
+      {clients === null ? (
+        <div className="skeleton h-24 rounded-2xl" aria-busy="true" />
+      ) : clients.length === 0 ? (
+        <p className="flex items-center gap-2 text-sm text-positive">
+          <CheckCircle2 size={18} /> Nenhum aparelho com falhas registradas.
+        </p>
+      ) : (
+        <ul>
+          {clients.map((item) => (
+            <li key={item.client} className="flex items-center gap-3 border-t border-line py-2.5 first:border-t-0">
+              <span className={`inline-flex size-9 items-center justify-center rounded-full ${item.lockedFor > 0 ? 'bg-negative/12 text-negative' : 'bg-raised text-muted'}`}>
+                <Lock size={16} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-mono text-sm">{item.client}</span>
+                <span className="block text-xs text-muted">{item.failures} {item.failures === 1 ? 'falha' : 'falhas'}</span>
+              </span>
+              <span className={`text-sm ${item.lockedFor > 0 ? 'font-semibold text-negative' : 'text-muted'}`}>{item.lockedFor > 0 ? `bloqueado ${Math.ceil(item.lockedFor / 60)} min` : 'em observação'}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  )
+}
+
+export function BackOffice() {
+  const { account, phase } = useApp()
+  const [tab, setTab] = useState<Tab>('overview')
+
+  useEffect(() => {
+    if (phase === 'ready' && account && !account.isAdmin) navigate('/')
+  }, [phase, account])
+
+  if (!account?.isAdmin) return null
+
+  return (
+    <div className="min-h-dvh">
+      <header className="app-header text-ink">
+        <div className="mx-auto flex max-w-[1100px] items-center gap-3 px-4 py-3 lg:px-8 lg:py-5">
+          <button type="button" className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-raised hover:bg-overlay" aria-label="Voltar" onClick={() => navigate('/')}>
+            <ArrowLeft size={20} />
+          </button>
+          <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-brand/14 text-brand">
+            <ShieldCheck size={22} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-xl font-bold">Back-office</h1>
+            <p className="truncate text-xs text-muted">Só você vê esta área</p>
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-[760px] space-y-5 px-4 pt-4 pb-16 md:pt-6 lg:max-w-[1100px] lg:px-8">
+        <div className="flex gap-1 overflow-x-auto rounded-full bg-raised p-1" role="tablist" aria-label="Seções">
+          {TABS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === item.id}
+              className={`min-h-9 flex-1 rounded-full px-3 text-sm font-semibold whitespace-nowrap ${tab === item.id ? 'bg-brand text-on-brand' : 'text-muted hover:text-ink'}`}
+              onClick={() => setTab(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        {tab === 'overview' ? <Overview /> : null}
+        {tab === 'accounts' ? <Accounts /> : null}
+        {tab === 'groups' ? <Groups /> : null}
+        {tab === 'security' ? <Security /> : null}
+      </main>
+    </div>
+  )
+}

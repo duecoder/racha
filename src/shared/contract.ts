@@ -174,6 +174,7 @@ export type AdminUser = {
   name: string
   createdAt: string
   google: boolean
+  admin: boolean
   lastLoginAt: number | null
   sessions: number
   entries: number

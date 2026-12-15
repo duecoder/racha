@@ -1,4 +1,4 @@
-import type { Entry, EntryInput, GroupState, GroupSummary, InviteCreated, InviteInfo, InvitePreview, JoinInput, MeResponse, Member } from '../shared/contract'
+import type { AdminGroup, AdminLock, AdminUser, Entry, EntryInput, GroupState, GroupSummary, InviteCreated, InviteInfo, InvitePreview, JoinInput, MeResponse, Member, OverviewResponse } from '../shared/contract'
 
 export class ApiFailure extends Error {
   readonly status: number
@@ -58,6 +58,18 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
 async function json<T>(method: string, path: string, body?: unknown): Promise<T> {
   const response = await send(method, path, body)
   return (await response.json()) as T
+}
+
+export const backoffice = {
+  overview: (range: string) => json<OverviewResponse>('GET', `/backoffice/overview?range=${encodeURIComponent(range)}`),
+  users: (q: string) => json<{ users: AdminUser[]; total: number }>('GET', `/backoffice/users?q=${encodeURIComponent(q)}`),
+  signOut: (id: string) => json<{ revoked: number }>('POST', `/backoffice/users/${encodeURIComponent(id)}/signout`, {}),
+  deleteUser: async (id: string) => {
+    await send('DELETE', `/backoffice/users/${encodeURIComponent(id)}`)
+  },
+  groups: () => json<{ groups: AdminGroup[] }>('GET', '/backoffice/groups'),
+  locks: () => json<{ clients: AdminLock[] }>('GET', '/backoffice/locks'),
+  releaseLocks: () => json<{ released: number }>('DELETE', '/backoffice/locks'),
 }
 
 export const api = {

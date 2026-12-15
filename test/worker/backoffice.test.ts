@@ -115,7 +115,7 @@ describe('accounts and groups', () => {
     expect(all.total).toBeGreaterThanOrEqual(3)
     const byMail = (await (await api('/backoffice/users?q=ana.silva', {}, admin.cookie)).json()) as { users: AdminUser[] }
     expect(byMail.users.map((user) => user.id)).toEqual([ana.userId])
-    expect(byMail.users[0]).toMatchObject({ email: 'ana.silva@example.com', google: false, sessions: 1, groups: [{ id: 'g1', role: 'member' }] })
+    expect(byMail.users[0]).toMatchObject({ email: 'ana.silva@example.com', google: false, admin: false, sessions: 1, groups: [{ id: 'g1', role: 'member' }] })
     const byName = (await (await api('/backoffice/users?q=bruno', {}, admin.cookie)).json()) as { users: AdminUser[] }
     expect(byName.users).toHaveLength(1)
     expect(byName.users[0]!.groups).toEqual([])

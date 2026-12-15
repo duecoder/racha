@@ -7,6 +7,7 @@ import type { RangeId } from '../shared/ops'
 import { listAttempts, releaseAttempts } from './attempts'
 import { cloudflareConfigured, fetchD1Series, fetchD1Size, fetchWorkerSeries } from './cloudflare'
 import { HttpError } from './errors'
+import { parseAdminEmails } from './permissions'
 import { authOf } from './session'
 import type { AppEnv } from './session'
 import { firstRecorded, loadOwnRows, loadRouteStats, loadStatusSplit } from './telemetry'
@@ -124,12 +125,14 @@ backoffice.get('/users', async (c) => {
       .all<{ user_id: string; id: string; name: string; role: 'owner' | 'member' }>()
     for (const row of rows) memberships.set(row.user_id, [...(memberships.get(row.user_id) ?? []), { id: row.id, name: row.name, role: row.role }])
   }
+  const admins = parseAdminEmails(c.env.ADMIN_EMAILS)
   const users: AdminUser[] = results.map((row) => ({
     id: row.id,
     email: row.email,
     name: row.name,
     createdAt: row.created_at,
     google: row.google === 1,
+    admin: admins.has(row.email.toLowerCase()),
     lastLoginAt: row.last,
     sessions: row.sessions,
     entries: row.entries,
