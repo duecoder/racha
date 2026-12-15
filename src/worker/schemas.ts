@@ -35,12 +35,20 @@ export const presenceSchema = z.object({ memberId: id.nullable() })
 
 const shareSchema = z.object({ memberId: id, amount: cents })
 
+const itemSchema = z.object({ name: z.string(), amount: cents, memberIds: z.array(id).max(LIMITS.maxMembers) })
+
 const splitSchema = z.discriminatedUnion('mode', [
   z.object({ mode: z.literal('equal'), memberIds: z.array(id).max(LIMITS.maxMembers) }),
   z.object({ mode: z.literal('exact'), shares: z.array(shareSchema).max(LIMITS.maxMembers) }),
   z.object({
     mode: z.literal('weights'),
     weights: z.array(z.object({ memberId: id, weight: cents })).max(LIMITS.maxMembers),
+  }),
+  z.object({
+    mode: z.literal('items'),
+    items: z.array(itemSchema),
+    serviceFee: cents,
+    discount: cents,
   }),
 ])
 

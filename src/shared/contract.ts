@@ -4,10 +4,15 @@ export type Share = { memberId: string; amount: number; weight?: number }
 
 export type Weight = { memberId: string; weight: number }
 
+export type ItemInput = { name: string; amount: number; memberIds: string[] }
+
+export type EntryItem = { id: string; name: string; amount: number; memberIds: string[] }
+
 export type SplitInput =
   | { mode: 'equal'; memberIds: string[] }
   | { mode: 'exact'; shares: Share[] }
   | { mode: 'weights'; weights: Weight[] }
+  | { mode: 'items'; items: ItemInput[]; serviceFee: number; discount: number }
 
 export type ExpenseInput = {
   kind: 'expense'
@@ -35,8 +40,11 @@ export type ExpenseEntry = {
   amount: number
   paidBy: string
   date: string
-  splitMode: 'equal' | 'exact' | 'weights'
+  splitMode: 'equal' | 'exact' | 'weights' | 'items'
   shares: Share[]
+  items?: EntryItem[]
+  serviceFee?: number
+  discount?: number
   hasReceipt?: true
   createdAt: string
   updatedAt: string
@@ -89,6 +97,7 @@ export const LIMITS = {
   maxMembers: 30,
   maxEntries: 2000,
   bodyMaxBytes: 16 * 1024,
+  entryBodyMaxBytes: 128 * 1024,
   keyMinLength: 6,
   adminKeyMinLength: 32,
   authMaxFailures: 5,

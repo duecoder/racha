@@ -34,6 +34,8 @@ export async function clearSeed(db: D1Database): Promise<{ members: number; entr
   if (entryIds.length > 0) {
     const entryMarks = placeholders(entryIds.length)
     statements.push(
+      db.prepare(`DELETE FROM entry_item_shares WHERE item_id IN (SELECT id FROM entry_items WHERE entry_id IN (${entryMarks}))`).bind(...entryIds),
+      db.prepare(`DELETE FROM entry_items WHERE entry_id IN (${entryMarks})`).bind(...entryIds),
       db.prepare(`DELETE FROM entry_receipts WHERE entry_id IN (${entryMarks})`).bind(...entryIds),
       db.prepare(`DELETE FROM entry_shares WHERE entry_id IN (${entryMarks})`).bind(...entryIds),
       db.prepare(`DELETE FROM entries WHERE id IN (${entryMarks})`).bind(...entryIds),
@@ -47,6 +49,8 @@ export async function clearSeed(db: D1Database): Promise<{ members: number; entr
 export async function clearAll(db: D1Database): Promise<{ members: number; entries: number }> {
   const [members, entries] = await Promise.all([countMembers(db), countEntries(db)])
   await db.batch([
+    db.prepare('DELETE FROM entry_item_shares'),
+    db.prepare('DELETE FROM entry_items'),
     db.prepare('DELETE FROM entry_receipts'),
     db.prepare('DELETE FROM entry_shares'),
     db.prepare('DELETE FROM entries'),

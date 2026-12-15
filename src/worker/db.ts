@@ -1,5 +1,5 @@
 import type { D1Database, D1PreparedStatement } from '@cloudflare/workers-types'
-import type { Entry, Member, Share } from '../shared/contract'
+import type { Entry, EntryItem, Member, Share } from '../shared/contract'
 
 type MemberRow = { id: string; name: string; avatar: string | null; priority_receiver_id: string | null }
 
@@ -12,6 +12,8 @@ type EntryRow = {
   from_id: string | null
   to_id: string | null
   split_mode: 'equal' | 'exact' | null
+  service_fee: number | null
+  discount: number | null
   date: string
   created_at: string
   updated_at: string
@@ -20,7 +22,12 @@ type EntryRow = {
 
 type ShareRow = { entry_id: string; member_id: string; amount: number; weight: number | null }
 
-function resolveSplitMode(mode: 'equal' | 'exact' | null, shares: Share[]): 'equal' | 'exact' | 'weights' {
+type ItemRow = { id: string; entry_id: string; name: string; amount: number }
+
+type ItemShareRow = { item_id: string; member_id: string }
+
+function resolveSplitMode(mode: 'equal' | 'exact' | null, shares: Share[], hasItems: boolean): 'equal' | 'exact' | 'weights' | 'items' {
+  if (hasItems) return 'items'
   if (mode === 'exact' && shares.some((share) => share.weight !== undefined)) return 'weights'
   return mode ?? 'equal'
 }
@@ -125,50 +132,86 @@ function shareStatements(db: D1Database, entry: Entry): D1PreparedStatement[] {
   )
 }
 
+function itemStatements(db: D1Database, entry: Entry): D1PreparedStatement[] {
+  if (entry.kind !== 'expense' || !entry.items || entry.items.length === 0) return []
+  const payload = JSON.stringify(entry.items)
+  return [
+    db
+      .prepare(
+        `INSERT INTO entry_items (id, entry_id, name, amount, position)
+         SELECT json_extract(value, '$.id'), ?, json_extract(value, '$.name'), json_extract(value, '$.amount'), CAST(key AS INTEGER)
+         FROM json_each(?)`,
+      )
+      .bind(entry.id, payload),
+    db
+      .prepare(
+        `INSERT INTO entry_item_shares (item_id, member_id)
+         SELECT json_extract(i.value, '$.id'), m.value
+         FROM json_each(?) i, json_each(json_extract(i.value, '$.memberIds')) m`,
+      )
+      .bind(payload),
+  ]
+}
+
+function clearItemStatements(db: D1Database, entryId: string): D1PreparedStatement[] {
+  return [
+    db.prepare('DELETE FROM entry_item_shares WHERE item_id IN (SELECT id FROM entry_items WHERE entry_id = ?)').bind(entryId),
+    db.prepare('DELETE FROM entry_items WHERE entry_id = ?').bind(entryId),
+  ]
+}
+
+function storedMode(entry: Entry): 'equal' | 'exact' | null {
+  if (entry.kind !== 'expense') return null
+  return entry.splitMode === 'equal' ? 'equal' : 'exact'
+}
+
 function entryValues(entry: Entry) {
   return entry.kind === 'expense'
-    ? [entry.description, entry.amount, entry.paidBy, null, null, entry.splitMode === 'weights' ? 'exact' : entry.splitMode, entry.date]
-    : [null, entry.amount, null, entry.from, entry.to, null, entry.date]
+    ? [entry.description, entry.amount, entry.paidBy, null, null, storedMode(entry), entry.date, entry.serviceFee ?? null, entry.discount ?? null]
+    : [null, entry.amount, null, entry.from, entry.to, null, entry.date, null, null]
 }
 
 export async function insertEntry(db: D1Database, entry: Entry): Promise<void> {
   const insert = db
     .prepare(
-      `INSERT INTO entries (id, kind, description, amount, paid_by, from_id, to_id, split_mode, date, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO entries (id, kind, description, amount, paid_by, from_id, to_id, split_mode, date, service_fee, discount, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(entry.id, entry.kind, ...entryValues(entry), entry.createdAt, entry.updatedAt)
-  await db.batch([insert, ...shareStatements(db, entry)])
+  await db.batch([insert, ...shareStatements(db, entry), ...itemStatements(db, entry)])
 }
 
 export async function replaceEntry(db: D1Database, entry: Entry): Promise<void> {
   const update = db
     .prepare(
       `UPDATE entries SET kind = ?, description = ?, amount = ?, paid_by = ?, from_id = ?, to_id = ?,
-       split_mode = ?, date = ?, updated_at = ? WHERE id = ?`,
+       split_mode = ?, date = ?, service_fee = ?, discount = ?, updated_at = ? WHERE id = ?`,
     )
     .bind(entry.kind, ...entryValues(entry), entry.updatedAt, entry.id)
   const clear = db.prepare('DELETE FROM entry_shares WHERE entry_id = ?').bind(entry.id)
-  await db.batch([update, clear, ...shareStatements(db, entry)])
+  await db.batch([update, clear, ...clearItemStatements(db, entry.id), ...shareStatements(db, entry), ...itemStatements(db, entry)])
 }
 
 export async function deleteEntry(db: D1Database, id: string): Promise<boolean> {
   const results = await db.batch([
+    ...clearItemStatements(db, id),
     db.prepare('DELETE FROM entry_receipts WHERE entry_id = ?').bind(id),
     db.prepare('DELETE FROM entry_shares WHERE entry_id = ?').bind(id),
     db.prepare('DELETE FROM entries WHERE id = ?').bind(id),
   ])
-  return (results[2]?.meta.changes ?? 0) > 0
+  return (results[results.length - 1]?.meta.changes ?? 0) > 0
 }
 
 export async function loadAll(db: D1Database): Promise<{ members: Member[]; entries: Entry[] }> {
-  const [membersResult, entriesResult, sharesResult] = await db.batch([
+  const [membersResult, entriesResult, sharesResult, itemsResult, itemSharesResult] = await db.batch([
     db.prepare('SELECT id, name, avatar, priority_receiver_id FROM members ORDER BY created_at, id'),
     db.prepare(
       `SELECT entries.*, EXISTS(SELECT 1 FROM entry_receipts r WHERE r.entry_id = entries.id) AS has_receipt
        FROM entries ORDER BY date DESC, created_at DESC, id DESC`,
     ),
     db.prepare('SELECT entry_id, member_id, amount, weight FROM entry_shares ORDER BY member_id'),
+    db.prepare('SELECT id, entry_id, name, amount FROM entry_items ORDER BY entry_id, position'),
+    db.prepare('SELECT item_id, member_id FROM entry_item_shares ORDER BY member_id'),
   ])
 
   const members = (membersResult!.results as MemberRow[]).map(
@@ -187,6 +230,19 @@ export async function loadAll(db: D1Database): Promise<{ members: Member[]; entr
     sharesByEntry.set(row.entry_id, list)
   }
 
+  const membersByItem = new Map<string, string[]>()
+  for (const row of itemSharesResult!.results as ItemShareRow[]) {
+    const list = membersByItem.get(row.item_id) ?? []
+    list.push(row.member_id)
+    membersByItem.set(row.item_id, list)
+  }
+  const itemsByEntry = new Map<string, EntryItem[]>()
+  for (const row of itemsResult!.results as ItemRow[]) {
+    const list = itemsByEntry.get(row.entry_id) ?? []
+    list.push({ id: row.id, name: row.name, amount: row.amount, memberIds: membersByItem.get(row.id) ?? [] })
+    itemsByEntry.set(row.entry_id, list)
+  }
+
   const entries = (entriesResult!.results as EntryRow[]).map((row): Entry => {
     if (row.kind === 'payment') {
       return {
@@ -201,6 +257,7 @@ export async function loadAll(db: D1Database): Promise<{ members: Member[]; entr
       }
     }
     const shares = sharesByEntry.get(row.id) ?? []
+    const items = itemsByEntry.get(row.id)
     return {
       id: row.id,
       kind: 'expense',
@@ -208,8 +265,9 @@ export async function loadAll(db: D1Database): Promise<{ members: Member[]; entr
       amount: row.amount,
       paidBy: row.paid_by ?? '',
       date: row.date,
-      splitMode: resolveSplitMode(row.split_mode, shares),
+      splitMode: resolveSplitMode(row.split_mode, shares, items !== undefined),
       shares,
+      ...(items ? { items, serviceFee: row.service_fee ?? 0, discount: row.discount ?? 0 } : {}),
       ...(row.has_receipt ? { hasReceipt: true as const } : {}),
       createdAt: row.created_at,
       updatedAt: row.updated_at,

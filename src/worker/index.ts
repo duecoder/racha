@@ -125,9 +125,14 @@ app.use('*', accessKey)
 
 const tooLarge = (c: Context) => c.json(errorBody('payload_too_large', 'Requisição grande demais'), 413)
 const smallBody = bodyLimit({ maxSize: LIMITS.bodyMaxBytes, onError: tooLarge })
+const entryBody = bodyLimit({ maxSize: LIMITS.entryBodyMaxBytes, onError: tooLarge })
 const receiptBody = bodyLimit({ maxSize: LIMITS.receiptBodyMaxBytes, onError: tooLarge })
 
-app.use('*', (c, next) => (/^\/api\/entries\/[^/]+\/receipt$/.test(c.req.path) ? receiptBody(c, next) : smallBody(c, next)))
+app.use('*', (c, next) => {
+  if (/^\/api\/entries\/[^/]+\/receipt$/.test(c.req.path)) return receiptBody(c, next)
+  if (/^\/api\/entries(?:\/[^/]+)?$/.test(c.req.path)) return entryBody(c, next)
+  return smallBody(c, next)
+})
 
 app.get('/state', async (c) => c.json(await buildState(c.env.DB, c.env.GROUP_NAME)))
 
