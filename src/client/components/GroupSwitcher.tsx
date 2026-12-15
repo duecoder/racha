@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { groupPath, navigate, openGlobalSheet } from '../router'
 import { useApp } from '../store'
 import { Avatar } from './Avatar'
+import { IconBadge } from './IconBadge'
 import { Popover } from './Popover'
 
 type Props = {
@@ -34,7 +35,7 @@ export function GroupSwitcher({ className = '', withIcon = false }: Props) {
         aria-label={`Trocar de grupo: ${label}`}
         onClick={() => setOpen((value) => !value)}
       >
-        {photo ? <Avatar name={label} src={photo} size={28} /> : withIcon ? <Users size={18} className="shrink-0 text-brand" /> : null}
+        {photo ? <span className="inline-flex shrink-0 rounded-full ring-1 ring-brand/30"><Avatar name={label} src={photo} size={28} /></span> : withIcon ? <IconBadge><Users size={16} /></IconBadge> : null}
         <span className="min-w-0 flex-1 truncate">{label}</span>
         <ChevronsUpDown size={16} className="shrink-0 text-muted" />
       </button>

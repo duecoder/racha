@@ -4,6 +4,7 @@ import type { FormEvent } from 'react'
 import { useInvite } from '../actions'
 import { api } from '../api'
 import { Avatar } from '../components/Avatar'
+import { IconBadge } from '../components/IconBadge'
 import { ListSkeleton } from '../components/Skeleton'
 import { Select } from '../components/Select'
 import { formatBRL } from '../../shared/money'
@@ -66,7 +67,9 @@ export function Pessoas() {
     <div className="space-y-4">
       {state.archived ? null : (
         <button type="button" className="flex min-h-12 w-full items-center gap-3 rounded-full bg-raised px-5 text-left text-[15px] font-semibold hover:bg-overlay" onClick={invite}>
-          <UserPlus size={18} className="shrink-0 text-brand" />
+          <IconBadge>
+            <UserPlus size={16} />
+          </IconBadge>
           Convidar pessoas
         </button>
       )}
