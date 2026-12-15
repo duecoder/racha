@@ -53,14 +53,23 @@ describe('receipts', () => {
     expect((await putReceipt(id, over)).status).toBe(400)
   })
 
-  it('rejects invalid images and unknown or non-expense entries', async () => {
+  it('rejects invalid images and unknown entries', async () => {
     const id = await newExpense()
     expect((await putReceipt(id, 'data:text/html;base64,AAAA')).status).toBe(400)
     expect((await putReceipt('nope', IMAGE)).status).toBe(404)
     expect((await api('/entries/nope/receipt', { method: 'DELETE' })).status).toBe(404)
+  })
+
+  it('stores a proof on a payment, flags it and drops it with the payment', async () => {
     const a = await addMember('Bia')
-    const payment = (await (await post('/entries', { kind: 'payment', amount: 500, from: a, to: a === id ? a : (await addMember('Caio')), date: '2026-12-04' })).json()) as { id: string }
-    expect((await putReceipt(payment.id, IMAGE)).status).toBe(404)
+    const b = await addMember('Caio')
+    const payment = (await (await post('/entries', { kind: 'payment', amount: 500, from: a, to: b, date: '2026-12-04' })).json()) as { id: string }
+    expect((await putReceipt(payment.id, IMAGE)).status).toBe(204)
+    const state = (await (await api('/state')).json()) as GroupState
+    expect(state.entries.find((entry) => entry.id === payment.id)).toMatchObject({ kind: 'payment', hasReceipt: true })
+    expect(await (await api(`/entries/${payment.id}/receipt`)).json()).toEqual({ image: IMAGE })
+    expect((await api(`/entries/${payment.id}`, { method: 'DELETE' })).status).toBe(204)
+    expect((await api(`/entries/${payment.id}/receipt`)).status).toBe(404)
   })
 
   it('keeps the receipt on edit and drops it when the expense is deleted', async () => {

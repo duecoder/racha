@@ -160,7 +160,7 @@ dataRoutes.delete('/entries/:id', async (c) => {
 
 dataRoutes.put('/entries/:id/receipt', json(receiptSchema), async (c) => {
   const id = c.req.param('id')
-  await loadEditableEntry(c, id, true)
+  await loadEditableEntry(c, id)
   await saveReceipt(c.env.DB, id, c.req.valid('json').image, new Date().toISOString())
   return c.body(null, 204)
 })
@@ -173,7 +173,7 @@ dataRoutes.get('/entries/:id/receipt', async (c) => {
 
 dataRoutes.delete('/entries/:id/receipt', async (c) => {
   const id = c.req.param('id')
-  await loadEditableEntry(c, id, true)
+  await loadEditableEntry(c, id)
   await removeReceipt(c.env.DB, id)
   return c.body(null, 204)
 })

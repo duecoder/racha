@@ -291,6 +291,7 @@ export async function loadAll(db: D1Database, groupId: string, viewer?: Viewer):
         from: row.from_id ?? '',
         to: row.to_id ?? '',
         date: row.date,
+        ...(row.has_receipt ? { hasReceipt: true as const } : {}),
         ...permission,
         createdAt: row.created_at,
         updatedAt: row.updated_at,

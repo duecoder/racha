@@ -64,6 +64,7 @@ export type PaymentEntry = {
   from: string
   to: string
   date: string
+  hasReceipt?: true
   canEdit?: boolean
   createdAt: string
   updatedAt: string
