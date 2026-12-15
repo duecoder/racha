@@ -179,9 +179,16 @@ function Overview() {
             <Stat label="Contas ativas" value={number(data.totals.activeSessions)} hint={`${data.totals.logins24h} ${data.totals.logins24h === 1 ? 'entrada' : 'entradas'} em 24 h`} />
           </div>
 
-          <Section title="Requisições" aside={<span className="text-xs text-muted">a cada {data.step >= 86400 ? '1 dia' : data.step >= 3600 ? `${data.step / 3600} h` : `${data.step / 60} min`}{skip > 0 ? ` · desde ${fullTime(data.start + skip * data.step)}` : ''}</span>}>
+          <Section title="Requisições" aside={<span className="text-xs text-muted">a cada {data.step >= 86400 ? '1 dia' : data.step >= 3600 ? `${data.step / 3600} h` : `${data.step / 60} min`}</span>}>
             <TimeBars points={own.points.slice(skip).map((point) => ({ t: point.t, total: point.requests, bad: point.serverErrors }))} step={data.step} unit="requisições" ariaLabel="Requisições ao longo do tempo" />
-            {own.since === null ? <p className="text-sm text-muted">A medição começa com o próximo acesso.</p> : null}
+            {own.since === null ? (
+              <p className="text-sm text-muted">A medição começa com o próximo acesso.</p>
+            ) : own.since > data.start ? (
+              <p className="text-sm text-muted">
+                A medição própria começou em {fullTime(own.since)}; antes disso não há registro aqui.
+                {data.cloudflare.configured ? ' O histórico anterior está nos gráficos da Cloudflare, abaixo.' : ' Conecte a Cloudflare (card mais abaixo) para ver o histórico anterior.'}
+              </p>
+            ) : null}
           </Section>
 
           <Section title="Respostas">
