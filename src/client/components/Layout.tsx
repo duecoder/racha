@@ -93,7 +93,7 @@ function Menu({ global }: { global: boolean }) {
         <MoreVertical size={20} />
       </button>
       {open ? (
-        <div role="menu" className="card absolute right-0 z-30 mt-1 w-64 p-1.5 text-ink shadow-xl">
+        <div role="menu" className="card absolute right-0 z-30 mt-1 w-64 bg-overlay p-1.5 text-ink ring-1 ring-white/12 shadow-[0_16px_48px_rgba(0,0,0,0.85)]">
           {account ? (
             <button
               type="button"
@@ -105,7 +105,10 @@ function Menu({ global }: { global: boolean }) {
                 else openSheet('/perfil')
               }}
             >
-              <Avatar name={account.name} src={account.avatar} size={28} /> Meu perfil
+              <span className="inline-flex size-7 shrink-0 items-center justify-center">
+                <Avatar name={account.name} src={account.avatar} size={28} />
+              </span>
+              Meu perfil
             </button>
           ) : null}
           {global ? null : (
@@ -119,7 +122,10 @@ function Menu({ global }: { global: boolean }) {
                   openSheet('/config')
                 }}
               >
-                <Settings size={18} /> Gerenciar grupo
+                <span className="inline-flex size-7 shrink-0 items-center justify-center">
+                    <Settings size={20} />
+                  </span>
+                  Gerenciar grupo
               </button>
               <button
                 type="button"
@@ -130,7 +136,10 @@ function Menu({ global }: { global: boolean }) {
                   void exportData()
                 }}
               >
-                <Download size={18} /> Baixar dados (JSON)
+                <span className="inline-flex size-7 shrink-0 items-center justify-center">
+                    <Download size={20} />
+                  </span>
+                  Baixar dados (JSON)
               </button>
             </>
           )}

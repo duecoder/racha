@@ -54,6 +54,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [groups, setGroups] = useState<GroupSummary[] | null>(null)
   const [groupId, setGroupId] = useState<string | null>(null)
   const groupRef = useRef<string | null>(null)
+  const stateCache = useRef(new Map<string, GroupState>())
   const [refreshing, setRefreshing] = useState(false)
   const [online, setOnline] = useState<string[]>([])
   const requestCounter = useRef(0)
@@ -68,6 +69,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (message: string | null) => {
       setAccount(null)
       setState(null)
+      stateCache.current.clear()
       setGroups(null)
       groupRef.current = null
       setGroupId(null)
@@ -129,7 +131,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setRefreshing(true)
       try {
         const data = await api.state()
-        if (ticket === requestCounter.current && groupRef.current === id) setState(data)
+        if (ticket === requestCounter.current && groupRef.current === id) {
+          stateCache.current.set(id, data)
+          setState(data)
+        }
       } catch (error) {
         if (error instanceof ApiFailure && error.status === 404 && groupRef.current === id) {
           toast.show('Grupo não encontrado.', { tone: 'error' })
@@ -152,7 +157,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setApiGroup(id)
       setActiveGroup(id)
       setGroupId(id)
-      setState(null)
+      setState(id ? (stateCache.current.get(id) ?? null) : null)
       setOnline([])
       if (id) {
         writeLastGroup(id)
