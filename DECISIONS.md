@@ -52,3 +52,12 @@
 - Leitura de nota: comparar heurística local, Workers AI e Claude com visão em notas reais antes de decidir; item ilegível vira "Item ilegível" editável. Enviar a foto a terceiros exige atualizar a política de privacidade antes.
 - Páginas `/privacidade` e `/termos` são HTML estático em `public/`, exigidas para publicar a tela de consentimento do Google.
 - Ondas: 1) teste do OCR; 2) itens da nota e atribuição; 3) contas e login; 4) grupos, migration da Praia e convites; 5) acabamento (LGPD, exclusão de conta, ajustes). Tudo só no dev até autorização.
+
+### Onda 2: itens da nota (implementada)
+
+- `parseReceiptItems(text)` devolve itens `{name, cents}`, taxa de serviço, desconto, total e estabelecimento. O nome sai do texto antes do primeiro valor da linha, sem quantidade, unidade (UN, KG, CX...) ou código; sem nome legível usa a linha anterior ou "Item ilegível" com o valor mantido. Percentuais não contam como dinheiro. Depois da linha de total só entram ajustes. O `parseReceiptText` antigo segue no painel "Somar valores" quando a foto não rende itens.
+- Contrato: `split: {mode:'items', items:[{name, amount, memberIds}], serviceFee, discount}`. O valor enviado é ignorado: o servidor grava o total de `splitItems`. Ids dos itens são UUID do servidor.
+- Banco (migration 0007): `entry_items`, `entry_item_shares`, `entries.service_fee` e `entries.discount`. `entries.split_mode` continua gravando `exact` (CHECK original); a existência de itens define `splitMode: 'items'` na leitura. `entry_shares` é derivada dos itens.
+- Limites: nome do item até 60 caracteres, até 80 itens, corpo de 128 KB só em `POST/PUT /entries`.
+- UI: quarto segmento "Itens", foto da nota abre direto a lista, todos marcados por padrão, atalhos Todos/Só eu/Copiar do anterior, modo pincel, item sem ninguém bloqueia salvar, "Usar 10%" na taxa, resumo por pessoa conferindo com o total da nota.
+- Pendente: ajustar a heurística com notas reais fotografadas.
