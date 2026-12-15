@@ -1,12 +1,10 @@
-import { Camera, Check, Plus, X } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { Check, Plus, X } from 'lucide-react'
+import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { api } from '../api'
 import { Avatar } from '../components/Avatar'
 import { ListSkeleton } from '../components/Skeleton'
 import { Select } from '../components/Select'
-import { ImageError, toAvatar } from '../image'
-import { useToast } from '../toast'
 import { formatBRL } from '../../shared/money'
 import { useApp } from '../store'
 
@@ -52,54 +50,6 @@ function RenameRow({ id, name, onDone }: { id: string; name: string; onDone: () 
         <X size={20} />
       </button>
     </form>
-  )
-}
-
-function AvatarPicker({ id, name, avatar, online }: { id: string; name: string; avatar?: string; online: boolean }) {
-  const { mutate } = useApp()
-  const toast = useToast()
-  const inputRef = useRef<HTMLInputElement>(null)
-  const [busy, setBusy] = useState(false)
-
-  const pick = async (file: File | undefined) => {
-    if (!file || busy) return
-    setBusy(true)
-    try {
-      const image = await toAvatar(file)
-      await mutate(() => api.setAvatar(id, image))
-    } catch (error) {
-      toast.show(error instanceof ImageError ? error.message : 'Não consegui trocar a foto.', { tone: 'error' })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <>
-      <button
-        type="button"
-        className="relative shrink-0 rounded-full"
-        onClick={() => inputRef.current?.click()}
-        disabled={busy}
-        aria-label="Trocar minha foto"
-      >
-        <Avatar name={name} src={avatar} size={44} online={online} />
-        <span className="absolute -top-1 -left-1 inline-flex size-5 items-center justify-center rounded-full bg-brand text-on-brand ring-2 ring-surface">
-          <Camera size={11} strokeWidth={2.6} />
-        </span>
-      </button>
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={(event) => {
-          const file = event.target.files?.[0]
-          event.target.value = ''
-          void pick(file)
-        }}
-      />
-    </>
   )
 }
 
@@ -150,47 +100,49 @@ export function Pessoas() {
           const tone = net > 0 ? 'text-positive' : net < 0 ? 'text-negative' : 'text-muted'
           return (
             <li key={member.id} className="flex min-h-[72px] flex-wrap items-center gap-3.5 px-5 py-3 lg:px-6">
-              {member.id === meId ? (
-                <AvatarPicker id={member.id} name={member.name} avatar={member.avatar} online={online.includes(member.id)} />
-              ) : (
-                <Avatar name={member.name} src={member.avatar} size={44} online={online.includes(member.id)} />
-              )}
+              <Avatar name={member.name} src={member.avatar} size={44} online={online.includes(member.id)} />
               {editing === member.id ? (
                 <RenameRow id={member.id} name={member.name} onDone={() => setEditing(null)} />
               ) : (
                 <>
                   <div className="min-w-0 flex-1">
-                    <button
-                      type="button"
-                      className="-mx-2 block min-h-8 max-w-full truncate rounded-lg px-2 text-left font-medium hover:bg-ink/6"
-                      onClick={() => setEditing(member.id)}
-                      aria-label={`Renomear ${member.name}`}
-                    >
-                      {member.name}
-                      {member.id === meId ? <span className="ml-2 text-xs font-semibold text-brand">você</span> : null}
-                    </button>
+                    {member.canEdit === false ? (
+                      <span className="block min-h-8 max-w-full truncate py-1 font-medium">
+                        {member.name}
+                        {member.id === meId ? <span className="ml-2 text-xs font-semibold text-brand">você</span> : null}
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="-mx-2 block min-h-8 max-w-full truncate rounded-lg px-2 text-left font-medium hover:bg-ink/6"
+                        onClick={() => setEditing(member.id)}
+                        aria-label={`Renomear ${member.name}`}
+                      >
+                        {member.name}
+                        {member.id === meId ? <span className="ml-2 text-xs font-semibold text-brand">você</span> : null}
+                      </button>
+                    )}
                     <p className="text-xs text-muted">
                       Pagou {formatBRL(balance?.paidExpenses ?? 0)} · Consumiu {formatBRL(balance?.consumedExpenses ?? 0)}
                     </p>
-                    <button
-                      type="button"
-                      className="mt-0.5 block max-w-full truncate text-xs font-semibold text-brand-text"
-                      onClick={() => setChoosing(choosing === member.id ? null : member.id)}
-                      aria-expanded={choosing === member.id}
-                    >
-                      {member.priorityReceiverId
-                        ? `Paga primeiro a ${state.members.find((item) => item.id === member.priorityReceiverId)?.name ?? 'alguém'}`
-                        : 'Definir recebedor prioritário'}
-                    </button>
-                    {member.id === meId && member.avatar ? (
+                    {member.canEdit === false ? (
+                      member.priorityReceiverId ? (
+                        <p className="mt-0.5 max-w-full truncate text-xs text-muted">
+                          Paga primeiro a {state.members.find((item) => item.id === member.priorityReceiverId)?.name ?? 'alguém'}
+                        </p>
+                      ) : null
+                    ) : (
                       <button
                         type="button"
-                        className="mt-0.5 text-xs font-semibold text-muted hover:text-ink"
-                        onClick={() => void mutate(() => api.removeAvatar(member.id))}
+                        className="mt-0.5 block max-w-full truncate text-xs font-semibold text-brand-text"
+                        onClick={() => setChoosing(choosing === member.id ? null : member.id)}
+                        aria-expanded={choosing === member.id}
                       >
-                        Remover foto
+                        {member.priorityReceiverId
+                          ? `Paga primeiro a ${state.members.find((item) => item.id === member.priorityReceiverId)?.name ?? 'alguém'}`
+                          : 'Definir recebedor prioritário'}
                       </button>
-                    ) : null}
+                    )}
                   </div>
                   <div className={`shrink-0 text-right text-[15px] font-semibold ${tone}`}>
                     {net > 0 ? '+' : net < 0 ? '−' : ''}

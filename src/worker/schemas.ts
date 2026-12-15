@@ -31,7 +31,7 @@ export const receiptSchema = z.object({
 
 export const prioritySchema = z.object({ receiverId: id.nullable() })
 
-export const presenceSchema = z.object({ memberId: id.nullable() })
+
 
 const shareSchema = z.object({ memberId: id, amount: cents })
 
@@ -69,3 +69,23 @@ export const entrySchema = z.discriminatedUnion('kind', [
     date,
   }),
 ])
+
+const email = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(LIMITS.emailMax)
+  .pipe(z.email('e-mail inválido'))
+
+export const googleSchema = z.object({ credential: z.string().min(20).max(4096) })
+
+export const otpRequestSchema = z.object({ email })
+
+export const otpVerifySchema = z.object({
+  email,
+  code: z.string().regex(/^\d{6}$/, 'código de 6 dígitos'),
+})
+
+export const claimSchema = z.union([z.object({ memberId: id }), z.object({ newName: z.string() })])
+
+export const profileSchema = z.object({ name: z.string() })

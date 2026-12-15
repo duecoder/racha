@@ -1,4 +1,4 @@
-export type Member = { id: string; name: string; avatar?: string; priorityReceiverId?: string }
+export type Member = { id: string; name: string; avatar?: string; priorityReceiverId?: string; claimed?: true; canEdit?: boolean }
 
 export type Share = { memberId: string; amount: number; weight?: number }
 
@@ -46,6 +46,7 @@ export type ExpenseEntry = {
   serviceFee?: number
   discount?: number
   hasReceipt?: true
+  canEdit?: boolean
   createdAt: string
   updatedAt: string
 }
@@ -57,6 +58,7 @@ export type PaymentEntry = {
   from: string
   to: string
   date: string
+  canEdit?: boolean
   createdAt: string
   updatedAt: string
 }
@@ -98,7 +100,7 @@ export const LIMITS = {
   maxEntries: 2000,
   bodyMaxBytes: 16 * 1024,
   entryBodyMaxBytes: 128 * 1024,
-  keyMinLength: 6,
+  pepperMinLength: 16,
   adminKeyMinLength: 32,
   authMaxFailures: 5,
   authLockoutSeconds: 2 * 60 * 60,
@@ -106,4 +108,25 @@ export const LIMITS = {
   receiptMaxChars: 700_000,
   receiptBodyMaxBytes: 800 * 1024,
   presenceWindowSeconds: 100,
+  otpDigits: 6,
+  otpTtlSeconds: 10 * 60,
+  otpMaxAttempts: 5,
+  otpResendSeconds: 30,
+  otpEmailPerHour: 5,
+  otpClientPerHour: 10,
+  emailMax: 254,
+  sessionTtlSeconds: 90 * 24 * 60 * 60,
+  sessionRenewSeconds: 30 * 24 * 60 * 60,
 } as const
+
+export type Account = {
+  id: string
+  email: string
+  name: string
+  avatar?: string
+  isAdmin: boolean
+  memberId: string | null
+  googlePhoto: boolean
+}
+
+export type MeResponse = { user: Account | null; googleClientId: string | null }

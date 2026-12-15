@@ -1,4 +1,4 @@
-import { Download, Home, ListChecks, LogOut, MoreVertical, Plus, RefreshCw, Share2, Users } from 'lucide-react'
+import { Download, Home, ListChecks, MoreVertical, Plus, RefreshCw, Share2, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -46,7 +46,7 @@ function Menu() {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const exportData = useExport()
-  const { logout } = useApp()
+  const { account } = useApp()
 
   useEffect(() => {
     if (!open) return
@@ -80,6 +80,19 @@ function Menu() {
       </button>
       {open ? (
         <div role="menu" className="card absolute right-0 z-30 mt-1 w-64 p-1.5 text-ink shadow-xl">
+          {account ? (
+            <button
+              type="button"
+              role="menuitem"
+              className={item}
+              onClick={() => {
+                setOpen(false)
+                openSheet('/perfil')
+              }}
+            >
+              <Avatar name={account.name} src={account.avatar} size={28} /> Meu perfil
+            </button>
+          ) : null}
           <button
             type="button"
             role="menuitem"
@@ -90,17 +103,6 @@ function Menu() {
             }}
           >
             <Download size={18} /> Baixar dados (JSON)
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className={`${item} text-negative lg:hidden`}
-            onClick={() => {
-              setOpen(false)
-              logout()
-            }}
-          >
-            <LogOut size={18} /> Sair
           </button>
         </div>
       ) : null}
@@ -114,7 +116,7 @@ type Props = {
 }
 
 export function Layout({ activeTab, children }: Props) {
-  const { state, meId, refresh, logout, online } = useApp()
+  const { state, meId, account, refresh, online } = useApp()
   const invite = useInvite()
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
@@ -159,23 +161,19 @@ export function Layout({ activeTab, children }: Props) {
             )
           })}
         </nav>
-        {me ? (
-          <div className="mt-auto flex min-h-11 items-center gap-3 px-2">
-            <Avatar name={me.name} src={me.avatar} size={32} />
+        {account ? (
+          <button
+            type="button"
+            className="mt-auto flex min-h-11 w-full items-center gap-3 rounded-full px-2 text-left hover:bg-ink/6"
+            onClick={() => openSheet('/perfil')}
+            aria-label="Meu perfil"
+          >
+            <Avatar name={me?.name ?? account.name} src={account.avatar ?? me?.avatar} size={32} />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium">{me.name}</span>
-              <span className="block text-xs text-muted">Você</span>
+              <span className="block truncate text-sm font-medium">{me?.name ?? account.name}</span>
+              <span className="block text-xs text-muted">Meu perfil</span>
             </span>
-            <button
-              type="button"
-              className="icon-btn shrink-0 text-negative hover:bg-negative/10"
-              aria-label="Sair"
-              title="Sair"
-              onClick={logout}
-            >
-              <LogOut size={20} />
-            </button>
-          </div>
+          </button>
         ) : null}
       </aside>
 

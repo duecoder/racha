@@ -1,7 +1,9 @@
 import type { D1Database, D1PreparedStatement } from '@cloudflare/workers-types'
 import type { Entry, EntryItem, Member, Share } from '../shared/contract'
+import { canEditEntry, canEditMember } from './permissions'
+import type { EntryOwnership, MemberOwnership, Viewer } from './permissions'
 
-type MemberRow = { id: string; name: string; avatar: string | null; priority_receiver_id: string | null }
+type MemberRow = { id: string; name: string; avatar: string | null; priority_receiver_id: string | null; user_id: string | null }
 
 type EntryRow = {
   id: string
@@ -18,6 +20,7 @@ type EntryRow = {
   created_at: string
   updated_at: string
   has_receipt: number
+  created_by_user: string | null
 }
 
 type ShareRow = { entry_id: string; member_id: string; amount: number; weight: number | null }
@@ -66,8 +69,11 @@ export async function renameMember(db: D1Database, id: string, name: string): Pr
 }
 
 export async function setAvatar(db: D1Database, id: string, avatar: string | null): Promise<boolean> {
-  const result = await db.prepare('UPDATE members SET avatar = ? WHERE id = ?').bind(avatar, id).run()
-  return result.meta.changes > 0
+  const results = await db.batch([
+    db.prepare('UPDATE members SET avatar = ? WHERE id = ?').bind(avatar, id),
+    db.prepare('UPDATE users SET avatar = ? WHERE id = (SELECT user_id FROM members WHERE id = ?)').bind(avatar, id),
+  ])
+  return (results[0]?.meta.changes ?? 0) > 0
 }
 
 export async function touchPresence(db: D1Database, memberId: string | null, now: number, windowSeconds: number): Promise<string[]> {
@@ -79,9 +85,15 @@ export async function touchPresence(db: D1Database, memberId: string | null, now
   return (results[results.length - 1]!.results as { id: string }[]).map((row) => row.id)
 }
 
-export async function expenseExists(db: D1Database, id: string): Promise<boolean> {
-  const row = await db.prepare("SELECT 1 AS ok FROM entries WHERE id = ? AND kind = 'expense'").bind(id).first()
-  return row !== null
+export async function findEntryOwnership(db: D1Database, id: string): Promise<(EntryOwnership & { created_at: string }) | null> {
+  return db
+    .prepare('SELECT kind, created_by_user, paid_by, from_id, created_at FROM entries WHERE id = ?')
+    .bind(id)
+    .first<EntryOwnership & { created_at: string }>()
+}
+
+export async function findMemberOwnership(db: D1Database, id: string): Promise<MemberOwnership | null> {
+  return db.prepare('SELECT user_id FROM members WHERE id = ?').bind(id).first<MemberOwnership>()
 }
 
 export async function saveReceipt(db: D1Database, entryId: string, image: string, now: string): Promise<void> {
@@ -116,11 +128,6 @@ export async function existingMemberIds(db: D1Database, ids: string[]): Promise<
     .bind(...ids)
     .all<{ id: string }>()
   return new Set(results.map((row) => row.id))
-}
-
-export async function findEntryCreatedAt(db: D1Database, id: string): Promise<string | null> {
-  const row = await db.prepare('SELECT created_at FROM entries WHERE id = ?').bind(id).first<{ created_at: string }>()
-  return row?.created_at ?? null
 }
 
 function shareStatements(db: D1Database, entry: Entry): D1PreparedStatement[] {
@@ -171,13 +178,13 @@ function entryValues(entry: Entry) {
     : [null, entry.amount, null, entry.from, entry.to, null, entry.date, null, null]
 }
 
-export async function insertEntry(db: D1Database, entry: Entry): Promise<void> {
+export async function insertEntry(db: D1Database, entry: Entry, createdBy: string | null = null): Promise<void> {
   const insert = db
     .prepare(
-      `INSERT INTO entries (id, kind, description, amount, paid_by, from_id, to_id, split_mode, date, service_fee, discount, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO entries (id, kind, description, amount, paid_by, from_id, to_id, split_mode, date, service_fee, discount, created_at, updated_at, created_by_user)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .bind(entry.id, entry.kind, ...entryValues(entry), entry.createdAt, entry.updatedAt)
+    .bind(entry.id, entry.kind, ...entryValues(entry), entry.createdAt, entry.updatedAt, createdBy)
   await db.batch([insert, ...shareStatements(db, entry), ...itemStatements(db, entry)])
 }
 
@@ -202,9 +209,12 @@ export async function deleteEntry(db: D1Database, id: string): Promise<boolean> 
   return (results[results.length - 1]?.meta.changes ?? 0) > 0
 }
 
-export async function loadAll(db: D1Database): Promise<{ members: Member[]; entries: Entry[] }> {
+export async function loadAll(db: D1Database, viewer?: Viewer): Promise<{ members: Member[]; entries: Entry[] }> {
   const [membersResult, entriesResult, sharesResult, itemsResult, itemSharesResult] = await db.batch([
-    db.prepare('SELECT id, name, avatar, priority_receiver_id FROM members ORDER BY created_at, id'),
+    db.prepare(
+      `SELECT m.id, m.name, COALESCE(u.avatar, m.avatar) AS avatar, m.priority_receiver_id, m.user_id
+       FROM members m LEFT JOIN users u ON u.id = m.user_id ORDER BY m.created_at, m.id`,
+    ),
     db.prepare(
       `SELECT entries.*, EXISTS(SELECT 1 FROM entry_receipts r WHERE r.entry_id = entries.id) AS has_receipt
        FROM entries ORDER BY date DESC, created_at DESC, id DESC`,
@@ -220,6 +230,8 @@ export async function loadAll(db: D1Database): Promise<{ members: Member[]; entr
       name: row.name,
       ...(row.avatar ? { avatar: row.avatar } : {}),
       ...(row.priority_receiver_id ? { priorityReceiverId: row.priority_receiver_id } : {}),
+      ...(row.user_id ? { claimed: true as const } : {}),
+      ...(viewer ? { canEdit: canEditMember(row, viewer) } : {}),
     }),
   )
 
@@ -244,6 +256,7 @@ export async function loadAll(db: D1Database): Promise<{ members: Member[]; entr
   }
 
   const entries = (entriesResult!.results as EntryRow[]).map((row): Entry => {
+    const permission = viewer ? { canEdit: canEditEntry(row, viewer) } : {}
     if (row.kind === 'payment') {
       return {
         id: row.id,
@@ -252,6 +265,7 @@ export async function loadAll(db: D1Database): Promise<{ members: Member[]; entr
         from: row.from_id ?? '',
         to: row.to_id ?? '',
         date: row.date,
+        ...permission,
         createdAt: row.created_at,
         updatedAt: row.updated_at,
       }
@@ -269,6 +283,7 @@ export async function loadAll(db: D1Database): Promise<{ members: Member[]; entr
       shares,
       ...(items ? { items, serviceFee: row.service_fee ?? 0, discount: row.discount ?? 0 } : {}),
       ...(row.has_receipt ? { hasReceipt: true as const } : {}),
+      ...permission,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     }

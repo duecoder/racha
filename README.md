@@ -12,7 +12,7 @@ cp .dev.vars.example .dev.vars
 pnpm dev
 ```
 
-Edite `.dev.vars` e coloque no `GROUP_KEY` o código de acesso que você quiser (mínimo de 6 caracteres). O `pnpm dev` aplica as migrations no D1 local e sobe front e Worker juntos em `http://localhost:5173`.
+Edite `.dev.vars` e preencha `AUTH_PEPPER` (mínimo de 16 caracteres) e, para entrar, `GOOGLE_CLIENT_ID` ou `SMTP_USER`/`SMTP_PASS`. O `pnpm dev` aplica as migrations no D1 local e sobe front e Worker juntos em `http://localhost:5173`.
 
 Outros comandos: `pnpm test` (testes + cobertura mínima de 80% em `src/shared` e `src/worker`), `pnpm typecheck`, `pnpm build`.
 
@@ -22,7 +22,7 @@ O Wrangler precisa estar logado (`pnpm wrangler whoami`).
 
 1. `pnpm wrangler d1 create racha` e copiar o `database_id` para `wrangler.jsonc`.
 2. `pnpm run db:migrate:remote`
-3. `pnpm wrangler secret put GROUP_KEY` (digite o código quando o prompt pedir).
+3. `pnpm wrangler secret put AUTH_PEPPER`, `SMTP_USER`, `SMTP_PASS` e `ADMIN_EMAILS` (digite o valor quando o prompt pedir) e coloque o `GOOGLE_CLIENT_ID` em `vars`.
 4. `pnpm run deploy` (build + `wrangler deploy`, imprime a URL).
 
 Para trocar o código depois, rode o `secret put` de novo. Quem estava dentro volta para a tela de entrada.
@@ -36,7 +36,7 @@ Para trocar o código depois, rode o `secret put` de novo. Quem estava dentro vo
 
 Fluxo: branch de feature, PR para `develop` (o `ci.yml` roda), merge faz deploy no `racha-dev` (`deploy-dev.yml`), validação no preview, depois PR de `develop` para `main` (o `ci.yml` roda) e o merge faz deploy em produção (`deploy.yml`). Um push em `develop` nunca dispara o deploy de produção.
 
-O build do dev usa `CLOUDFLARE_ENV=dev` (o plugin do Vite aplica o ambiente no build e o `wrangler deploy` usa a config gerada em `dist/`). Os secrets `GROUP_KEY` e `ADMIN_KEY` do dev são do Worker `racha-dev` (`pnpm wrangler secret put GROUP_KEY --env dev`), definidos só pelo dono, com valores diferentes da produção. No GitHub, o environment `development` guarda `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID`.
+O build do dev usa `CLOUDFLARE_ENV=dev` (o plugin do Vite aplica o ambiente no build e o `wrangler deploy` usa a config gerada em `dist/`). Os secrets do dev (`AUTH_PEPPER`, `SMTP_USER`, `SMTP_PASS`, `ADMIN_EMAILS` e `ADMIN_KEY`) são do Worker `racha-dev` (`pnpm wrangler secret put AUTH_PEPPER --env dev`), definidos só pelo dono, com valores diferentes da produção. No GitHub, o environment `development` guarda `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID`.
 
 Migrations: só aditivas e numeradas. Como o dev vai na frente, a mesma migration roda primeiro no dev e depois na produção; nunca edite uma migration já aplicada.
 
@@ -44,15 +44,15 @@ Migrations: só aditivas e numeradas. Como o dev vai na frente, a mesma migratio
 
 Duas formas de entrar no grupo:
 
-- abrir a URL e digitar o código de acesso;
+- abrir a URL e entrar com Google ou com o código enviado por e-mail;
 - abrir o link de convite `https://<url>/#k=<codigo>`, que entra direto. O botão "Convidar" do app gera esse link.
 
-**O código de acesso não é segurança forte.** Quem tem o link ou o código tem acesso total ao grupo: pode ver, criar, editar e apagar tudo. Compartilhe só com quem deve participar.
+**Quem tem conta entra no grupo.** Cada pessoa só edita o que criou; admins (`ADMIN_EMAILS`) editam tudo.
 
 ## Exportar e apagar
 
 ```bash
-GROUP_URL=https://racha.<subdominio>.workers.dev GROUP_KEY=<codigo> pnpm run export
+GROUP_URL=https://racha.<subdominio>.workers.dev ADMIN_KEY=<chave> pnpm run export
 pnpm run destroy
 ```
 

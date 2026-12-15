@@ -7,6 +7,7 @@ import { Atividade } from './screens/Atividade'
 import { DespesaSheet } from './screens/DespesaSheet'
 import { Entrar } from './screens/Entrar'
 import { IdentityScreen } from './screens/Identity'
+import { PerfilSheet } from './screens/PerfilSheet'
 import { Pessoas } from './screens/Pessoas'
 import { Resumo } from './screens/Resumo'
 import { AppProvider, useApp } from './store'
@@ -39,7 +40,7 @@ function Main() {
   const activeTab = lastTab.current
 
   const [, entryParam] = /^\/(?:despesa|acerto)\/(.+)$/.exec(route.path) ?? []
-  const sheet = route.path.startsWith('/despesa') ? 'despesa' : route.path.startsWith('/acerto') ? 'acerto' : null
+  const sheet = route.path.startsWith('/despesa') ? 'despesa' : route.path.startsWith('/acerto') ? 'acerto' : route.path === '/perfil' ? 'perfil' : null
 
   let screen = <Resumo />
   if (activeTab === '/atividade') screen = <Atividade />
@@ -53,6 +54,7 @@ function Main() {
       {sheet === 'despesa' ? (
         <DespesaSheet key={route.path} entryId={entryParam ?? null} fallback={activeTab} />
       ) : null}
+      {sheet === 'perfil' ? <PerfilSheet key={route.path} fallback={activeTab} /> : null}
       {sheet === 'acerto' ? (
         <AcertoSheet key={route.path + route.query.toString()} entryId={entryParam ?? null} query={route.query} fallback={activeTab} />
       ) : null}
@@ -61,19 +63,20 @@ function Main() {
 }
 
 function Shell() {
-  const { phase, state, meId } = useApp()
+  const { phase, state } = useApp()
   const route = useRoute()
 
   useEffect(() => {
-    if (phase === 'locked' && route.path !== '/entrar') replaceRoute('/entrar')
-    if (phase === 'ready' && route.path === '/entrar') replaceRoute('/')
+    if (phase === 'anonymous' && route.path !== '/entrar') replaceRoute('/entrar')
+    if (phase === 'claim' && route.path !== '/quem') replaceRoute('/quem')
+    if (phase === 'ready' && (route.path === '/entrar' || route.path === '/quem')) replaceRoute('/')
   }, [phase, route.path])
 
   if (phase === 'boot') return <Splash />
   if (phase === 'offline') return <Offline />
-  if (phase === 'locked') return <Entrar />
+  if (phase === 'anonymous') return <Entrar />
   if (!state) return <Splash />
-  if (!meId || !state.members.some((member) => member.id === meId)) return <IdentityScreen />
+  if (phase === 'claim') return <IdentityScreen />
   return <Main />
 }
 

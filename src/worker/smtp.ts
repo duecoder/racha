@@ -1,0 +1,23 @@
+import { WorkerMailer } from 'worker-mailer'
+import type { Env } from './env'
+import { HttpError } from './errors'
+import type { Mailer } from './mailer'
+import { loginEmail } from './mailer'
+
+export function createSmtpMailer(env: Env): Mailer {
+  const user = env.SMTP_USER
+  const pass = env.SMTP_PASS
+  if (!user || !pass) {
+    console.error('SMTP_USER ou SMTP_PASS ausente; não dá para enviar e-mails')
+    throw new HttpError(503, 'not_configured', 'O envio de e-mail ainda não foi configurado')
+  }
+  return {
+    async sendLoginCode(to, code, minutes) {
+      const { subject, text } = loginEmail(code, minutes)
+      await WorkerMailer.send(
+        { host: 'smtp.gmail.com', port: 465, secure: true, startTls: false, authType: 'plain', credentials: { username: user, password: pass } },
+        { from: { name: 'Racha', email: user }, to, subject, text },
+      )
+    },
+  }
+}
