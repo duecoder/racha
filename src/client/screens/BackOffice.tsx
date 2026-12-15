@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronDown, Cloud, Crown, Info, Lock, RefreshCw, Search, ShieldCheck, UserX } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronDown, Cloud, Crown, Info, Lock, LogOut, RefreshCw, Search, ShieldCheck, UserX } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { AdminGroup, AdminLock, AdminUser, OverviewResponse } from '../../shared/contract'
@@ -405,12 +405,12 @@ function AccountRow({ user, onChange }: { user: AdminUser; onChange: () => void 
             <Confirm label={`Excluir a conta de ${user.name}? Os lançamentos ficam como "Ex-participante".`} onNo={() => setAsk(null)} onYes={() => void run(() => backoffice.deleteUser(user.id), 'Conta excluída')} />
           ) : null}
           {ask === null ? (
-            <div className="grid grid-cols-2 gap-2">
-              <button type="button" className="btn-soft px-3 text-sm" disabled={user.sessions === 0} onClick={() => setAsk('signout')}>
-                Deslogar
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-brand/12 px-4 text-[13px] font-semibold whitespace-nowrap text-brand hover:bg-brand/20 disabled:cursor-not-allowed disabled:opacity-50" disabled={user.sessions === 0} onClick={() => setAsk('signout')}>
+                <LogOut size={14} className="shrink-0" /> Deslogar
               </button>
-              <button type="button" className="btn min-h-10 bg-negative/10 px-3 text-sm text-negative hover:bg-negative/16" disabled={self} onClick={() => setAsk('delete')}>
-                <UserX size={16} /> Excluir
+              <button type="button" className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-negative/10 px-4 text-[13px] font-semibold whitespace-nowrap text-negative hover:bg-negative/16 disabled:cursor-not-allowed disabled:opacity-50" disabled={self} onClick={() => setAsk('delete')}>
+                <UserX size={14} className="shrink-0" /> Excluir conta
               </button>
             </div>
           ) : null}
