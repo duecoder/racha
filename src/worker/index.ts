@@ -96,6 +96,12 @@ admin.get('/stats', async (c) => {
   return c.json({ members, entries, users, trackedClients: attempts.length, lockedClients: attempts.filter((a) => a.lockedFor > 0).length })
 })
 
+admin.get('/export', async (c) => {
+  const state = await buildState(c.env.DB, c.env.GROUP_NAME)
+  c.header('Content-Disposition', `attachment; filename="racha-${new Date().toISOString().slice(0, 10)}.json"`)
+  return c.json(state)
+})
+
 admin.get('/locks', async (c) => c.json({ clients: await listAttempts(c.env.DB, Math.floor(Date.now() / 1000)) }))
 
 admin.delete('/locks', async (c) => c.json({ released: await releaseAttempts(c.env.DB, null) }))

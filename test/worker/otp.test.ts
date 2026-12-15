@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import app from '../../src/worker/index'
+import { loginEmail } from '../../src/worker/mailer'
 import { services } from '../../src/worker/services'
 import { resetDb } from './helpers'
 
@@ -227,5 +228,15 @@ describe('otp verify', () => {
     expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM auth_attempts').first<{ n: number }>())!.n).toBe(1)
     await verify('ana@example.com', lastCode())
     expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM auth_attempts').first<{ n: number }>())!.n).toBe(0)
+  })
+})
+
+describe('login e-mail', () => {
+  it('is short, in Portuguese, with the code and the validity and no links', () => {
+    const { subject, text } = loginEmail('123456', 10)
+    expect(subject).toBe('123456 é o seu código do Racha')
+    expect(text).toContain('123456')
+    expect(text).toContain('10 minutos')
+    expect(text).not.toMatch(/https?:/)
   })
 })

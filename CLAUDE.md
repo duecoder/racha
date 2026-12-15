@@ -11,7 +11,7 @@ Um Cloudflare Worker (Hono + zod) serve o front (Workers Static Assets) e a API 
 - `src/shared`: domínio puro (dinheiro, divisão igual/valores/pesos, saldos, simplificação de dívidas). Sem dependências de runtime.
 - `src/worker`: API (`index.ts`, `auth.ts`, `db.ts`, `entries.ts`, `schemas.ts`, `state.ts`, `errors.ts`). SQL direto via binding `env.DB`, sem ORM.
 - `src/client`: React 19 + Tailwind v4 + lucide-react. Roteamento por hash. Sem biblioteca de componentes (Select, DatePicker, Sheet, Popover são próprios).
-- `migrations/`: SQL do D1 (`0001_init`, `0002_share_weight`). Só mudanças aditivas.
+- `migrations/`: SQL do D1 (`0001_init` a `0008_accounts`). Só mudanças aditivas.
 - `test/shared` (vitest, node) e `test/worker` (`@cloudflare/vitest-pool-workers` com D1 local).
 - `DECISIONS.md`: decisões tomadas. Leia antes de mudar comportamento.
 
@@ -19,13 +19,15 @@ Um Cloudflare Worker (Hono + zod) serve o front (Workers Static Assets) e a API 
 
 - `DB`: D1 `racha`.
 - `GROUP_NAME`: var em `wrangler.jsonc`.
-- `GROUP_KEY`: **secret** com o código de acesso. Só o dono define. Nunca gere, leia, grave ou registre esse valor. Sem ele (ou com menos de 6 caracteres) a API responde 503.
+- `GOOGLE_CLIENT_ID`: var pública (ID do cliente OAuth do Google Identity Services, sem client secret).
+- Secrets, só o dono define; nunca gere, leia, grave ou registre os valores: `AUTH_PEPPER` (mínimo 16 caracteres; HMAC dos códigos e hash de IP; sem ele o login por e-mail responde 503), `SMTP_USER` e `SMTP_PASS` (Gmail com senha de app, porta 465), `ADMIN_EMAILS` (e-mails admin separados por vírgula), `ADMIN_KEY`.
+- Acesso: todas as rotas de dados exigem sessão (cookie `racha_session`). Mudanças exigem o cabeçalho `X-Requested-With`.
 
 ## Comandos
 
 Gerenciador: pnpm, Node 22.
 
-- `pnpm dev`: aplica migrations no D1 local e sobe front + Worker. Precisa de `.dev.vars` com `GROUP_KEY` (copie `.dev.vars.example`) ou `CLOUDFLARE_INCLUDE_PROCESS_ENV=true GROUP_KEY=<valor de teste> pnpm dev`.
+- `pnpm dev`: aplica migrations no D1 local e sobe front + Worker. Precisa de `.dev.vars` (copie `.dev.vars.example`) ou das mesmas variáveis com valores de teste via `CLOUDFLARE_INCLUDE_PROCESS_ENV=true`.
 - `pnpm typecheck`, `pnpm test` (cobertura mínima de 80% em `src/shared` e `src/worker`), `pnpm build`, `pnpm run ci` (os três).
 - `pnpm run db:migrate:remote`, `pnpm run deploy`, `pnpm run export`, `pnpm run destroy`: operam em produção. Veja a regra abaixo.
 
