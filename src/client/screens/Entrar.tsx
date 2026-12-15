@@ -199,13 +199,8 @@ export function Entrar({ invite = false }: { invite?: boolean }) {
   if (signingIn) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-2 px-4 text-center" role="status" aria-live="polite">
-        <Logo size={96} />
-        <h1 className="mt-3 mb-1 text-ink">
-          <Wordmark height={26} />
-        </h1>
-        <Loader2 size={26} className="mt-3 animate-spin text-brand" aria-hidden="true" />
+        <Loader2 size={32} className="animate-spin text-brand" aria-hidden="true" />
         <p className="mt-2 text-base font-semibold">Entrando…</p>
-        <p className="text-sm text-muted">Só um instante, estamos preparando seus grupos.</p>
       </div>
     )
   }
