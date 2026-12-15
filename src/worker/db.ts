@@ -58,6 +58,13 @@ export async function countEntries(db: D1Database, groupId: string): Promise<num
   return row?.n ?? 0
 }
 
+export async function countTotals(db: D1Database): Promise<{ groups: number; members: number; entries: number }> {
+  const row = await db
+    .prepare('SELECT (SELECT COUNT(*) FROM groups) AS groups, (SELECT COUNT(*) FROM members) AS members, (SELECT COUNT(*) FROM entries) AS entries')
+    .first<{ groups: number; members: number; entries: number }>()
+  return { groups: row?.groups ?? 0, members: row?.members ?? 0, entries: row?.entries ?? 0 }
+}
+
 export async function insertMember(db: D1Database, groupId: string, member: Member, createdAt: string): Promise<void> {
   await db
     .prepare('INSERT INTO members (id, name, name_key, created_at, group_id) VALUES (?, ?, ?, ?, ?)')

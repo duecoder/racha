@@ -10,9 +10,15 @@ import { findSessionUser, renewSession } from './users'
 
 export const SESSION_COOKIE = 'racha_session'
 
-export type Auth = Viewer & { email: string; name: string; avatar: string | null; googlePhoto: boolean }
+export type Auth = { userId: string; isAdmin: boolean; email: string; name: string; avatar: string | null; googlePhoto: boolean }
 
-export type AppEnv = { Bindings: Env; Variables: { auth: Auth | null } }
+export type GroupCtx = {
+  group: { id: string; name: string; currency: string; archived: boolean }
+  viewer: Viewer
+  isOwner: boolean
+}
+
+export type AppEnv = { Bindings: Env; Variables: { auth: Auth | null; ctx: GroupCtx } }
 
 function secure(c: Context): boolean {
   return new URL(c.req.url).protocol === 'https:'
@@ -58,7 +64,6 @@ export const loadAuth = createMiddleware<AppEnv>(async (c, next) => {
         email: row.email,
         name: row.name,
         avatar: row.avatar,
-        memberId: row.member_id,
         googlePhoto: row.google_photo === 1,
         isAdmin: parseAdminEmails(c.env.ADMIN_EMAILS).has(row.email.toLowerCase()),
       })
@@ -82,4 +87,12 @@ export function authOf(c: Context<AppEnv>): Auth {
   const auth = c.get('auth')
   if (!auth) throw new HttpError(401, 'unauthorized', 'Entre na sua conta para continuar')
   return auth
+}
+
+export function ctxOf(c: Context<AppEnv>): GroupCtx {
+  return c.get('ctx')
+}
+
+export function viewerOf(c: Context<AppEnv>): Viewer {
+  return c.get('ctx').viewer
 }

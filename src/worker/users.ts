@@ -1,4 +1,5 @@
 import type { D1Database } from '@cloudflare/workers-types'
+import { LEGACY_GROUP_ID } from '../shared/contract'
 import { isUniqueViolation, nameKey } from './db'
 import { randomToken, sha256Hex } from './crypto'
 
@@ -9,7 +10,7 @@ export type UserRow = {
   avatar: string | null
 }
 
-export type SessionUser = UserRow & { member_id: string | null; expires_at: number; google_photo: number }
+export type SessionUser = UserRow & { expires_at: number; google_photo: number }
 
 export type LoginProfile = { email: string; name: string; avatarGoogle: string | null; googleSub: string | null }
 
@@ -76,9 +77,9 @@ export async function createSession(db: D1Database, userId: string, now: number,
 export async function findSessionUser(db: D1Database, token: string, now: number): Promise<SessionUser | null> {
   return db
     .prepare(
-      `SELECT u.id, u.email, COALESCE(m.name, u.name) AS name, u.avatar, m.id AS member_id, s.expires_at,
-              (u.google_sub IS NOT NULL AND u.avatar_google IS NOT NULL) AS google_photo
-       FROM sessions s JOIN users u ON u.id = s.user_id LEFT JOIN members m ON m.user_id = u.id
+      `SELECT u.id, u.email, COALESCE((SELECT m.name FROM members m WHERE m.user_id = u.id ORDER BY m.created_at, m.id LIMIT 1), u.name) AS name,
+              u.avatar, s.expires_at, (u.google_sub IS NOT NULL AND u.avatar_google IS NOT NULL) AS google_photo
+       FROM sessions s JOIN users u ON u.id = s.user_id
        WHERE s.id = ?1 AND s.expires_at > ?2`,
     )
     .bind(await sha256Hex(token), now)
@@ -98,54 +99,11 @@ export async function countUsers(db: D1Database): Promise<number> {
   return row?.n ?? 0
 }
 
-export type ClaimResult = 'ok' | 'missing' | 'taken' | 'has_member'
-
-export async function claimMember(db: D1Database, userId: string, memberId: string): Promise<ClaimResult> {
-  try {
-    const result = await db
-      .prepare(
-        `UPDATE members SET user_id = ?1 WHERE id = ?2 AND user_id IS NULL
-         AND NOT EXISTS (SELECT 1 FROM members WHERE user_id = ?1)`,
-      )
-      .bind(userId, memberId)
-      .run()
-    if (result.meta.changes > 0) {
-      await db
-        .prepare(
-          `UPDATE users SET avatar = (SELECT avatar FROM members WHERE id = ?2)
-           WHERE id = ?1 AND (SELECT avatar FROM members WHERE id = ?2) IS NOT NULL
-             AND (avatar IS NULL OR avatar IS avatar_google)`,
-        )
-        .bind(userId, memberId)
-        .run()
-      return 'ok'
-    }
-  } catch (error) {
-    if (!isUniqueViolation(error)) throw error
-    return 'has_member'
-  }
-  const row = await db.prepare('SELECT user_id FROM members WHERE id = ?').bind(memberId).first<{ user_id: string | null }>()
-  if (!row) return 'missing'
-  return row.user_id === null ? 'has_member' : 'taken'
-}
-
-export async function createClaimedMember(db: D1Database, userId: string, name: string, nowIso: string): Promise<string | 'has_member'> {
-  const id = crypto.randomUUID()
-  const result = await db
-    .prepare(
-      `INSERT INTO members (id, name, name_key, created_at, user_id)
-       SELECT ?1, ?2, ?3, ?4, ?5 WHERE NOT EXISTS (SELECT 1 FROM members WHERE user_id = ?5)`,
-    )
-    .bind(id, name, nameKey(name), nowIso, userId)
-    .run()
-  return result.meta.changes > 0 ? id : 'has_member'
-}
-
 export async function updateUserName(db: D1Database, userId: string, name: string): Promise<boolean> {
   try {
     await db.batch([
       db.prepare('UPDATE users SET name = ? WHERE id = ?').bind(name, userId),
-      db.prepare('UPDATE members SET name = ?, name_key = ? WHERE user_id = ?').bind(name, nameKey(name), userId),
+      db.prepare("UPDATE members SET name = ?1, name_key = CASE WHEN group_id = ?2 THEN ?3 ELSE group_id || ':' || ?3 END WHERE user_id = ?4").bind(name, LEGACY_GROUP_ID, nameKey(name), userId),
     ])
     return true
   } catch (error) {
@@ -172,20 +130,22 @@ export async function deleteAccount(db: D1Database, userId: string, email: strin
   await db.batch([
     db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM login_codes WHERE email = ?').bind(email),
-    db.prepare("UPDATE members SET name = 'Ex-participante ' || substr(id, 1, 4), name_key = 'ex-participante ' || substr(id, 1, 4), avatar = NULL, user_id = NULL WHERE user_id = ?").bind(userId),
+    db.prepare("UPDATE members SET name = 'Ex-participante ' || substr(id, 1, 4), name_key = 'ex-participante ' || substr(id, 1, 4), avatar = NULL, user_id = NULL, role = 'member' WHERE user_id = ?").bind(userId),
+    db.prepare('UPDATE groups SET created_by_user = NULL WHERE created_by_user = ?').bind(userId),
+    db.prepare('UPDATE group_invites SET created_by_user = NULL WHERE created_by_user = ?').bind(userId),
     db.prepare('UPDATE entries SET created_by_user = NULL WHERE created_by_user = ?').bind(userId),
     db.prepare('DELETE FROM users WHERE id = ?').bind(userId),
   ])
 }
 
-export type AccountRow = UserRow & { member_id: string | null; google_photo: number }
+export type AccountRow = UserRow & { google_photo: number }
 
 export async function loadAccountRow(db: D1Database, userId: string): Promise<AccountRow | null> {
   return db
     .prepare(
-      `SELECT u.id, u.email, u.name, u.avatar, m.id AS member_id,
-              (u.google_sub IS NOT NULL AND u.avatar_google IS NOT NULL) AS google_photo
-       FROM users u LEFT JOIN members m ON m.user_id = u.id WHERE u.id = ?`,
+      `SELECT u.id, u.email, COALESCE((SELECT m.name FROM members m WHERE m.user_id = u.id ORDER BY m.created_at, m.id LIMIT 1), u.name) AS name,
+              u.avatar, (u.google_sub IS NOT NULL AND u.avatar_google IS NOT NULL) AS google_photo
+       FROM users u WHERE u.id = ?`,
     )
     .bind(userId)
     .first<AccountRow>()

@@ -9,10 +9,11 @@ function priorityMap(members: Member[]): Map<string, string> {
   return new Map(members.flatMap((member): [string, string][] => (member.priorityReceiverId ? [[member.id, member.priorityReceiverId]] : [])))
 }
 
-export async function buildState(db: D1Database, groupName: string, viewer?: Viewer): Promise<GroupState> {
-  const { members, entries } = await loadAll(db, viewer)
+export async function buildState(db: D1Database, groupName: string, viewer: Viewer | undefined, groupId: string): Promise<GroupState> {
+  const { members, entries } = await loadAll(db, groupId, viewer)
   const balances = computeBalances(members, entries)
   return {
+    groupId,
     groupName,
     currency: 'BRL',
     members,

@@ -86,6 +86,8 @@ export const otpVerifySchema = z.object({
   code: z.string().regex(/^\d{6}$/, 'código de 6 dígitos'),
 })
 
-export const claimSchema = z.union([z.object({ memberId: id }), z.object({ newName: z.string() })])
+export const joinSchema = z.union([z.object({ memberId: id }), z.object({ newName: z.string() })])
+
+export const groupSchema = z.object({ name: z.string() })
 
 export const profileSchema = z.object({ name: z.string() })

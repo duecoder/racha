@@ -7,17 +7,14 @@ import type { Account, MeResponse } from '../shared/contract'
 import { clearFailures, clientId, readAttempt, recordFailure } from './attempts'
 import { tooManyAttempts } from './auth'
 import { equalBytes, hmacHex, randomDigits } from './crypto'
-import { countMembers, isUniqueViolation } from './db'
 import { HttpError } from './errors'
 import { fetchGooglePhoto, verifyGoogleToken } from './google'
 import { parseAdminEmails } from './permissions'
 import { services } from './services'
-import { avatarSchema, claimSchema, googleSchema, otpRequestSchema, otpVerifySchema, profileSchema } from './schemas'
+import { avatarSchema, googleSchema, otpRequestSchema, otpVerifySchema, profileSchema } from './schemas'
 import { authOf, clearSessionCookie, requireAuth, sessionToken, writeSessionCookie } from './session'
 import type { AppEnv } from './session'
 import {
-  claimMember,
-  createClaimedMember,
   createSession,
   deleteAccount,
   deleteSession,
@@ -50,14 +47,13 @@ function pepperOf(c: Context<AppEnv>): string {
   return pepper
 }
 
-function accountFrom(c: Context<AppEnv>, user: { id: string; email: string; name: string; avatar: string | null; memberId: string | null; googlePhoto: boolean }): Account {
+function accountFrom(c: Context<AppEnv>, user: { id: string; email: string; name: string; avatar: string | null; googlePhoto: boolean }): Account {
   return {
     id: user.id,
     email: user.email,
     name: user.name,
     ...(user.avatar ? { avatar: user.avatar } : {}),
     isAdmin: parseAdminEmails(c.env.ADMIN_EMAILS).has(user.email.toLowerCase()),
-    memberId: user.memberId,
     googlePhoto: user.googlePhoto,
   }
 }
@@ -72,7 +68,7 @@ async function startSession(c: Context<AppEnv>, user: UserRow) {
   writeSessionCookie(c, token)
   const row = await loadAccountRow(c.env.DB, user.id)
   const body: MeResponse = {
-    user: row ? accountFrom(c, { ...row, memberId: row.member_id, googlePhoto: row.google_photo === 1 }) : null,
+    user: row ? accountFrom(c, { ...row, googlePhoto: row.google_photo === 1 }) : null,
     googleClientId: googleClientId(c),
   }
   return c.json(body)
@@ -231,35 +227,4 @@ meRoutes.delete('/', async (c) => {
   await deleteAccount(c.env.DB, auth.userId, auth.email)
   clearSessionCookie(c)
   return c.body(null, 204)
-})
-
-meRoutes.post('/claim', json(claimSchema), async (c) => {
-  const auth = authOf(c)
-  const input = c.req.valid('json')
-  if ('memberId' in input) {
-    const result = await claimMember(c.env.DB, auth.userId, input.memberId)
-    if (result === 'missing') throw new HttpError(404, 'not_found', 'Pessoa não encontrada')
-    if (result === 'taken') throw new HttpError(409, 'member_taken', 'Essa pessoa já pertence a outra conta')
-    if (result === 'has_member') throw new HttpError(409, 'already_linked', 'Sua conta já está ligada a uma pessoa')
-    return c.json({ memberId: input.memberId })
-  }
-  const name = input.newName.trim().replace(/\s+/g, ' ')
-  if (name.length < 1 || name.length > LIMITS.nameMax) {
-    throw new HttpError(422, 'invalid_name', `O nome deve ter de 1 a ${LIMITS.nameMax} caracteres`)
-  }
-  if ((await countMembers(c.env.DB)) >= LIMITS.maxMembers) {
-    throw new HttpError(422, 'too_many_members', `O grupo aceita até ${LIMITS.maxMembers} pessoas`)
-  }
-  try {
-    const id = await createClaimedMember(c.env.DB, auth.userId, name, new Date().toISOString())
-    if (id === 'has_member') throw new HttpError(409, 'already_linked', 'Sua conta já está ligada a uma pessoa')
-    return c.json({ memberId: id }, 201)
-  } catch (error) {
-    if (isUniqueViolation(error)) {
-      const detail = error instanceof Error ? error.message : ''
-      if (/user_id/.test(detail)) throw new HttpError(409, 'already_linked', 'Sua conta já está ligada a uma pessoa')
-      throw new HttpError(409, 'duplicate_name', 'Já existe uma pessoa com esse nome')
-    }
-    throw error
-  }
 })

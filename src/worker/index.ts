@@ -1,74 +1,26 @@
-import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { createMiddleware } from 'hono/factory'
 import { HTTPException } from 'hono/http-exception'
-import type { ZodType } from 'zod'
 import { LIMITS } from '../shared/contract'
-import type { Entry, EntryInput, Member } from '../shared/contract'
+import { SCENARIOS } from '../shared/scenarios'
 import { authRoutes, meRoutes } from './accounts'
 import { adminKey } from './auth'
 import { listAttempts, releaseAttempts } from './attempts'
-import {
-  countEntries,
-  countMembers,
-  deleteEntry,
-  existingMemberIds,
-  findReceipt,
-  findEntryOwnership,
-  findMemberOwnership,
-  insertEntry,
-  insertMember,
-  isUniqueViolation,
-  removeReceipt,
-  renameMember,
-  replaceEntry,
-  saveReceipt,
-  setAvatar,
-  setPriorityReceiver,
-  touchPresence,
-} from './db'
+import { dataRoutes } from './data'
+import { countTotals } from './db'
 import type { Env } from './env'
-import { buildEntry, normalizeInput, referencedIds } from './entries'
 import { HttpError, errorBody } from './errors'
-import { canEditEntry, canEditMember } from './permissions'
-import { avatarSchema, entrySchema, memberSchema, prioritySchema, receiptSchema } from './schemas'
-import { SCENARIOS } from '../shared/scenarios'
+import { groupAccess, groupsRoutes, invitesRoutes, manageRoutes } from './groupApi'
+import { SEED_GROUP_ID, ensureGroup, findGroup, listAllGroups } from './groups'
 import { clearAll, clearSeed, seedScenario } from './seed'
-import { authOf, csrf, loadAuth, requireAuth } from './session'
+import { csrf, loadAuth, requireAuth } from './session'
 import type { AppEnv } from './session'
 import { buildState } from './state'
 import { countUsers } from './users'
 
 const app = new Hono<AppEnv>().basePath('/api')
-
-function json<T extends ZodType>(schema: T) {
-  return zValidator('json', schema, (result) => {
-    if (!result.success) {
-      const issue = result.error.issues[0]
-      const path = issue?.path.join('.') ?? ''
-      const detail = path ? `${path}: ${issue?.message}` : (issue?.message ?? 'dados inválidos')
-      throw new HttpError(400, 'invalid_request', `Dados inválidos (${detail})`)
-    }
-  })
-}
-
-function cleanName(raw: string): string {
-  const name = raw.trim().replace(/\s+/g, ' ')
-  if (name.length < 1 || name.length > LIMITS.nameMax) {
-    throw new HttpError(422, 'invalid_name', `O nome deve ter de 1 a ${LIMITS.nameMax} caracteres`)
-  }
-  return name
-}
-
-async function assertMembersExist(db: Env['DB'], input: EntryInput): Promise<void> {
-  const ids = referencedIds(input)
-  const found = await existingMemberIds(db, ids)
-  if (ids.some((id) => !found.has(id))) {
-    throw new HttpError(400, 'unknown_member', 'Alguma pessoa informada não existe')
-  }
-}
 
 app.use('*', async (c, next) => {
   await next()
@@ -87,19 +39,17 @@ admin.use('*', adminKey)
 
 admin.get('/stats', async (c) => {
   const now = Math.floor(Date.now() / 1000)
-  const [members, entries, users, attempts] = await Promise.all([
-    countMembers(c.env.DB),
-    countEntries(c.env.DB),
-    countUsers(c.env.DB),
-    listAttempts(c.env.DB, now),
-  ])
-  return c.json({ members, entries, users, trackedClients: attempts.length, lockedClients: attempts.filter((a) => a.lockedFor > 0).length })
+  const [totals, users, attempts] = await Promise.all([countTotals(c.env.DB), countUsers(c.env.DB), listAttempts(c.env.DB, now)])
+  return c.json({ ...totals, users, trackedClients: attempts.length, lockedClients: attempts.filter((a) => a.lockedFor > 0).length })
 })
 
+admin.get('/groups', async (c) => c.json({ groups: await listAllGroups(c.env.DB) }))
+
 admin.get('/export', async (c) => {
-  const state = await buildState(c.env.DB, c.env.GROUP_NAME)
+  const groups = await listAllGroups(c.env.DB)
+  const states = await Promise.all(groups.map((group) => buildState(c.env.DB, group.name, undefined, group.id)))
   c.header('Content-Disposition', `attachment; filename="racha-${new Date().toISOString().slice(0, 10)}.json"`)
-  return c.json(state)
+  return c.json({ exportedAt: new Date().toISOString(), groups: states })
 })
 
 admin.get('/locks', async (c) => c.json({ clients: await listAttempts(c.env.DB, Math.floor(Date.now() / 1000)) }))
@@ -121,15 +71,25 @@ admin.use('/seed/*', seedEnabled)
 
 admin.get('/seed', (c) => c.json({ scenarios: SCENARIOS.map(({ id, title, note }) => ({ id, title, note })) }))
 
+async function seedGroupOf(c: Context<{ Bindings: Env }>): Promise<string> {
+  const id = c.req.query('group') ?? SEED_GROUP_ID
+  if (id === SEED_GROUP_ID) await ensureGroup(c.env.DB, SEED_GROUP_ID, 'Seed (teste)', new Date().toISOString())
+  const group = await findGroup(c.env.DB, id)
+  if (!group) throw new HttpError(404, 'not_found', 'Grupo não encontrado')
+  return group.id
+}
+
 admin.put('/seed/:id', async (c) => {
   const scenario = SCENARIOS.find((item) => item.id === c.req.param('id'))
   if (!scenario) throw new HttpError(404, 'not_found', 'Cenário não encontrado')
-  return c.json(await seedScenario(c.env.DB, c.env.GROUP_NAME, scenario))
+  const groupId = await seedGroupOf(c)
+  const group = await findGroup(c.env.DB, groupId)
+  return c.json(await seedScenario(c.env.DB, groupId, group?.name ?? '', scenario))
 })
 
-admin.delete('/seed/all', async (c) => c.json({ removed: await clearAll(c.env.DB) }))
+admin.delete('/seed/all', async (c) => c.json({ removed: await clearAll(c.env.DB, await seedGroupOf(c)) }))
 
-admin.delete('/seed', async (c) => c.json({ removed: await clearSeed(c.env.DB) }))
+admin.delete('/seed', async (c) => c.json({ removed: await clearSeed(c.env.DB, await seedGroupOf(c)) }))
 
 app.route('/admin', admin)
 
@@ -141,8 +101,8 @@ const entryBody = bodyLimit({ maxSize: LIMITS.entryBodyMaxBytes, onError: tooLar
 const receiptBody = bodyLimit({ maxSize: LIMITS.receiptBodyMaxBytes, onError: tooLarge })
 
 app.use('*', (c, next) => {
-  if (/^\/api\/entries\/[^/]+\/receipt$/.test(c.req.path)) return receiptBody(c, next)
-  if (/^\/api\/entries(?:\/[^/]+)?$/.test(c.req.path)) return entryBody(c, next)
+  if (/^\/api\/groups\/[^/]+\/entries\/[^/]+\/receipt$/.test(c.req.path)) return receiptBody(c, next)
+  if (/^\/api\/groups\/[^/]+\/entries(?:\/[^/]+)?$/.test(c.req.path)) return entryBody(c, next)
   return smallBody(c, next)
 })
 
@@ -154,150 +114,19 @@ app.use('*', requireAuth)
 
 app.route('/me', meRoutes)
 
-function forbidden(): HttpError {
-  return new HttpError(403, 'forbidden', 'Você não tem permissão para fazer isso')
-}
+const scoped = new Hono<AppEnv>()
 
-async function assertCanEditMember(c: Context<AppEnv>, id: string): Promise<void> {
-  const row = await findMemberOwnership(c.env.DB, id)
-  if (!row) throw new HttpError(404, 'not_found', 'Pessoa não encontrada')
-  if (!canEditMember(row, authOf(c))) throw new HttpError(403, 'forbidden', 'Só a própria pessoa pode alterar este perfil')
-}
+scoped.use('*', groupAccess)
 
-async function loadEditableEntry(c: Context<AppEnv>, id: string, expenseOnly = false) {
-  const row = await findEntryOwnership(c.env.DB, id)
-  if (!row || (expenseOnly && row.kind !== 'expense')) {
-    throw new HttpError(404, 'not_found', expenseOnly ? 'Despesa não encontrada' : 'Lançamento não encontrado')
-  }
-  if (!canEditEntry(row, authOf(c))) throw forbidden()
-  return row
-}
+scoped.route('/', manageRoutes)
 
-app.get('/state', async (c) => c.json(await buildState(c.env.DB, c.env.GROUP_NAME, authOf(c))))
+scoped.route('/', dataRoutes)
 
-app.get('/export', async (c) => {
-  const state = await buildState(c.env.DB, c.env.GROUP_NAME)
-  const day = new Date().toISOString().slice(0, 10)
-  c.header('Content-Disposition', `attachment; filename="racha-${day}.json"`)
-  return c.json(state)
-})
+app.route('/groups/:gid', scoped)
 
-app.post('/members', json(memberSchema), async (c) => {
-  const name = cleanName(c.req.valid('json').name)
-  if ((await countMembers(c.env.DB)) >= LIMITS.maxMembers) {
-    throw new HttpError(422, 'too_many_members', `O grupo aceita até ${LIMITS.maxMembers} pessoas`)
-  }
-  const member: Member = { id: crypto.randomUUID(), name }
-  try {
-    await insertMember(c.env.DB, member, new Date().toISOString())
-  } catch (error) {
-    if (isUniqueViolation(error)) throw new HttpError(409, 'duplicate_name', 'Já existe uma pessoa com esse nome')
-    throw error
-  }
-  return c.json(member, 201)
-})
+app.route('/groups', groupsRoutes)
 
-app.patch('/members/:id', json(memberSchema), async (c) => {
-  const name = cleanName(c.req.valid('json').name)
-  const id = c.req.param('id')
-  await assertCanEditMember(c, id)
-  try {
-    if (!(await renameMember(c.env.DB, id, name))) {
-      throw new HttpError(404, 'not_found', 'Pessoa não encontrada')
-    }
-  } catch (error) {
-    if (isUniqueViolation(error)) throw new HttpError(409, 'duplicate_name', 'Já existe uma pessoa com esse nome')
-    throw error
-  }
-  const member: Member = { id, name }
-  return c.json(member)
-})
-
-app.put('/members/:id/avatar', json(avatarSchema), async (c) => {
-  await assertCanEditMember(c, c.req.param('id'))
-  if (!(await setAvatar(c.env.DB, c.req.param('id'), c.req.valid('json').image))) {
-    throw new HttpError(404, 'not_found', 'Pessoa não encontrada')
-  }
-  return c.body(null, 204)
-})
-
-app.delete('/members/:id/avatar', async (c) => {
-  await assertCanEditMember(c, c.req.param('id'))
-  if (!(await setAvatar(c.env.DB, c.req.param('id'), null))) {
-    throw new HttpError(404, 'not_found', 'Pessoa não encontrada')
-  }
-  return c.body(null, 204)
-})
-
-app.put('/members/:id/priority', json(prioritySchema), async (c) => {
-  const id = c.req.param('id')
-  await assertCanEditMember(c, id)
-  const { receiverId } = c.req.valid('json')
-  if (receiverId !== null) {
-    if (receiverId === id) throw new HttpError(422, 'invalid_priority', 'A pessoa não pode ser o próprio recebedor')
-    if (!(await existingMemberIds(c.env.DB, [receiverId])).has(receiverId)) {
-      throw new HttpError(400, 'unknown_member', 'Alguma pessoa informada não existe')
-    }
-  }
-  if (!(await setPriorityReceiver(c.env.DB, id, receiverId))) throw new HttpError(404, 'not_found', 'Pessoa não encontrada')
-  return c.body(null, 204)
-})
-
-app.post('/presence', async (c) => {
-  const now = Math.floor(Date.now() / 1000)
-  const online = await touchPresence(c.env.DB, authOf(c).memberId, now, LIMITS.presenceWindowSeconds)
-  return c.json({ online })
-})
-
-app.post('/entries', json(entrySchema), async (c) => {
-  const input = normalizeInput(c.req.valid('json'))
-  if ((await countEntries(c.env.DB)) >= LIMITS.maxEntries) {
-    throw new HttpError(422, 'too_many_entries', `O grupo aceita até ${LIMITS.maxEntries} lançamentos`)
-  }
-  await assertMembersExist(c.env.DB, input)
-  const now = new Date().toISOString()
-  const entry: Entry = buildEntry(input, crypto.randomUUID(), now, now)
-  await insertEntry(c.env.DB, entry, authOf(c).userId)
-  return c.json({ ...entry, canEdit: true }, 201)
-})
-
-app.put('/entries/:id', json(entrySchema), async (c) => {
-  const id = c.req.param('id')
-  const input = normalizeInput(c.req.valid('json'))
-  const owned = await loadEditableEntry(c, id)
-  await assertMembersExist(c.env.DB, input)
-  const entry = buildEntry(input, id, owned.created_at, new Date().toISOString())
-  await replaceEntry(c.env.DB, entry)
-  return c.json({ ...entry, canEdit: true })
-})
-
-app.delete('/entries/:id', async (c) => {
-  await loadEditableEntry(c, c.req.param('id'))
-  if (!(await deleteEntry(c.env.DB, c.req.param('id')))) {
-    throw new HttpError(404, 'not_found', 'Lançamento não encontrado')
-  }
-  return c.body(null, 204)
-})
-
-app.put('/entries/:id/receipt', json(receiptSchema), async (c) => {
-  const id = c.req.param('id')
-  await loadEditableEntry(c, id, true)
-  await saveReceipt(c.env.DB, id, c.req.valid('json').image, new Date().toISOString())
-  return c.body(null, 204)
-})
-
-app.get('/entries/:id/receipt', async (c) => {
-  const image = await findReceipt(c.env.DB, c.req.param('id'))
-  if (!image) throw new HttpError(404, 'not_found', 'Nota não encontrada')
-  return c.json({ image })
-})
-
-app.delete('/entries/:id/receipt', async (c) => {
-  const id = c.req.param('id')
-  await loadEditableEntry(c, id, true)
-  await removeReceipt(c.env.DB, id)
-  return c.body(null, 204)
-})
+app.route('/invites', invitesRoutes)
 
 app.notFound((c) => c.json(errorBody('not_found', 'Rota não encontrada'), 404))
 
