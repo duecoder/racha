@@ -1,6 +1,6 @@
 # Racha
 
-App web para um grupo de amigos dividir despesas, no estilo Splitwise, com identidade própria. Um único grupo, moeda BRL, feito para ficar no ar por cerca de 10 dias e depois ser exportado em JSON e apagado.
+App web para um grupo de amigos dividir despesas, no estilo Splitwise, com identidade própria. Vários grupos por conta, moeda BRL, feito para ficar no ar por cerca de 10 dias e depois ser exportado em JSON e apagado.
 
 Um Cloudflare Worker (Hono) serve o front (Workers Static Assets) e a API em `/api/*`, com dados no D1.
 
@@ -40,14 +40,16 @@ O build do dev usa `CLOUDFLARE_ENV=dev` (o plugin do Vite aplica o ambiente no b
 
 Migrations: só aditivas e numeradas. Como o dev vai na frente, a mesma migration roda primeiro no dev e depois na produção; nunca edite uma migration já aplicada.
 
-## Convite
+## Grupos e convites
 
-Duas formas de entrar no grupo:
+Cada pessoa entra com Google ou com o código enviado por e-mail e vê a lista "Seus grupos" (`#/`). O grupo antigo virou o grupo "Praia". Quem tem um só grupo cai direto nele.
 
-- abrir a URL e entrar com Google ou com o código enviado por e-mail;
-- abrir o link de convite `https://<url>/#k=<codigo>`, que entra direto. O botão "Convidar" do app gera esse link.
+- Criar grupo: quem cria é o dono. O dono renomeia, gera e revoga convites, remove quem não tem despesas e arquiva o grupo (somente leitura). Quem é membro pode sair se não tiver saldo nem lançamentos.
+- Convite: o dono gera um link `https://<url>/#/convite/<token>` (aparece uma única vez; o servidor guarda só o SHA-256). Quem abre faz login e entra: se o grupo tem pessoas ainda sem conta, escolhe "Quem é você?" ou "Sou novo". Revogar o link o invalida.
+- Cada pessoa só edita o que criou; admins (`ADMIN_EMAILS`) podem tudo em qualquer grupo e são os únicos que criam pessoas sem conta.
+- Limites: 30 pessoas por grupo, 20 grupos por pessoa, 5 grupos criados por hora, 10 convites ativos por grupo.
 
-**Quem tem conta entra no grupo.** Cada pessoa só edita o que criou; admins (`ADMIN_EMAILS`) editam tudo.
+A API de dados fica em `/api/groups/:id/...`; a lista e a criação em `/api/groups`; convites em `/api/invites/:token` e `/join`.
 
 ## Exportar e apagar
 
@@ -72,6 +74,6 @@ Sem cartão cadastrado não há cobrança: se um limite estourar, a requisição
 
 Rotas `/api/admin/*` com o cabeçalho `X-Admin-Key`. Defina o secret uma vez, com um valor aleatório de 32 caracteres ou mais (por exemplo `openssl rand -hex 24`): `pnpm wrangler secret put ADMIN_KEY`. Sem ele as rotas respondem 503. O secret aceita várias chaves separadas por vírgula (cada uma com 32 caracteres ou mais; entradas menores são ignoradas), para adicionar ou trocar uma chave sem derrubar as outras: rode o `secret put` de novo com a lista completa.
 
-- `GET /api/admin/stats`: pessoas, lançamentos e clientes bloqueados.
+- `GET /api/admin/stats`: grupos, pessoas, lançamentos, contas e clientes bloqueados. `GET /api/admin/groups`: lista de grupos. `GET /api/admin/export`: todos os grupos.
 - `GET /api/admin/locks`: clientes com falhas e tempo restante de bloqueio.
 - `DELETE /api/admin/locks`: libera todos. `DELETE /api/admin/locks/:prefixo`: libera um (prefixo de 6 a 32 caracteres do id mostrado em `/locks`).
