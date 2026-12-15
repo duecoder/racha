@@ -7,6 +7,32 @@ export function timeLabel(t: number, step: number): string {
   return step >= 3 * 3600 ? `${date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} ${hour.slice(0, 2)}h` : hour
 }
 
+const clock = (t: number) => new Date(t * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+const day = (t: number) => new Date(t * 1000).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+
+export function Ticks({ times, step }: { times: number[]; step: number }) {
+  const count = times.length
+  const every = Math.max(1, Math.ceil(count / 5))
+  const picked: number[] = []
+  for (let index = count - 1; index >= 0; index -= every) picked.unshift(index)
+  const dayScale = step >= 86400
+  return (
+    <div className="relative mt-1 h-8" aria-hidden="true">
+      {picked.map((index, order) => {
+        const t = times[index]!
+        const previous = order === 0 ? null : times[picked[order - 1]!]!
+        const showDay = !dayScale && (previous === null || day(previous) !== day(t))
+        return (
+          <span key={t} className="absolute top-0 -translate-x-1/2 text-center text-[11px] leading-tight whitespace-nowrap text-muted" style={{ left: `${((index + 0.5) / count) * 100}%` }}>
+            {dayScale ? day(t) : step >= 3 * 3600 ? `${clock(t).slice(0, 2)}h` : clock(t)}
+            {showDay ? <span className="block opacity-70">{day(t)}</span> : null}
+          </span>
+        )
+      })}
+    </div>
+  )
+}
+
 export function fullTime(t: number): string {
   return new Date(t * 1000).toLocaleString('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
@@ -21,7 +47,6 @@ type TimeBarsProps = {
 export function TimeBars({ points, step, unit, ariaLabel }: TimeBarsProps) {
   const [selected, setSelected] = useState<number | null>(null)
   const max = Math.max(1, ...points.map((point) => point.total))
-  const every = Math.max(1, Math.ceil(points.length / 6))
   const chosen = selected === null ? null : points[selected]
   return (
     <div role="group" aria-label={ariaLabel}>
@@ -58,16 +83,10 @@ export function TimeBars({ points, step, unit, ariaLabel }: TimeBarsProps) {
               )
             })}
           </div>
-          <div className="mt-1 flex gap-px" aria-hidden="true">
-            {points.map((point, index) => (
-              <span key={point.t} className="relative min-w-0 flex-1 text-[11px] text-muted">
-                {index % every === 0 ? <span className="absolute left-0 whitespace-nowrap">{timeLabel(point.t, step)}</span> : null}
-              </span>
-            ))}
-          </div>
+          <Ticks times={points.map((point) => point.t)} step={step} />
         </div>
       </div>
-      <p className="mt-6 min-h-5 pl-12 text-xs text-muted" aria-live="polite">
+      <p className="mt-2 min-h-5 pl-12 text-xs text-muted" aria-live="polite">
         {chosen ? (
           <>
             <span className="font-semibold text-ink">{fullTime(chosen.t)}</span> · {chosen.total} {unit}
@@ -90,9 +109,8 @@ const H = 120
 
 export function Lines({ times, step, lines, format, ariaLabel }: LinesProps) {
   const max = Math.max(1, ...lines.flatMap((line) => line.values))
-  const x = (index: number) => (times.length <= 1 ? W / 2 : (index / (times.length - 1)) * W)
+  const x = (index: number) => ((index + 0.5) / Math.max(1, times.length)) * W
   const y = (value: number) => H - (value / max) * H
-  const last = times.length - 1
   return (
     <div>
       <div className="flex gap-2">
@@ -119,9 +137,8 @@ export function Lines({ times, step, lines, format, ariaLabel }: LinesProps) {
           ))}
         </svg>
       </div>
-      <div className="mt-1 flex justify-between pl-12 text-[11px] text-muted" aria-hidden="true">
-        <span>{times[0] === undefined ? '' : timeLabel(times[0], step)}</span>
-        <span>{times[last] === undefined ? '' : timeLabel(times[last]!, step)}</span>
+      <div className="pl-12">
+        <Ticks times={times} step={step} />
       </div>
       <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 pl-12 text-xs text-muted">
         {lines.map((line) => (

@@ -51,7 +51,7 @@ function Stat({ label, value, hint, tone }: { label: string; value: string; hint
     <div className="rounded-2xl bg-raised p-4">
       <p className="text-xs text-muted">{label}</p>
       <p className={`mt-1 text-xl font-bold ${tone ?? ''}`}>{value}</p>
-      {hint ? <p className="mt-0.5 truncate text-xs text-muted">{hint}</p> : null}
+      {hint ? <p className="mt-0.5 text-xs break-words text-muted">{hint}</p> : null}
     </div>
   )
 }
@@ -243,6 +243,15 @@ function Overview() {
   )
 }
 
+function alignQueries(rows: { t: number; reads: number; writes: number }[], start: number, step: number, count: number): { t: number; total: number; bad: number }[] {
+  const slots = Array.from({ length: count }, (_, index) => ({ t: start + index * step, total: 0, bad: 0 }))
+  for (const row of rows) {
+    const slot = slots[Math.floor((row.t - start) / step)]
+    if (slot) slot.total += row.reads + row.writes
+  }
+  return slots
+}
+
 function CloudflareSection({ data }: { data: OverviewResponse }) {
   const cf = data.cloudflare
   if (!cf.configured) {
@@ -298,12 +307,12 @@ function CloudflareSection({ data }: { data: OverviewResponse }) {
       {d1 && d1Totals ? (
         <Section title="Cloudflare · Banco D1">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Stat label="Tamanho" value={d1.sizeBytes === null ? '-' : bytes(d1.sizeBytes)} />
+            <Stat label="Tamanho" value={d1.sizeBytes === null ? '-' : bytes(d1.sizeBytes)} hint={d1.sizeBytes === null ? 'o token precisa de D1: leitura' : undefined} />
             <Stat label="Consultas" value={number(d1Totals.reads + d1Totals.writes)} hint={`${number(d1Totals.reads)} leituras · ${number(d1Totals.writes)} escritas`} />
             <Stat label="Linhas lidas" value={number(d1Totals.rowsRead)} hint={`${number(d1Totals.rowsWritten)} escritas`} />
             <Stat label="Consulta mais lenta" value={ms(d1Worst)} hint="p99 do período" />
           </div>
-          <TimeBars points={d1.points.map((point) => ({ t: point.t, total: point.reads + point.writes, bad: 0 }))} step={3600} unit="consultas" ariaLabel="Consultas ao banco por hora" />
+          <TimeBars points={alignQueries(d1.points, data.start, data.step, points.length)} step={data.step} unit="consultas" ariaLabel="Consultas ao banco" />
         </Section>
       ) : null}
     </>
