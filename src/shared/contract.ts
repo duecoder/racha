@@ -81,6 +81,8 @@ export type ApiError = { error: { code: string; message: string } }
 export const LIMITS = {
   nameMax: 40,
   descriptionMax: 80,
+  itemNameMax: 60,
+  maxItems: 80,
   amountMin: 1,
   amountMax: 100_000_000,
   weightMax: 10_000,
