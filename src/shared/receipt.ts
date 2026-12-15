@@ -12,7 +12,6 @@ const IGNORED_LINE = /TROCO|DINHEIRO|CARTAO|CREDITO|DEBITO|PAGO|RECEBIDO|TRIBUT|
 const HEADER_LINE = /CNPJ|CPF|CUPOM|NOTA|DANFE|NFC|EXTRATO|FISCAL|DOCUMENTO|ENDERECO|\bRUA\b|\bAV\b|AVENIDA|TEL\b|FONE|WWW|HTTP|CONSUMIDOR|\bIE\b|\bIM\b/
 const SKIP_NAME = /SUB\s*-?\s*TOTAL|TOTAL|DESCONTO|ACRESC|TROCO|DINHEIRO|CARTAO|CREDITO|DEBITO|PAGO|PIX|TRIBUT|IMPOST|ICMS|QTD|VALOR|FORMA|ITEM\b|CODIGO|DESCRICAO/
 
-export const DESCRIPTION_MAX = 80
 
 export const UNREADABLE_ITEM = 'Item ilegível'
 
@@ -98,20 +97,6 @@ export function parseReceiptText(text: string): ReceiptScan {
   }
 
   return { total: totals.length > 0 ? Math.max(...totals) : null, candidates, store }
-}
-
-export function describeItems(names: string[], fallback: string | null): string {
-  const unique = [...new Set(names.filter((name) => name !== ''))]
-  if (unique.length === 0) return fallback ?? ''
-  let result = ''
-  for (const name of unique) {
-    const next = result === '' ? name : `${result}, ${name}`
-    if (next.length > DESCRIPTION_MAX) {
-      return result === '' ? name.slice(0, DESCRIPTION_MAX) : `${result.slice(0, DESCRIPTION_MAX - 1)}…`
-    }
-    result = next
-  }
-  return result
 }
 
 function isNumberToken(token: string): boolean {

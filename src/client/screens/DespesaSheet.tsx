@@ -299,8 +299,6 @@ export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fa
           onUseAmount={setAmount}
           itemsMode={mode === 'items'}
           onItems={readItems}
-          description={description}
-          onSuggestDescription={setDescription}
         />
         <div>
           <label htmlFor="expense-description" className="label">

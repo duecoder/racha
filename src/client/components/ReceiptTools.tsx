@@ -1,7 +1,7 @@
 import { Calculator, Camera, Check, Loader2, Plus, ScanText, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { formatBRL } from '../../shared/money'
-import { describeItems, parseReceiptItems, parseReceiptText } from '../../shared/receipt'
+import { parseReceiptItems, parseReceiptText } from '../../shared/receipt'
 import type { ParsedReceipt } from '../../shared/receipt'
 import { api } from '../api'
 import { ImageError, toReceipt } from '../image'
@@ -25,8 +25,6 @@ type Props = {
   onUseAmount: (cents: number) => void
   itemsMode: boolean
   onItems: (parsed: ParsedReceipt) => void
-  description: string
-  onSuggestDescription: (text: string) => void
 }
 
 const DRAFT_ID = 'sum-draft'
@@ -52,16 +50,13 @@ function Viewer({ image, onClose }: { image: string; onClose: () => void }) {
   )
 }
 
-export function ReceiptTools({ entryId, hasReceipt, receipt, onReceipt, amount, onUseAmount, itemsMode, onItems, description, onSuggestDescription }: Props) {
+export function ReceiptTools({ entryId, hasReceipt, receipt, onReceipt, amount, onUseAmount, itemsMode, onItems }: Props) {
   const toast = useToast()
   const fileRef = useRef<HTMLInputElement>(null)
   const panelRef = useRef<HTMLElement>(null)
   const scanId = useRef(0)
   const amountRef = useRef(amount)
   amountRef.current = amount
-  const descriptionRef = useRef(description)
-  descriptionRef.current = description
-  const storeRef = useRef<string | null>(null)
   const nextId = useRef(1)
   const [existing, setExisting] = useState<string | null>(null)
   const [scan, setScan] = useState<Scan>({ status: 'idle' })
@@ -106,13 +101,6 @@ export function ReceiptTools({ entryId, hasReceipt, receipt, onReceipt, amount, 
   const useSum = () => {
     if (sum <= 0) return
     onUseAmount(sum)
-    if (descriptionRef.current.trim() === '') {
-      const suggestion = describeItems(
-        checked.filter((item) => !item.manual).map((item) => item.label),
-        storeRef.current,
-      )
-      if (suggestion) onSuggestDescription(suggestion)
-    }
     setOpen(false)
   }
 
@@ -129,13 +117,6 @@ export function ReceiptTools({ entryId, hasReceipt, receipt, onReceipt, amount, 
       if (parsed.items.length > 0) {
         setScan({ status: 'done', total: parsed.total, items: parsed.items.length })
         onItems(parsed)
-        if (descriptionRef.current.trim() === '') {
-          const suggestion = describeItems(
-            parsed.items.map((item) => item.name),
-            parsed.store,
-          )
-          if (suggestion) onSuggestDescription(suggestion)
-        }
         return
       }
       if (itemsMode) {
@@ -148,16 +129,8 @@ export function ReceiptTools({ entryId, hasReceipt, receipt, onReceipt, amount, 
         .map((candidate): Item => ({ id: nextId.current++, cents: candidate.cents, label: candidate.label, checked: false, manual: false }))
       setItems((current) => [...current.filter((item) => item.manual), ...detected])
       setScan({ status: 'done', total: result.total, items: 0 })
-      storeRef.current = result.store
       if (result.total !== null) {
         if (amountRef.current === 0) onUseAmount(result.total)
-        if (descriptionRef.current.trim() === '') {
-          const suggestion = describeItems(
-            detected.map((item) => item.label),
-            result.store,
-          )
-          if (suggestion) onSuggestDescription(suggestion)
-        }
       } else {
         setOpen(true)
       }

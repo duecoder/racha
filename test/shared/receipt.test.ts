@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { UNREADABLE_ITEM, describeItems, parseReceiptItems, parseReceiptText } from '../../src/shared/receipt'
+import { UNREADABLE_ITEM, parseReceiptItems, parseReceiptText } from '../../src/shared/receipt'
 
 describe('parseReceiptText', () => {
   it('finds the total on a TOTAL line', () => {
@@ -65,22 +65,6 @@ describe('item names', () => {
 
   it('skips header lines when looking for the store name', () => {
     expect(parseReceiptText('CNPJ 12.345.678/0001-90\nCUPOM FISCAL\nLANCHONETE DO ZE\nX-BURGER 18,00').store).toBe('Lanchonete Do Ze')
-  })
-})
-
-describe('describeItems', () => {
-  it('joins unique names and falls back to the store', () => {
-    expect(describeItems(['Arroz', 'Feijao', 'Arroz', ''], 'Mercado')).toBe('Arroz, Feijao')
-    expect(describeItems([], 'Mercado')).toBe('Mercado')
-    expect(describeItems([''], null)).toBe('')
-  })
-
-  it('truncates long lists to 80 characters', () => {
-    const names = Array.from({ length: 20 }, (_, i) => `Produto numero ${i}`)
-    const result = describeItems(names, null)
-    expect(result.length).toBeLessThanOrEqual(80)
-    expect(result.endsWith('…')).toBe(true)
-    expect(describeItems(['x'.repeat(100)], null)).toHaveLength(80)
   })
 })
 
