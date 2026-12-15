@@ -16,7 +16,7 @@ export function ActivityItem({ entry, names, meId, onOpen }: Props) {
   let detail: string
   if (entry.kind === 'expense') {
     title = entry.description
-    detail = `${subject(entry.paidBy, meId, names)} pagou ${formatBRL(entry.amount)}`
+    detail = `${subject(entry.paidBy, meId, names)} pagou ${formatBRL(entry.amount)}${entry.items ? ` · ${entry.items.length} ${entry.items.length === 1 ? 'item' : 'itens'}` : ''}`
   } else {
     title = 'Acerto'
     const to = entry.to === meId ? 'você' : names(entry.to)

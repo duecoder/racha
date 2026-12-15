@@ -1,7 +1,8 @@
 import { Calculator, Camera, Check, Loader2, Plus, ScanText, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { formatBRL } from '../../shared/money'
-import { describeItems, parseReceiptText } from '../../shared/receipt'
+import { describeItems, parseReceiptItems, parseReceiptText } from '../../shared/receipt'
+import type { ParsedReceipt } from '../../shared/receipt'
 import { api } from '../api'
 import { ImageError, toReceipt } from '../image'
 import { useToast } from '../toast'
@@ -12,7 +13,7 @@ type Item = { id: number; cents: number; label: string; checked: boolean; manual
 type Scan =
   | { status: 'idle' }
   | { status: 'reading'; progress: number }
-  | { status: 'done'; total: number | null }
+  | { status: 'done'; total: number | null; items: number }
   | { status: 'failed' }
 
 type Props = {
@@ -22,6 +23,8 @@ type Props = {
   onReceipt: (next: string | null) => void
   amount: number
   onUseAmount: (cents: number) => void
+  itemsMode: boolean
+  onItems: (parsed: ParsedReceipt) => void
   description: string
   onSuggestDescription: (text: string) => void
 }
@@ -49,7 +52,7 @@ function Viewer({ image, onClose }: { image: string; onClose: () => void }) {
   )
 }
 
-export function ReceiptTools({ entryId, hasReceipt, receipt, onReceipt, amount, onUseAmount, description, onSuggestDescription }: Props) {
+export function ReceiptTools({ entryId, hasReceipt, receipt, onReceipt, amount, onUseAmount, itemsMode, onItems, description, onSuggestDescription }: Props) {
   const toast = useToast()
   const fileRef = useRef<HTMLInputElement>(null)
   const panelRef = useRef<HTMLElement>(null)
@@ -122,12 +125,29 @@ export function ReceiptTools({ entryId, hasReceipt, receipt, onReceipt, amount, 
         if (id === scanId.current) setScan({ status: 'reading', progress })
       })
       if (id !== scanId.current) return
+      const parsed = parseReceiptItems(text)
+      if (parsed.items.length > 0) {
+        setScan({ status: 'done', total: parsed.total, items: parsed.items.length })
+        onItems(parsed)
+        if (descriptionRef.current.trim() === '') {
+          const suggestion = describeItems(
+            parsed.items.map((item) => item.name),
+            parsed.store,
+          )
+          if (suggestion) onSuggestDescription(suggestion)
+        }
+        return
+      }
+      if (itemsMode) {
+        setScan({ status: 'failed' })
+        return
+      }
       const result = parseReceiptText(text)
       const detected = result.candidates
         .filter((candidate) => candidate.cents !== result.total)
         .map((candidate): Item => ({ id: nextId.current++, cents: candidate.cents, label: candidate.label, checked: false, manual: false }))
       setItems((current) => [...current.filter((item) => item.manual), ...detected])
-      setScan({ status: 'done', total: result.total })
+      setScan({ status: 'done', total: result.total, items: 0 })
       storeRef.current = result.store
       if (result.total !== null) {
         if (amountRef.current === 0) onUseAmount(result.total)
@@ -175,9 +195,11 @@ export function ReceiptTools({ entryId, hasReceipt, receipt, onReceipt, amount, 
         <button type="button" className="btn-soft flex-1" onClick={() => fileRef.current?.click()}>
           <Camera size={18} /> {image ? 'Trocar nota' : 'Foto da nota'}
         </button>
-        <button type="button" className="btn-soft flex-1" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-          <Calculator size={18} /> Somar valores
-        </button>
+        {itemsMode ? null : (
+          <button type="button" className="btn-soft flex-1" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+            <Calculator size={18} /> Somar valores
+          </button>
+        )}
         <input
           ref={fileRef}
           type="file"
@@ -207,6 +229,10 @@ export function ReceiptTools({ entryId, hasReceipt, receipt, onReceipt, amount, 
                 <ScanText size={16} className="shrink-0 animate-pulse" />
                 Lendo os valores… {Math.round(scan.progress * 100)}%
               </p>
+            ) : scan.status === 'done' && scan.items > 0 ? (
+              <p className="flex items-center gap-2 font-medium text-positive">
+                <Check size={16} className="shrink-0" /> Li {scan.items} {scan.items === 1 ? 'item' : 'itens'}. Confira e marque quem consumiu.
+              </p>
             ) : total !== null && total === amount ? (
               <p className="flex items-center gap-2 font-medium text-positive">
                 <Check size={16} className="shrink-0" /> Total da nota: {formatBRL(total)}
@@ -221,7 +247,7 @@ export function ReceiptTools({ entryId, hasReceipt, receipt, onReceipt, amount, 
             ) : scan.status === 'done' ? (
               <p className="text-muted">Não achei o total. Toque nos valores que quer somar.</p>
             ) : scan.status === 'failed' ? (
-              <p className="text-muted">Não consegui ler a nota. Some os valores à mão.</p>
+              <p className="text-muted">{itemsMode ? 'Não consegui ler os itens. Adicione à mão.' : 'Não consegui ler a nota. Some os valores à mão.'}</p>
             ) : (
               <p className="text-muted">Nota anexada</p>
             )}
@@ -232,7 +258,7 @@ export function ReceiptTools({ entryId, hasReceipt, receipt, onReceipt, amount, 
         </div>
       ) : null}
 
-      {open ? (
+      {open && !itemsMode ? (
         <section ref={panelRef} className="card scroll-mb-24 space-y-3 p-3" aria-label="Somar valores">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold">Somar valores</h3>

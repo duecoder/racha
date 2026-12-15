@@ -74,3 +74,15 @@ export function splitItems(input: ReceiptItemsInput): ItemsSplitResult {
 
   return { ok: true, total: sumShares(shares), shares }
 }
+
+export function toggleBrush(current: string[], brush: string[]): string[] {
+  if (brush.length === 0) return current
+  const has = new Set(current)
+  const all = brush.every((memberId) => has.has(memberId))
+  if (all) return current.filter((memberId) => !brush.includes(memberId))
+  return [...current, ...brush.filter((memberId) => !has.has(memberId))]
+}
+
+export function percentOf(cents: number, percent: number): number {
+  return Math.round((cents * percent) / 100)
+}

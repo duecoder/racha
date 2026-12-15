@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { splitItems } from '../../src/shared/items'
+import { percentOf, splitItems, toggleBrush } from '../../src/shared/items'
 import type { ReceiptItem } from '../../src/shared/items'
 import { sumShares } from '../../src/shared/split'
 
@@ -201,5 +201,29 @@ describe('splitItems', () => {
         reason: 'total_out_of_range',
       })
     })
+  })
+})
+
+describe('toggleBrush', () => {
+  it('adds the brushed people when any is missing', () => {
+    expect(toggleBrush(['a'], ['a', 'b'])).toEqual(['a', 'b'])
+    expect(toggleBrush([], ['c'])).toEqual(['c'])
+  })
+
+  it('removes the brushed people when all are present', () => {
+    expect(toggleBrush(['a', 'b', 'c'], ['a', 'b'])).toEqual(['c'])
+    expect(toggleBrush(['a'], ['a'])).toEqual([])
+  })
+
+  it('does nothing without a brush', () => {
+    expect(toggleBrush(['a'], [])).toEqual(['a'])
+  })
+})
+
+describe('percentOf', () => {
+  it('rounds to cents', () => {
+    expect(percentOf(12345, 10)).toBe(1235)
+    expect(percentOf(0, 10)).toBe(0)
+    expect(percentOf(1000, 10)).toBe(100)
   })
 })
