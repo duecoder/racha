@@ -1,4 +1,4 @@
-import { ChevronRight, Link2, Plus, Users } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Link2, Plus, Users } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { formatBRL } from '../../shared/money'
@@ -7,6 +7,7 @@ import { Logo } from '../components/Logo'
 import { ListSkeleton } from '../components/Skeleton'
 import { Wordmark } from '../components/Wordmark'
 import { groupPath, navigate, openGlobalSheet } from '../router'
+import { readLastGroup } from '../storage'
 import { useApp } from '../store'
 import { useToast } from '../toast'
 
@@ -54,10 +55,17 @@ function InviteField() {
 export function GruposHome() {
   const { groups, account } = useApp()
   const [pasting, setPasting] = useState(false)
+  const lastId = readLastGroup()
+  const back = groups?.find((group) => group.id === lastId) ?? groups?.[0]
 
   return (
     <div className="mx-auto min-h-dvh max-w-[640px] px-4 pt-4 pb-12 lg:pt-10">
       <header className="mb-6 flex items-center gap-3 text-ink">
+        {back ? (
+          <button type="button" className="icon-btn -mr-1 -ml-2 hover:bg-ink/6" aria-label="Voltar" onClick={() => navigate(groupPath(back.id))}>
+            <ArrowLeft size={22} />
+          </button>
+        ) : null}
         <Logo size={40} />
         <Wordmark height={18} />
         <span className="flex-1" />
