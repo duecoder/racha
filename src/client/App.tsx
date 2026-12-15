@@ -13,6 +13,7 @@ import { GruposHome } from './screens/GruposHome'
 import { NovoGrupoSheet } from './screens/NovoGrupoSheet'
 import { PerfilSheet } from './screens/PerfilSheet'
 import { PessoaSheet } from './screens/PessoaSheet'
+import { Painel } from './screens/Painel'
 import { Pessoas } from './screens/Pessoas'
 import { Resumo } from './screens/Resumo'
 import { AppProvider, useApp } from './store'
@@ -41,9 +42,9 @@ function Main({ groupId, inner }: { groupId: string; inner: string }) {
   const lastTab = useRef('/')
 
   if (isTab(inner)) lastTab.current = inner
-  const activeTab = lastTab.current
+  const activeTab = inner === '/painel' ? '/painel' : lastTab.current
   const route = useRoute()
-  const fallback = groupPath(groupId, activeTab)
+  const fallback = groupPath(groupId, activeTab === '/painel' ? '/painel' : activeTab)
 
   const [, entryParam] = /^\/(?:despesa|acerto)\/(.+)$/.exec(inner) ?? []
   const sheet = inner.startsWith('/despesa')
@@ -61,6 +62,7 @@ function Main({ groupId, inner }: { groupId: string; inner: string }) {
   let screen = <Resumo />
   if (activeTab === '/atividade') screen = <Atividade />
   else if (activeTab === '/pessoas') screen = <Pessoas />
+  else if (activeTab === '/painel') screen = <Painel />
 
   return (
     <>

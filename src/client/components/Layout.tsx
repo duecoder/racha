@@ -1,4 +1,4 @@
-import { Download, Home, ListChecks, MoreVertical, Plus, RefreshCw, Settings, Share2, Users, LayoutGrid } from 'lucide-react'
+import { BarChart3, Download, Home, ListChecks, MoreVertical, Plus, RefreshCw, Settings, Share2, Users, LayoutGrid } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -113,6 +113,20 @@ function Menu({ global }: { global: boolean }) {
           ) : null}
           {global ? null : (
             <>
+              <button
+                type="button"
+                role="menuitem"
+                className={item}
+                onClick={() => {
+                  setOpen(false)
+                  navigate(inGroup('/painel'))
+                }}
+              >
+                <span className="inline-flex size-7 shrink-0 items-center justify-center">
+                  <BarChart3 size={20} />
+                </span>
+                Painel do grupo
+              </button>
               <button
                 type="button"
                 role="menuitem"
