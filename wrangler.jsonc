@@ -22,8 +22,7 @@
       "name": "racha-dev",
       "vars": {
         "GROUP_NAME": "Racha (dev)",
-        "SEED_ENABLED": "true",
-        "GOOGLE_CLIENT_ID": "804596962267-7jq3ik3521q3snknunsjr3u02lc9tsd8.apps.googleusercontent.com"
+        "SEED_ENABLED": "true"
       },
       "assets": {
         "not_found_handling": "single-page-application",
