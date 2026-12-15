@@ -5,7 +5,7 @@ import { useApp } from '../store'
 import { Avatar } from './Avatar'
 import { Popover } from './Popover'
 
-const MAX_OTHERS = 3
+const MAX_OTHERS = 2
 const ME_SIZE = 40
 const OTHER_SIZE = 32
 
@@ -43,28 +43,28 @@ export function OnlineBubbles({ global = false }: { global?: boolean }) {
       <button
         ref={triggerRef}
         type="button"
-        className="flex shrink-0 items-center rounded-full pr-1"
+        className="flex shrink-0 items-center rounded-full"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={label}
         title={label}
         onClick={() => setOpen((value) => !value)}
       >
-        <span className="relative z-10 rounded-full ring-2 ring-bg" style={ring}>
-          <Avatar name={me.name} src={me.avatar} size={ME_SIZE} online />
-        </span>
-        {visible.map((member, index) => (
-          <span key={member.id} className="relative -ml-2.5 rounded-full ring-2 ring-bg" style={{ ...ring, zIndex: 9 - index }}>
-            <Avatar name={member.name} src={member.avatar} size={OTHER_SIZE} />
-          </span>
-        ))}
         {extra > 0 ? (
-          <span className="relative -ml-1.5 inline-flex items-center justify-center rounded-full bg-raised text-xs font-semibold text-muted ring-2 ring-bg" style={{ width: OTHER_SIZE, height: OTHER_SIZE, zIndex: 1 }}>
+          <span className="relative inline-flex items-center justify-center rounded-full bg-raised pr-2.5 text-xs font-semibold text-muted ring-2 ring-bg" style={{ width: OTHER_SIZE, height: OTHER_SIZE, zIndex: 1 }}>
             +{extra}
           </span>
         ) : null}
+        {[...visible].reverse().map((member, index) => (
+          <span key={member.id} className={`relative rounded-full ring-2 ring-bg ${index === 0 && extra === 0 ? '' : '-ml-2.5'}`} style={{ ...ring, zIndex: 2 + index }}>
+            <Avatar name={member.name} src={member.avatar} size={OTHER_SIZE} />
+          </span>
+        ))}
+        <span className={`relative rounded-full ring-2 ring-bg ${visible.length > 0 || extra > 0 ? '-ml-2.5' : ''}`} style={{ ...ring, zIndex: 10 }}>
+          <Avatar name={me.name} src={me.avatar} size={ME_SIZE} online />
+        </span>
       </button>
-      <Popover anchorRef={triggerRef} open={open} onClose={() => setOpen(false)} label="Conta e pessoas online" minWidth={260}>
+      <Popover anchorRef={triggerRef} open={open} onClose={() => setOpen(false)} label="Conta e pessoas online" minWidth={260} maxHeightCap={320}>
         <div role="menu">
           <button type="button" role="menuitem" className={row} onClick={profile}>
             <Avatar name={me.name} src={me.avatar} size={32} />
