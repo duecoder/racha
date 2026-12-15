@@ -1,6 +1,6 @@
 export const LEGACY_GROUP_ID = 'praia'
 
-export type Member = { id: string; name: string; avatar?: string; priorityReceiverId?: string; claimed?: true; owner?: true; canEdit?: boolean }
+export type Member = { id: string; name: string; avatar?: string; pix?: string; priorityReceiverId?: string; claimed?: true; owner?: true; canEdit?: boolean }
 
 export type Share = { memberId: string; amount: number; weight?: number }
 
@@ -132,6 +132,7 @@ export type Account = {
   email: string
   name: string
   avatar?: string
+  pixKey?: string
   isAdmin: boolean
   googlePhoto: boolean
 }
