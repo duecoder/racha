@@ -70,7 +70,7 @@
 - `GROUP_KEY` foi removido; toda rota de dados exige sessão. `/api/admin/*` segue só com `X-Admin-Key`. Novo `GET /api/admin/export`, usado por `pnpm run export`.
 - Vínculo ao histórico: `POST /api/me/claim {memberId | newName}` (atômico, 409 se já tem dono ou se a conta já tem membro). `members.user_id` com índice único parcial.
 - Permissões: criador, ou pagador (`from_id` em acertos) nos lançamentos antigos sem criador, ou admin. Membros sem dono podem ser editados por qualquer conta; com dono, só pelo dono ou admin. O estado devolve `canEdit` e `claimed`, nunca ids de usuário nem e-mails.
-- Foto: `users.avatar` e `users.avatar_google` (128 px, ou 96 px se passar de 14.000 caracteres, só de `*.googleusercontent.com`). A do Google só vira `avatar` quando ambos estão vazios; logins seguintes só atualizam `avatar_google`. "Usar a foto do Google" no perfil copia de volta.
+- Foto: `users.avatar` e `users.avatar_google` (128 px, ou 96 px se passar de 14.000 caracteres, só de `*.googleusercontent.com`). A do Google só vira `avatar` quando ambos estão vazios, e ao vincular a conta a um membro que já tem foto, a do membro vence a que veio do Google automaticamente (só vale a foto que a própria pessoa escolheu em cima disso); logins seguintes só atualizam `avatar_google`. "Usar a foto do Google" no perfil copia de volta.
 - Excluir conta: apaga sessões, códigos, e-mail e foto; o membro vira "Ex-participante xxxx" e as despesas e saldos ficam.
 - Admin do app: `ADMIN_EMAILS` (secret), exposto como `isAdmin`.
 - Envio de e-mail por `worker-mailer` (`cloudflare:sockets`, sem `nodejs_compat`), atrás da interface `Mailer`. Ainda sem teste real contra o Gmail.

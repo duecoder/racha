@@ -83,6 +83,17 @@ describe('profile', () => {
     expect((await me(ana.cookie)).avatar).toBeUndefined()
   })
 
+  it('keeps the existing member photo over the one auto-adopted from Google on claim', async () => {
+    const id = await addMember('Ana')
+    await put(`/members/${id}/avatar`, { image: OTHER })
+    const session = await loginAs('ana@example.com', 'Ana')
+    await env.DB.prepare('UPDATE users SET avatar = ?1, avatar_google = ?1, google_sub = ? WHERE id = ?').bind(PIXEL, 'sub-ana', session.userId).run()
+    await post('/me/claim', { memberId: id }, session.cookie)
+    expect((await me(session.cookie)).avatar).toBe(OTHER)
+    const row = await env.DB.prepare('SELECT avatar_google FROM users WHERE id = ?').bind(session.userId).first<{ avatar_google: string }>()
+    expect(row?.avatar_google).toBe(PIXEL)
+  })
+
   it('copies the member avatar to the account on claim, only when the account has none', async () => {
     const id = await addMember('Ana')
     await put(`/members/${id}/avatar`, { image: OTHER })

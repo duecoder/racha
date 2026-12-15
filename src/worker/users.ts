@@ -111,7 +111,11 @@ export async function claimMember(db: D1Database, userId: string, memberId: stri
       .run()
     if (result.meta.changes > 0) {
       await db
-        .prepare('UPDATE users SET avatar = (SELECT avatar FROM members WHERE id = ?2) WHERE id = ?1 AND avatar IS NULL')
+        .prepare(
+          `UPDATE users SET avatar = (SELECT avatar FROM members WHERE id = ?2)
+           WHERE id = ?1 AND (SELECT avatar FROM members WHERE id = ?2) IS NOT NULL
+             AND (avatar IS NULL OR avatar IS avatar_google)`,
+        )
         .bind(userId, memberId)
         .run()
       return 'ok'
