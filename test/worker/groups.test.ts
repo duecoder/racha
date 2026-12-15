@@ -93,6 +93,15 @@ describe('groups list and creation', () => {
     expect(state.groupName).toBe('Viagem')
   })
 
+  it('uses the member name given at creation instead of the account name', async () => {
+    const session = await loginAs('dona@example.com', 'Donamaria')
+    const res = await post('/groups', { name: 'Viagem', memberName: '  Maria  da   Praia ' }, session.cookie)
+    const group = (await res.json()) as GroupSummary
+    const state = await stateOf(group.id, session.cookie)
+    expect(state.members).toMatchObject([{ name: 'Maria da Praia', owner: true }])
+    expect((await post('/groups', { name: 'Outro', memberName: '   ' }, session.cookie)).status).toBe(422)
+  })
+
   it('validates the group name', async () => {
     const session = await loginAs('dona@example.com', 'Dona')
     expect((await post('/groups', { name: '   ' }, session.cookie)).status).toBe(422)

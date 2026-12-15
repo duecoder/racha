@@ -20,7 +20,7 @@ type AppValue = {
   groupId: string | null
   selectGroup: (id: string | null) => void
   refreshGroups: () => Promise<void>
-  createGroup: (name: string) => Promise<GroupSummary>
+  createGroup: (name: string, memberName: string) => Promise<GroupSummary>
   join: (token: string, input: JoinInput) => Promise<string>
   meId: string | null
   refreshing: boolean
@@ -213,8 +213,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const verifyCode = useCallback(async (email: string, code: string) => enter(await api.otpVerify(email, code)), [enter])
 
   const createGroup = useCallback(
-    async (name: string) => {
-      const group = await api.createGroup(name)
+    async (name: string, memberName: string) => {
+      const group = await api.createGroup(name, memberName)
       await refreshGroups()
       return group
     },

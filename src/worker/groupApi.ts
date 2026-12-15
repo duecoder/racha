@@ -160,7 +160,8 @@ groupsRoutes.get('/', async (c) => c.json({ groups: await listGroups(c.env.DB, a
 
 groupsRoutes.post('/', json(groupSchema), async (c) => {
   const auth = authOf(c)
-  const name = cleanName(c.req.valid('json').name)
+  const body = c.req.valid('json')
+  const name = cleanName(body.name)
   const now = new Date()
   if ((await countRecentGroups(c.env.DB, auth.userId, new Date(now.getTime() - 3600_000).toISOString())) >= LIMITS.groupCreatesPerHour) {
     throw new HttpError(429, 'too_many_groups', 'Você criou grupos demais em pouco tempo. Tente de novo mais tarde.', 3600)
@@ -168,7 +169,7 @@ groupsRoutes.post('/', json(groupSchema), async (c) => {
   if ((await countUserGroups(c.env.DB, auth.userId)) >= LIMITS.maxGroupsPerUser) {
     throw new HttpError(422, 'too_many_groups', `Você pode estar em até ${LIMITS.maxGroupsPerUser} grupos`)
   }
-  const memberName = auth.name.trim().slice(0, LIMITS.nameMax) || 'Pessoa'
+  const memberName = body.memberName === undefined ? auth.name.trim().slice(0, LIMITS.nameMax) || 'Pessoa' : cleanName(body.memberName)
   const id = await createGroup(c.env.DB, auth.userId, name, memberName, now.toISOString())
   const summary = (await listGroups(c.env.DB, auth.userId)).find((group) => group.id === id)
   return c.json(summary, 201)

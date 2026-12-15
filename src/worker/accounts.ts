@@ -133,7 +133,7 @@ authRoutes.post('/otp/request', json(otpRequestSchema), async (c) => {
     .bind(id, email, client, await hmacHex(pepper, `${email}:${code}`), now, now + LIMITS.otpTtlSeconds)
     .run()
   try {
-    await mailer.sendLoginCode(email, code, LIMITS.otpTtlSeconds / 60)
+    await mailer.sendLoginCode(email, code, LIMITS.otpTtlSeconds / 60, new URL(c.req.url).origin)
   } catch (error) {
     await db.prepare('DELETE FROM login_codes WHERE id = ?').bind(id).run()
     console.error('Falha ao enviar o código por e-mail:', error instanceof Error ? error.message : String(error))

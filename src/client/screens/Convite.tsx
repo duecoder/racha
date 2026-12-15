@@ -1,5 +1,6 @@
 import { Loader2, UserPlus } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
 import type { InvitePreview } from '../../shared/contract'
 import { ApiFailure, api } from '../api'
 import { Avatar } from '../components/Avatar'
@@ -14,6 +15,8 @@ export function ConviteScreen({ token }: { token: string }) {
   const [load, setLoad] = useState<Load>({ status: 'loading' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [newMode, setNewMode] = useState(false)
+  const [name, setName] = useState('')
 
   useEffect(() => {
     let active = true
@@ -41,6 +44,35 @@ export function ConviteScreen({ token }: { token: string }) {
       setBusy(false)
     }
   }
+
+  const submitName = (event: FormEvent) => {
+    event.preventDefault()
+    const clean = name.trim()
+    if (clean) void enter({ newName: clean })
+  }
+
+  const nameForm = (
+    <form onSubmit={submitName} className="space-y-3">
+      <div>
+        <label htmlFor="invite-name" className="label">
+          Seu nome no grupo
+        </label>
+        <input
+          id="invite-name"
+          className="field"
+          value={name}
+          maxLength={40}
+          autoComplete="off"
+          enterKeyHint="done"
+          placeholder="Como o pessoal te chama"
+          onChange={(event) => setName(event.target.value)}
+        />
+      </div>
+      <button type="submit" className="btn-primary w-full" disabled={busy || !name.trim()}>
+        {busy ? <Loader2 size={18} className="animate-spin" /> : <UserPlus size={18} />} Entrar no grupo
+      </button>
+    </form>
+  )
 
   return (
     <div className="flex min-h-dvh items-center justify-center px-4 py-8">
@@ -118,14 +150,16 @@ export function ConviteScreen({ token }: { token: string }) {
                     </li>
                   ))}
                 </ul>
-                <button type="button" className="btn-soft w-full" disabled={busy} onClick={() => void enter({ newName: account?.name ?? 'Pessoa' })}>
-                  <UserPlus size={18} /> Sou novo
-                </button>
+                {newMode ? (
+                  nameForm
+                ) : (
+                  <button type="button" className="btn-soft w-full" disabled={busy} onClick={() => setNewMode(true)}>
+                    <UserPlus size={18} /> Sou novo
+                  </button>
+                )}
               </>
             ) : (
-              <button type="button" className="btn-primary w-full" disabled={busy} onClick={() => void enter({ newName: account?.name ?? 'Pessoa' })}>
-                {busy ? <Loader2 size={18} className="animate-spin" /> : <UserPlus size={18} />} Entrar como {account?.name}
-              </button>
+              nameForm
             )}
             {error ? (
               <p role="alert" className="text-center text-sm text-negative">

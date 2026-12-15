@@ -82,7 +82,7 @@ export const api = {
     await send('DELETE', '/me')
   },
   groups: async () => (await json<{ groups: GroupSummary[] }>('GET', '/groups')).groups,
-  createGroup: (name: string) => json<GroupSummary>('POST', '/groups', { name }),
+  createGroup: (name: string, memberName: string) => json<GroupSummary>('POST', '/groups', { name, memberName }),
   invitePreview: (token: string) => json<InvitePreview>('GET', `/invites/${token}`),
   joinInvite: (token: string, input: JoinInput) => json<{ groupId: string; memberId: string }>('POST', `/invites/${token}/join`, input),
   renameGroup: (name: string) => json<{ name: string }>('PATCH', g(''), { name }),
