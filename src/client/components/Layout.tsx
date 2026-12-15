@@ -1,9 +1,9 @@
-import { Check, ChevronsUpDown, Download, Home, LayoutGrid, ListChecks, MoreVertical, Plus, RefreshCw, Settings, Share2, Users } from 'lucide-react'
+import { ChevronsUpDown, Download, Home, LayoutGrid, ListChecks, MoreVertical, Plus, RefreshCw, Settings, Share2, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useExport, useInvite } from '../actions'
-import { groupPath, inGroup, navigate, openGlobalSheet, openSheet } from '../router'
+import { inGroup, navigate, openSheet } from '../router'
 import { useApp } from '../store'
 import { Avatar } from './Avatar'
 import { Logo } from './Logo'
@@ -45,7 +45,7 @@ function TabLink({ tab, active }: { tab: Tab; active: boolean }) {
 function Menu() {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
-  const { account, state, groups, groupId } = useApp()
+  const { account, state } = useApp()
   const exportData = useExport(state?.groupName ?? 'grupo')
 
   useEffect(() => {
@@ -80,48 +80,6 @@ function Menu() {
       </button>
       {open ? (
         <div role="menu" className="card absolute right-0 z-30 mt-1 w-64 p-1.5 text-ink shadow-xl">
-          <p className="px-3 pt-1.5 pb-1 text-xs font-semibold tracking-wide text-muted uppercase">Grupos</p>
-          <div className="max-h-52 overflow-y-auto">
-            {(groups ?? []).map((group) => (
-              <button
-                key={group.id}
-                type="button"
-                role="menuitemradio"
-                aria-checked={group.id === groupId}
-                className={item}
-                onClick={() => {
-                  setOpen(false)
-                  navigate(groupPath(group.id))
-                }}
-              >
-                <span className="min-w-0 flex-1 truncate">{group.name}</span>
-                {group.id === groupId ? <Check size={16} className="shrink-0 text-brand" /> : null}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            role="menuitem"
-            className={item}
-            onClick={() => {
-              setOpen(false)
-              openGlobalSheet('/novo')
-            }}
-          >
-            <Plus size={18} /> Criar grupo
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className={item}
-            onClick={() => {
-              setOpen(false)
-              navigate('/')
-            }}
-          >
-            <LayoutGrid size={18} /> Todos os grupos
-          </button>
-          <div className="my-1.5 h-px bg-line" role="separator" />
           {account ? (
             <button
               type="button"
@@ -145,6 +103,17 @@ function Menu() {
             }}
           >
             <Settings size={18} /> Gerenciar grupo
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className={item}
+            onClick={() => {
+              setOpen(false)
+              navigate('/')
+            }}
+          >
+            <LayoutGrid size={18} /> Meus grupos
           </button>
           <button
             type="button"
