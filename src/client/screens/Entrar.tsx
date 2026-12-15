@@ -243,7 +243,7 @@ export function Entrar() {
             <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
-                className="btn-ghost"
+                className="btn-ghost px-3 text-sm whitespace-nowrap"
                 onClick={() => {
                   setStep('start')
                   setError(null)
@@ -251,7 +251,7 @@ export function Entrar() {
               >
                 <ArrowLeft size={16} /> Trocar e-mail
               </button>
-              <button type="button" className="btn-ghost" disabled={busy || resendIn > 0} onClick={() => void send()}>
+              <button type="button" className="btn-ghost px-3 text-sm whitespace-nowrap" disabled={busy || resendIn > 0} onClick={() => void send()}>
                 {resendIn > 0 ? `Reenviar em ${resendIn}s` : 'Reenviar código'}
               </button>
             </div>

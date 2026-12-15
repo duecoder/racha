@@ -82,9 +82,9 @@ export function PerfilSheet({ fallback }: { fallback: string }) {
   return (
     <Sheet title="Meu perfil" onClose={close} closing={closing} onClosed={onClosed} footer={footer}>
       <div className="space-y-5">
-        <div className="flex items-center gap-4">
-          <Avatar name={account.name} src={account.avatar} size={72} />
-          <div className="flex min-w-0 flex-1 flex-wrap gap-2">
+        <div className="flex flex-col items-center gap-3">
+          <Avatar name={account.name} src={account.avatar} size={88} />
+          <div className="flex flex-wrap justify-center gap-2">
             <button type="button" className="btn-soft" disabled={busy} onClick={() => inputRef.current?.click()}>
               <Camera size={18} /> {account.avatar ? 'Trocar foto' : 'Enviar foto'}
             </button>
