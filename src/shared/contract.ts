@@ -1,4 +1,5 @@
 import type { CategoryId } from './categories'
+import type { Anomaly, CfPoint, OpsPoint } from './ops'
 
 export const LEGACY_GROUP_ID = 'praia'
 
@@ -143,6 +144,52 @@ export type Account = {
   isAdmin: boolean
   googlePhoto: boolean
 }
+
+export type OpsTotals = { users: number; groups: number; people: number; entries: number; activeSessions: number; logins24h: number; lockedClients: number }
+
+export type OverviewResponse = {
+  range: string
+  step: number
+  start: number
+  end: number
+  totals: OpsTotals
+  own: {
+    points: OpsPoint[]
+    statuses: { ok: number; redirect: number; clientError: number; serverError: number }
+    routes: { route: string; requests: number; errors: number; avgMs: number; maxMs: number }[]
+    since: number | null
+  }
+  cloudflare: {
+    configured: boolean
+    error?: string
+    points: CfPoint[]
+    d1?: { points: { t: number; reads: number; writes: number; rowsRead: number; rowsWritten: number; p50: number; p99: number }[]; sizeBytes: number | null }
+  }
+  anomalies: Anomaly[]
+}
+
+export type AdminUser = {
+  id: string
+  email: string
+  name: string
+  createdAt: string
+  google: boolean
+  lastLoginAt: number | null
+  sessions: number
+  entries: number
+  groups: { id: string; name: string; role: 'owner' | 'member' }[]
+}
+
+export type AdminGroup = {
+  id: string
+  name: string
+  archived: boolean
+  createdAt: string
+  entries: number
+  members: { id: string; name: string; role: 'owner' | 'member'; email?: string; claimed: boolean; entries: number }[]
+}
+
+export type AdminLock = { client: string; failures: number; lockedFor: number }
 
 export type MeResponse = { user: Account | null; googleClientId: string | null }
 

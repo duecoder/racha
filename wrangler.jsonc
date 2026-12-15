@@ -9,6 +9,8 @@
   },
   "vars": {
     "GROUP_NAME": "Racha",
+    "WORKER_NAME": "racha",
+    "D1_DATABASE_ID": "e7d76ed4-4056-4ac6-90d0-cc752a21f2d0",
     "GOOGLE_CLIENT_ID": "804596962267-7jq3ik3521q3snknunsjr3u02lc9tsd8.apps.googleusercontent.com"
   },
   "d1_databases": [
@@ -25,6 +27,8 @@
       "name": "racha-dev",
       "vars": {
         "GROUP_NAME": "Racha (dev)",
+        "WORKER_NAME": "racha-dev",
+        "D1_DATABASE_ID": "146135a7-154d-404c-a5df-5dc2cddc7fc5",
         "SEED_ENABLED": "true",
         "GOOGLE_CLIENT_ID": "804596962267-7jq3ik3521q3snknunsjr3u02lc9tsd8.apps.googleusercontent.com"
       },

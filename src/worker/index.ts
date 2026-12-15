@@ -7,6 +7,7 @@ import { LIMITS } from '../shared/contract'
 import { SCENARIOS } from '../shared/scenarios'
 import { authRoutes, meRoutes } from './accounts'
 import { adminKey } from './auth'
+import { backoffice } from './backoffice'
 import { listAttempts, releaseAttempts } from './attempts'
 import { dataRoutes } from './data'
 import { countTotals } from './db'
@@ -18,6 +19,7 @@ import { clearAll, clearSeed, seedScenario } from './seed'
 import { csrf, loadAuth, requireAuth } from './session'
 import type { AppEnv } from './session'
 import { buildState } from './state'
+import { telemetry } from './telemetry'
 import { countUsers } from './users'
 
 const app = new Hono<AppEnv>().basePath('/api')
@@ -27,6 +29,8 @@ app.use('*', async (c, next) => {
   c.header('Cache-Control', 'no-store')
   c.header('X-Content-Type-Options', 'nosniff')
 })
+
+app.use('*', telemetry)
 
 const seedEnabled = createMiddleware<{ Bindings: Env }>(async (c, next) => {
   if (c.env.SEED_ENABLED !== 'true') throw new HttpError(404, 'not_found', 'Rota não encontrada')
@@ -113,6 +117,8 @@ app.route('/auth', authRoutes)
 app.use('*', requireAuth)
 
 app.route('/me', meRoutes)
+
+app.route('/backoffice', backoffice)
 
 const scoped = new Hono<AppEnv>()
 

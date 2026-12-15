@@ -1,0 +1,187 @@
+import type { D1Database } from '@cloudflare/workers-types'
+import { Hono } from 'hono'
+import { createMiddleware } from 'hono/factory'
+import type { AdminGroup, AdminUser, OverviewResponse } from '../shared/contract'
+import { RANGES, RANGE_IDS, alignedStart, bucketCf, bucketRows, detectAnomalies } from '../shared/ops'
+import type { RangeId } from '../shared/ops'
+import { listAttempts, releaseAttempts } from './attempts'
+import { cloudflareConfigured, fetchD1Series, fetchD1Size, fetchWorkerSeries } from './cloudflare'
+import { HttpError } from './errors'
+import { authOf } from './session'
+import type { AppEnv } from './session'
+import { firstRecorded, loadOwnRows, loadRouteStats, loadStatusSplit } from './telemetry'
+import { deleteAccount } from './users'
+
+export const backoffice = new Hono<AppEnv>()
+
+backoffice.use(
+  '*',
+  createMiddleware<AppEnv>(async (c, next) => {
+    if (!authOf(c).isAdmin) throw new HttpError(404, 'not_found', 'Rota não encontrada')
+    await next()
+  }),
+)
+
+async function count(db: D1Database, sql: string, ...binds: unknown[]): Promise<number> {
+  const row = await db.prepare(sql).bind(...binds).first<{ n: number }>()
+  return row?.n ?? 0
+}
+
+backoffice.get('/overview', async (c) => {
+  const db = c.env.DB
+  const id = (c.req.query('range') ?? '24h') as RangeId
+  if (!RANGE_IDS.includes(id)) throw new HttpError(400, 'invalid_request', 'Período inválido')
+  const range = RANGES[id]
+  const now = Math.floor(Date.now() / 1000)
+  const start = alignedStart(now, range.seconds, range.step)
+  const end = (Math.floor(now / range.step) + 1) * range.step
+
+  const configured = cloudflareConfigured(c.env)
+  const [rows, routes, statuses, since, cf, totals] = await Promise.all([
+    loadOwnRows(db, start, end),
+    loadRouteStats(db, start, end),
+    loadStatusSplit(db, start, end),
+    firstRecorded(db),
+    configured
+      ? Promise.all([fetchWorkerSeries(c.env, start, now), fetchD1Series(c.env, start, now), fetchD1Size(c.env)]).then(
+          ([worker, d1, size]) => ({ ok: true as const, worker, d1, size }),
+          (error: unknown) => ({ ok: false as const, message: error instanceof Error ? error.message : 'Falha ao consultar a Cloudflare' }),
+        )
+      : Promise.resolve(null),
+    Promise.all([
+      count(db, 'SELECT COUNT(*) AS n FROM users'),
+      count(db, 'SELECT COUNT(*) AS n FROM groups'),
+      count(db, 'SELECT COUNT(*) AS n FROM members'),
+      count(db, 'SELECT COUNT(*) AS n FROM entries'),
+      count(db, 'SELECT COUNT(DISTINCT user_id) AS n FROM sessions WHERE expires_at > ?', now),
+      count(db, 'SELECT COUNT(DISTINCT user_id) AS n FROM sessions WHERE created_at > ?', now - 86400),
+      listAttempts(db, now),
+    ]),
+  ])
+
+  const points = bucketRows(rows, start, end, range.step)
+  const cfPoints = cf?.ok ? bucketCf(cf.worker, start, end, range.step) : []
+  const cfErrors = cfPoints.reduce((sum, point) => sum + point.errors, 0)
+  const body: OverviewResponse = {
+    range: id,
+    step: range.step,
+    start,
+    end,
+    totals: {
+      users: totals[0],
+      groups: totals[1],
+      people: totals[2],
+      entries: totals[3],
+      activeSessions: totals[4],
+      logins24h: totals[5],
+      lockedClients: totals[6].filter((item) => item.lockedFor > 0).length,
+    },
+    own: { points, statuses, routes, since },
+    cloudflare: {
+      configured,
+      ...(cf && !cf.ok ? { error: cf.message } : {}),
+      points: cfPoints,
+      ...(cf?.ok ? { d1: { points: cf.d1, sizeBytes: cf.size } } : {}),
+    },
+    anomalies: detectAnomalies(points, cfErrors),
+  }
+  return c.json(body)
+})
+
+type UserRow = { id: string; email: string; name: string; created_at: string; google: number; last: number | null; sessions: number; entries: number }
+
+function like(text: string): string {
+  return `%${text.replace(/[\\%_]/g, (char) => `\\${char}`)}%`
+}
+
+backoffice.get('/users', async (c) => {
+  const db = c.env.DB
+  const q = (c.req.query('q') ?? '').trim().slice(0, 60)
+  const now = Math.floor(Date.now() / 1000)
+  const pattern = like(q)
+  const { results } = await db
+    .prepare(
+      `SELECT u.id, u.email, u.name, u.created_at, (u.google_sub IS NOT NULL) AS google,
+        (SELECT MAX(created_at) FROM sessions WHERE user_id = u.id) AS last,
+        (SELECT COUNT(*) FROM sessions WHERE user_id = u.id AND expires_at > ?1) AS sessions,
+        (SELECT COUNT(*) FROM entries WHERE created_by_user = u.id) AS entries
+       FROM users u
+       WHERE ?2 = '' OR u.email LIKE ?3 ESCAPE '\\' OR u.name LIKE ?3 ESCAPE '\\'
+          OR EXISTS (SELECT 1 FROM members m WHERE m.user_id = u.id AND m.name LIKE ?3 ESCAPE '\\')
+       ORDER BY COALESCE(last, 0) DESC, u.created_at DESC LIMIT 60`,
+    )
+    .bind(now, q, pattern)
+    .all<UserRow>()
+  const ids = results.map((row) => row.id)
+  const memberships = new Map<string, AdminUser['groups']>()
+  if (ids.length > 0) {
+    const { results: rows } = await db
+      .prepare(
+        `SELECT m.user_id, g.id, g.name, m.role FROM members m JOIN groups g ON g.id = m.group_id
+         WHERE m.user_id IN (${ids.map(() => '?').join(',')}) ORDER BY g.created_at, g.id`,
+      )
+      .bind(...ids)
+      .all<{ user_id: string; id: string; name: string; role: 'owner' | 'member' }>()
+    for (const row of rows) memberships.set(row.user_id, [...(memberships.get(row.user_id) ?? []), { id: row.id, name: row.name, role: row.role }])
+  }
+  const users: AdminUser[] = results.map((row) => ({
+    id: row.id,
+    email: row.email,
+    name: row.name,
+    createdAt: row.created_at,
+    google: row.google === 1,
+    lastLoginAt: row.last,
+    sessions: row.sessions,
+    entries: row.entries,
+    groups: memberships.get(row.id) ?? [],
+  }))
+  return c.json({ users, total: await count(db, 'SELECT COUNT(*) AS n FROM users') })
+})
+
+backoffice.post('/users/:id/signout', async (c) => {
+  const result = await c.env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(c.req.param('id')).run()
+  return c.json({ revoked: result.meta.changes })
+})
+
+backoffice.delete('/users/:id', async (c) => {
+  const id = c.req.param('id')
+  if (id === authOf(c).userId) throw new HttpError(409, 'cannot_delete_self', 'Use "Excluir minha conta" no seu perfil')
+  const user = await c.env.DB.prepare('SELECT email FROM users WHERE id = ?').bind(id).first<{ email: string }>()
+  if (!user) throw new HttpError(404, 'not_found', 'Conta não encontrada')
+  await deleteAccount(c.env.DB, id, user.email)
+  return c.body(null, 204)
+})
+
+backoffice.get('/groups', async (c) => {
+  const db = c.env.DB
+  const [groups, members] = await Promise.all([
+    db
+      .prepare(
+        `SELECT g.id, g.name, g.created_at, g.archived_at, (SELECT COUNT(*) FROM entries WHERE group_id = g.id) AS entries
+         FROM groups g ORDER BY g.created_at, g.id`,
+      )
+      .all<{ id: string; name: string; created_at: string; archived_at: string | null; entries: number }>(),
+    db
+      .prepare(
+        `SELECT m.id, m.group_id, m.name, m.role, u.email,
+          (SELECT COUNT(*) FROM entries e WHERE e.group_id = m.group_id AND (e.paid_by = m.id OR e.from_id = m.id)) AS entries
+         FROM members m LEFT JOIN users u ON u.id = m.user_id ORDER BY m.created_at, m.id`,
+      )
+      .all<{ id: string; group_id: string; name: string; role: 'owner' | 'member'; email: string | null; entries: number }>(),
+  ])
+  const out: AdminGroup[] = groups.results.map((group) => ({
+    id: group.id,
+    name: group.name,
+    archived: group.archived_at !== null,
+    createdAt: group.created_at,
+    entries: group.entries,
+    members: members.results
+      .filter((member) => member.group_id === group.id)
+      .map((member) => ({ id: member.id, name: member.name, role: member.role, claimed: member.email !== null, entries: member.entries, ...(member.email ? { email: member.email } : {}) })),
+  }))
+  return c.json({ groups: out })
+})
+
+backoffice.get('/locks', async (c) => c.json({ clients: await listAttempts(c.env.DB, Math.floor(Date.now() / 1000)) }))
+
+backoffice.delete('/locks', async (c) => c.json({ released: await releaseAttempts(c.env.DB, null) }))
