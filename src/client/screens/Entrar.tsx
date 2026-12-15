@@ -133,6 +133,7 @@ export function Entrar({ invite = false }: { invite?: boolean }) {
   const [email, setEmail] = useState('')
   const [step, setStep] = useState<'start' | 'code'>('start')
   const [busy, setBusy] = useState(false)
+  const [signingIn, setSigningIn] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [googleFailed, setGoogleFailed] = useState(false)
   const [resendIn, setResendIn] = useState(0)
@@ -165,6 +166,7 @@ export function Entrar({ invite = false }: { invite?: boolean }) {
     async (code: string) => {
       if (busy) return
       setBusy(true)
+      setSigningIn(true)
       setError(null)
       try {
         await verifyCode(email.trim(), code)
@@ -172,6 +174,7 @@ export function Entrar({ invite = false }: { invite?: boolean }) {
         setError(messageOf(failure))
         setResetKey((value) => value + 1)
         setBusy(false)
+        setSigningIn(false)
       }
     },
     [busy, email, verifyCode],
@@ -180,16 +183,28 @@ export function Entrar({ invite = false }: { invite?: boolean }) {
   const withGoogle = useCallback(
     async (credential: string) => {
       setBusy(true)
+      setSigningIn(true)
       setError(null)
       try {
         await googleLogin(credential)
       } catch (failure) {
         setError(messageOf(failure))
         setBusy(false)
+        setSigningIn(false)
       }
     },
     [googleLogin],
   )
+
+  if (signingIn) {
+    return (
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-5 px-4" role="status" aria-live="polite">
+        <Logo size={96} />
+        <Loader2 size={28} className="animate-spin text-brand" aria-hidden="true" />
+        <p className="text-sm text-muted">Entrando…</p>
+      </div>
+    )
+  }
 
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-5 px-4 py-8">
