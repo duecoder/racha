@@ -280,7 +280,7 @@ export function Layout({ activeTab, children, global = false }: Props) {
               <Wordmark height={18} />
             </div>
             <p className="hidden min-w-0 flex-1 truncate text-2xl font-bold lg:block">{global ? 'Seus grupos' : (state?.groupName ?? 'Racha')}</p>
-            <OnlineBubbles />
+            <OnlineBubbles global={global} />
             <button
               type="button"
               className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-raised hover:bg-overlay"
