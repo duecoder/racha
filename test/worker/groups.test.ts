@@ -201,8 +201,37 @@ describe('members without account', () => {
   })
 })
 
+describe('invite labels and stored links', () => {
+  it('stores a trimmed label and lets managers copy the link again', async () => {
+    const dona = await owned()
+    const created = (await (await post(`/groups/${dona.id}/invites`, { label: '  Família   toda ' }, dona.cookie)).json()) as InviteCreated
+    expect(created.label).toBe('Família toda')
+    const other = (await (await post(`/groups/${dona.id}/invites`, {}, dona.cookie)).json()) as InviteCreated
+    expect(other.label).toBeUndefined()
+    const list = ((await (await api(`/groups/${dona.id}/invites`, {}, dona.cookie)).json()) as { invites: { id: string; label?: string; copyable?: boolean }[] }).invites
+    expect(list.find((item) => item.id === created.id)).toMatchObject({ label: 'Família toda', copyable: true })
+    expect(list.find((item) => item.id === other.id)?.label).toBeUndefined()
+    const link = (await (await api(`/groups/${dona.id}/invites/${created.id}/link`, {}, dona.cookie)).json()) as { token: string }
+    expect(link.token).toBe(created.token)
+    expect((await api(`/invites/${link.token}`, {}, dona.cookie)).status).toBe(200)
+  })
+
+  it('hides the link from members and old invites without a sealed copy', async () => {
+    const dona = await owned()
+    const created = (await (await post(`/groups/${dona.id}/invites`, {}, dona.cookie)).json()) as InviteCreated
+    const ana = await loginAs('ana@example.com', 'Ana')
+    await claim({ newName: 'Ana' }, ana.cookie, dona.id)
+    expect((await api(`/groups/${dona.id}/invites/${created.id}/link`, {}, ana.cookie)).status).toBe(403)
+    await env.DB.prepare('UPDATE group_invites SET token_sealed = NULL WHERE id = ?').bind(created.id).run()
+    expect((await api(`/groups/${dona.id}/invites/${created.id}/link`, {}, dona.cookie)).status).toBe(404)
+    const list = ((await (await api(`/groups/${dona.id}/invites`, {}, dona.cookie)).json()) as { invites: { copyable?: boolean }[] }).invites
+    expect(list[0]?.copyable).toBeUndefined()
+    expect((await api(`/groups/${dona.id}/invites/missing/link`, {}, dona.cookie)).status).toBe(404)
+  })
+})
+
 describe('invites', () => {
-  it('creates, lists and revokes invites, storing only the hash', async () => {
+  it('creates, lists and revokes invites, keeping the token only as a hash and a sealed copy', async () => {
     const dona = await owned()
     const res = await post(`/groups/${dona.id}/invites`, {}, dona.cookie)
     expect(res.status).toBe(201)
@@ -213,6 +242,8 @@ describe('invites', () => {
     const list = (await (await api(`/groups/${dona.id}/invites`, {}, dona.cookie)).json()) as { invites: { id: string }[] }
     expect(list.invites.map((item) => item.id)).toEqual([invite.id])
     expect(JSON.stringify(list)).not.toContain(invite.token)
+    const sealed = await env.DB.prepare('SELECT token_sealed FROM group_invites WHERE id = ?').bind(invite.id).first<{ token_sealed: string }>()
+    expect(sealed!.token_sealed).not.toContain(invite.token)
     expect((await remove(`/groups/${dona.id}/invites/${invite.id}`, dona.cookie)).status).toBe(204)
     expect((await remove(`/groups/${dona.id}/invites/${invite.id}`, dona.cookie)).status).toBe(404)
     expect(((await (await api(`/groups/${dona.id}/invites`, {}, dona.cookie)).json()) as { invites: unknown[] }).invites).toEqual([])
@@ -344,7 +375,7 @@ describe('owner actions', () => {
     expect((await patch(`/groups/${dona.id}`, { name: ' ' }, dona.cookie)).status).toBe(422)
     const ana = await loginAs('ana@example.com', 'Ana')
     await post(`/invites/${await inviteToken(dona.id)}/join`, { newName: 'Ana' }, ana.cookie)
-    expect((await patch(`/groups/${dona.id}`, { name: 'Hack' }, ana.cookie)).status).toBe(403)
+    expect((await patch(`/groups/${dona.id}`, { name: 'Nome da turma' }, ana.cookie)).status).toBe(200)
     expect((await post(`/groups/${dona.id}/archive`, {}, ana.cookie)).status).toBe(403)
 
     expect((await post(`/groups/${dona.id}/archive`, {}, dona.cookie)).status).toBe(204)
@@ -431,7 +462,17 @@ describe('leaving a group', () => {
     expect(((await settled.json()) as { error: { message: string } }).error.message).toContain('despesas')
   })
 
-  it('does not let the owner leave and hides non-members', async () => {
+  it('lets owners be promoted and demoted, keeping at least one', async () => {
+    const { dona, donaId, ana, anaId } = await trio()
+    expect((await put(`/groups/${dona.id}/members/${anaId}/owner`, {}, ana.cookie)).status).toBe(403)
+    expect((await api(`/groups/${dona.id}/members/${donaId}/owner`, { method: 'DELETE' }, dona.cookie)).status).toBe(409)
+    expect((await put(`/groups/${dona.id}/members/${anaId}/owner`, {}, dona.cookie)).status).toBe(204)
+    expect((await stateOf(dona.id, dona.cookie)).members.find((m) => m.id === anaId)?.owner).toBe(true)
+    expect((await post(`/groups/${dona.id}/leave`, {}, dona.cookie)).status).toBe(204)
+    expect((await api(`/groups/${dona.id}/members/${anaId}/owner`, { method: 'DELETE' }, ana.cookie)).status).toBe(409)
+  })
+
+  it('does not let the only owner leave and hides non-members', async () => {
     const { dona } = await trio()
     const left = await post(`/groups/${dona.id}/leave`, {}, dona.cookie)
     expect(left.status).toBe(409)

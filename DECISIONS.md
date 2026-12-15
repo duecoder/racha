@@ -93,3 +93,11 @@
 - Cliente: rotas `#/` (lista), `#/g/:id/...`, `#/convite/:token`, `#/novo`, `#/perfil`. O último grupo fica em `localStorage` (`racha.group`); na primeira entrada, com um único grupo (ou o último aberto) vai direto, e o botão de trocar de grupo leva a `#/`. O convite link só mostra o token ao ser gerado (copiar/compartilhar com `navigator.share`). "Convidar" leva a Gerenciar grupo. Grupo arquivado esconde os botões de nova despesa e acerto.
 - Pendências: sem expiração de convite, sem transferência de dono, sem rate limit de convites por usuário além do teto de ativos; exclusão de grupo não existe (só arquivar).
 
+
+## Back-office no app
+
+- Acesso: `/api/backoffice/*` exige sessão e e-mail em `ADMIN_EMAILS`; quem não é admin recebe 404 (a área não existe para ele). A tela é `#/admin`, só aparece no menu para admin e redireciona os demais. É independente do `/api/admin/*` com `X-Admin-Key`, que continua para scripts.
+- Telemetria própria: middleware grava contadores por janela de 5 minutos em `request_stats` (rota normalizada, status, contagem, tempo total e máximo), via `waitUntil`, sem IP, usuário ou corpo. Chamadas do próprio back-office não entram. Retenção de 35 dias, limpeza ocasional.
+- Cloudflare (opcional): com os segredos `CF_API_TOKEN` (permissão Account Analytics: leitura) e `CF_ACCOUNT_ID`, mais as vars `WORKER_NAME` e `D1_DATABASE_ID` do `wrangler.jsonc`, o painel soma `workersInvocationsAdaptive` (invocações, erros, CPU e duração p50/p99) e `d1AnalyticsAdaptiveGroups` (consultas, linhas, latência) e o tamanho do banco. Sem os segredos o painel funciona só com a telemetria própria e explica como conectar. Falha na Cloudflare não derruba o painel.
+- Anomalias (`src/shared/ops.ts`): 5xx (perigo a partir de 5%), 429, 10 ou mais 401 em `/auth`, pico de 4× a mediana (mínimo 30), lentidão de 2× nos últimos terços e erros do Worker na Cloudflare.
+- Gestão de contas: busca por nome, e-mail ou nome de pessoa; deslogar de tudo; excluir conta (a pessoa vira ex-participante; não exclui a si mesmo); liberar bloqueios de login.

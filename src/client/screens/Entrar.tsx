@@ -198,10 +198,9 @@ export function Entrar({ invite = false }: { invite?: boolean }) {
 
   if (signingIn) {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-5 px-4" role="status" aria-live="polite">
-        <Logo size={96} />
-        <Loader2 size={28} className="animate-spin text-brand" aria-hidden="true" />
-        <p className="text-sm text-muted">Entrando…</p>
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-2 px-4 text-center" role="status" aria-live="polite">
+        <Loader2 size={32} className="animate-spin text-brand" aria-hidden="true" />
+        <p className="mt-2 text-base font-semibold">Entrando…</p>
       </div>
     )
   }
@@ -272,7 +271,7 @@ export function Entrar({ invite = false }: { invite?: boolean }) {
             <CodeInput disabled={busy} resetKey={resetKey} onComplete={(code) => void verify(code)} />
             {busy ? (
               <p className="flex items-center justify-center gap-2 text-sm text-muted">
-                <Loader2 size={16} className="animate-spin" /> Entrando...
+                <Loader2 size={16} className="animate-spin" /> Entrando…
               </p>
             ) : null}
             <div className="flex items-center justify-between gap-2">

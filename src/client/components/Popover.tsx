@@ -8,12 +8,13 @@ type Props = {
   onClose: () => void
   children: ReactNode
   minWidth?: number
+  maxHeightCap?: number
   label: string
 }
 
 type Placement = { left: number; width: number; maxHeight: number; top?: number; bottom?: number }
 
-export function Popover({ anchorRef, open, onClose, children, minWidth = 0, label }: Props) {
+export function Popover({ anchorRef, open, onClose, children, minWidth = 0, maxHeightCap = Infinity, label }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const [placement, setPlacement] = useState<Placement | null>(null)
   const onCloseRef = useRef(onClose)
@@ -85,7 +86,7 @@ export function Popover({ anchorRef, open, onClose, children, minWidth = 0, labe
       style={{
         left: placement?.left ?? 0,
         width: placement?.width,
-        maxHeight: placement?.maxHeight,
+        maxHeight: placement ? Math.min(placement.maxHeight, maxHeightCap) : undefined,
         top: placement?.top,
         bottom: placement?.bottom,
         visibility: placement ? 'visible' : 'hidden',

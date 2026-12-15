@@ -1,5 +1,5 @@
-import { Archive, ArchiveRestore, Copy, Download, Link2, LogOut, Share2, UserMinus } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { Archive, ArchiveRestore, Camera, Copy, Crown, Download, Link2, LogOut, Share2, Trash2, UserMinus } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { InviteInfo } from '../../shared/contract'
 import { copyInvite, shareInvite, useExport } from '../actions'
@@ -7,6 +7,7 @@ import { ApiFailure, api } from '../api'
 import { Avatar } from '../components/Avatar'
 import { Sheet, useSheetClose } from '../components/Sheet'
 import { navigate } from '../router'
+import { ImageError, toAvatar } from '../image'
 import { useApp } from '../store'
 import { useToast } from '../toast'
 
@@ -17,7 +18,10 @@ function inviteUrl(token: string): string {
 }
 
 function dayLabel(iso: string): string {
-  return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+  const date = new Date(iso)
+  const day = date.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')
+  const time = date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  return `${day}, ${time}`
 }
 
 export function GrupoSheet({ fallback }: { fallback: string }) {
@@ -26,14 +30,18 @@ export function GrupoSheet({ fallback }: { fallback: string }) {
   const { closing, close, onClosed } = useSheetClose(fallback)
   const exportData = useExport(state?.groupName ?? 'grupo')
   const [name, setName] = useState(state?.groupName ?? '')
+  const photoRef = useRef<HTMLInputElement>(null)
   const [invites, setInvites] = useState<InviteInfo[]>([])
   const [fresh, setFresh] = useState<string | null>(null)
+  const [label, setLabel] = useState('')
   const [confirm, setConfirm] = useState<Confirm>(null)
   const [busy, setBusy] = useState(false)
 
   const archived = state?.archived === true
   const isOwner = state?.viewer?.isOwner === true
   const canManage = isOwner || account?.isAdmin === true
+  const canEditGroup = state?.viewer?.memberId != null || account?.isAdmin === true
+  const ownerCount = state?.members.filter((member) => member.owner).length ?? 0
   const meId = state?.viewer?.memberId ?? null
 
   const loadInvites = useCallback(async () => {
@@ -72,15 +80,36 @@ export function GrupoSheet({ fallback }: { fallback: string }) {
     if (await run(() => api.renameGroup(clean), 'Nome atualizado')) await refresh()
   }
 
+  const pickPhoto = async (file: File | undefined) => {
+    if (!file) return
+    let image: string
+    try {
+      image = await toAvatar(file)
+    } catch (error) {
+      toast.show(error instanceof ImageError ? error.message : 'Não consegui ler a imagem.', { tone: 'error' })
+      return
+    }
+    if (await run(() => api.setGroupAvatar(image), 'Foto do grupo atualizada')) await refresh()
+  }
+
   const generate = async () => {
     let token: string | null = null
     const ok = await run(async () => {
-      token = (await api.createInvite()).token
+      token = (await api.createInvite(label)).token
     })
     if (ok && token) {
+      setLabel('')
       setFresh(inviteUrl(token))
       await loadInvites()
     }
+  }
+
+  const copyStored = async (id: string) => {
+    let url: string | null = null
+    const ok = await run(async () => {
+      url = inviteUrl(await api.inviteLink(id))
+    })
+    if (ok && url) await copyInvite(url, toast)
   }
 
   const revoke = async (id: string) => {
@@ -131,7 +160,34 @@ export function GrupoSheet({ fallback }: { fallback: string }) {
   return (
     <Sheet title="Gerenciar grupo" onClose={close} closing={closing} onClosed={onClosed} footer={footer}>
       <div className="space-y-4">
-        {canManage && !archived ? (
+        {canEditGroup && !archived ? (
+          <section className={`${section} flex flex-col items-center`} aria-label="Foto do grupo">
+            <Avatar name={state.groupName} src={state.groupAvatar} size={88} />
+            <input
+              ref={photoRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                event.target.value = ''
+                void pickPhoto(file)
+              }}
+            />
+            <div className="flex flex-wrap justify-center gap-2">
+              <button type="button" className="btn-soft" disabled={busy} onClick={() => photoRef.current?.click()}>
+                <Camera size={18} /> {state.groupAvatar ? 'Trocar foto' : 'Enviar foto'}
+              </button>
+              {state.groupAvatar ? (
+                <button type="button" className="btn-ghost" disabled={busy} onClick={() => void run(() => api.removeGroupAvatar(), 'Foto removida').then((ok) => (ok ? refresh() : undefined))}>
+                  <Trash2 size={18} /> Remover
+                </button>
+              ) : null}
+            </div>
+          </section>
+        ) : null}
+
+        {canEditGroup && !archived ? (
           <form onSubmit={(event) => void rename(event)} className={section}>
             <label htmlFor="group-rename" className="label">
               Nome do grupo
@@ -153,7 +209,7 @@ export function GrupoSheet({ fallback }: { fallback: string }) {
             </div>
             {fresh ? (
               <div className="space-y-2 rounded-control bg-bg/60 p-3">
-                <p className="text-xs text-muted">Este link aparece só agora. Copie ou compartilhe.</p>
+                <p className="text-xs text-muted">Link pronto. Copie ou compartilhe.</p>
                 <p className="text-[13px] break-all select-all">{fresh}</p>
                 <div className="flex gap-2">
                   <button type="button" className="btn-soft flex-1" onClick={() => void copyInvite(fresh, toast)}>
@@ -167,6 +223,21 @@ export function GrupoSheet({ fallback }: { fallback: string }) {
                 </div>
               </div>
             ) : null}
+            <div>
+              <label htmlFor="invite-label" className="label">
+                Nome do convite (opcional)
+              </label>
+              <input
+                id="invite-label"
+                className="field"
+                value={label}
+                maxLength={30}
+                autoComplete="off"
+                enterKeyHint="done"
+                placeholder="Ex.: Família, Trabalho"
+                onChange={(event) => setLabel(event.target.value)}
+              />
+            </div>
             <button type="button" className="btn-primary w-full" disabled={busy} onClick={() => void generate()}>
               <Link2 size={18} /> Gerar link de convite
             </button>
@@ -174,7 +245,15 @@ export function GrupoSheet({ fallback }: { fallback: string }) {
               <ul className="divide-y divide-line">
                 {invites.map((invite) => (
                   <li key={invite.id} className="flex min-h-12 items-center gap-3">
-                    <span className="flex-1 text-sm">Convite de {dayLabel(invite.createdAt)}</span>
+                    <span className="min-w-0 flex-1 py-2">
+                      <span className="block truncate text-[15px] font-medium">{invite.label ?? 'Convite'}</span>
+                      <span className="block text-xs text-muted">Criado em {dayLabel(invite.createdAt)}</span>
+                    </span>
+                    {invite.copyable ? (
+                      <button type="button" className="icon-btn text-brand hover:bg-ink/6" aria-label={`Copiar link de ${invite.label ?? 'convite'}`} disabled={busy} onClick={() => void copyStored(invite.id)}>
+                        <Copy size={18} />
+                      </button>
+                    ) : null}
                     <button type="button" className="btn-ghost px-3 text-sm text-negative" disabled={busy} onClick={() => void revoke(invite.id)}>
                       Revogar
                     </button>
@@ -200,6 +279,18 @@ export function GrupoSheet({ fallback }: { fallback: string }) {
                     {[member.owner ? 'Dono' : null, member.claimed ? null : 'Ainda sem conta'].filter(Boolean).join(' · ') || 'Membro'}
                   </span>
                 </span>
+                {canManage && !archived && member.claimed && (!member.owner || ownerCount > 1) ? (
+                  <button
+                    type="button"
+                    className={`icon-btn hover:bg-ink/6 ${member.owner ? 'text-brand' : 'text-muted hover:text-brand'}`}
+                    aria-label={member.owner ? `Remover ${member.name} como dono` : `Tornar ${member.name} dono`}
+                    title={member.owner ? 'Remover como dono' : 'Tornar dono'}
+                    disabled={busy}
+                    onClick={() => void run(() => (member.owner ? api.removeOwner(member.id) : api.makeOwner(member.id)), member.owner ? `${member.name} deixou de ser dono` : `${member.name} agora é dono`).then((ok) => (ok ? refresh() : undefined))}
+                  >
+                    <Crown size={18} />
+                  </button>
+                ) : null}
                 {canManage && !archived && !member.owner ? (
                   <button
                     type="button"
@@ -219,7 +310,7 @@ export function GrupoSheet({ fallback }: { fallback: string }) {
           <button type="button" className="btn-soft w-full" onClick={() => void exportData()}>
             <Download size={18} /> Baixar dados do grupo (JSON)
           </button>
-          {meId && !isOwner && !archived ? (
+          {meId && (!isOwner || ownerCount > 1) && !archived ? (
             <button type="button" className="btn-danger w-full" onClick={() => setConfirm({ kind: 'leave' })}>
               <LogOut size={18} /> Sair do grupo
             </button>

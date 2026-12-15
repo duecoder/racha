@@ -30,6 +30,8 @@ export const receiptSchema = z.object({
     .regex(/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/, 'imagem inválida'),
 })
 
+export const inviteSchema = z.object({ label: z.string().max(60).optional() })
+
 export const prioritySchema = z.object({ receiverId: id.nullable() })
 
 

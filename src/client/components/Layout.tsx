@@ -1,4 +1,4 @@
-import { BarChart3, Download, Home, ListChecks, MoreVertical, Plus, RefreshCw, Settings, Share2, Users, LayoutGrid } from 'lucide-react'
+import { BarChart3, ShieldCheck, Download, Home, ListChecks, MoreVertical, Plus, RefreshCw, Settings, Share2, Users, LayoutGrid } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -109,6 +109,22 @@ function Menu({ global }: { global: boolean }) {
                 <Avatar name={account.name} src={account.avatar} size={28} />
               </span>
               Meu perfil
+            </button>
+          ) : null}
+          {account?.isAdmin ? (
+            <button
+              type="button"
+              role="menuitem"
+              className={item}
+              onClick={() => {
+                setOpen(false)
+                navigate('/admin')
+              }}
+            >
+              <span className="inline-flex size-7 shrink-0 items-center justify-center">
+                <ShieldCheck size={20} />
+              </span>
+              Back-office
             </button>
           ) : null}
           {global ? null : (
@@ -264,7 +280,7 @@ export function Layout({ activeTab, children, global = false }: Props) {
               <Wordmark height={18} />
             </div>
             <p className="hidden min-w-0 flex-1 truncate text-2xl font-bold lg:block">{global ? 'Seus grupos' : (state?.groupName ?? 'Racha')}</p>
-            <OnlineBubbles />
+            <OnlineBubbles global={global} />
             <button
               type="button"
               className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-raised hover:bg-overlay"
@@ -289,7 +305,7 @@ export function Layout({ activeTab, children, global = false }: Props) {
         </header>
 
         <main className="mx-auto max-w-[640px] px-4 pt-4 pb-36 md:pt-6 lg:max-w-[1100px] lg:px-8 lg:pb-12">
-          {global ? null : <GroupSwitcher withIcon className="mb-3 lg:hidden" />}
+          {global ? null : <GroupSwitcher className="mb-3 lg:hidden" />}
           {busy ? activeTab === '/' || global ? <SummarySkeleton /> : <ListSkeleton /> : null}
           <div className={busy ? 'hidden' : undefined}>{children}</div>
         </main>

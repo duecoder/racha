@@ -4,7 +4,7 @@ import { LIMITS } from '../shared/contract'
 import type { InviteCreated, InvitePreview, JoinInput } from '../shared/contract'
 import { clearFailures, clientId, readAttempt, recordFailure } from './attempts'
 import { tooManyAttempts } from './auth'
-import { randomToken, sha256Hex } from './crypto'
+import { openText, randomToken, sealText, sha256Hex } from './crypto'
 import { countMembers, insertMember, isUniqueViolation, loadAll } from './db'
 import { computeBalances } from '../shared/balances'
 import { HttpError } from './errors'
@@ -17,7 +17,9 @@ import {
   createJoinedMember,
   findGroup,
   findGroupMember,
+  countOwners,
   findInviteGroup,
+  findInviteSealed,
   findMembership,
   listGroups,
   listInvites,
@@ -25,16 +27,23 @@ import {
   renameGroup,
   revokeInvite,
   setArchived,
+  setGroupAvatar,
+  setMemberRole,
   uniqueMemberName,
   unclaimedMembers,
 } from './groups'
-import { groupSchema, joinSchema, memberSchema } from './schemas'
+import { avatarSchema, groupSchema, inviteSchema, joinSchema, memberSchema } from './schemas'
 import { authOf, ctxOf, requireAuth, viewerOf } from './session'
 import type { AppEnv } from './session'
 import { cleanName, json } from './validate'
 
 function forbidden(message = 'Só o dono do grupo pode fazer isso'): HttpError {
   return new HttpError(403, 'forbidden', message)
+}
+
+function assertMember(c: Parameters<typeof ctxOf>[0]): void {
+  const { viewer } = ctxOf(c)
+  if (viewer.memberId === null && !viewer.isAdmin) throw forbidden('Só quem está no grupo pode fazer isso')
 }
 
 function assertManager(c: Parameters<typeof ctxOf>[0]): void {
@@ -61,10 +70,22 @@ export const groupAccess = createMiddleware<AppEnv>(async (c, next) => {
 export const manageRoutes = new Hono<AppEnv>()
 
 manageRoutes.patch('/', json(groupSchema), async (c) => {
-  assertManager(c)
+  assertMember(c)
   const name = cleanName(c.req.valid('json').name)
   await renameGroup(c.env.DB, ctxOf(c).group.id, name)
   return c.json({ name })
+})
+
+manageRoutes.put('/avatar', json(avatarSchema), async (c) => {
+  assertMember(c)
+  await setGroupAvatar(c.env.DB, ctxOf(c).group.id, c.req.valid('json').image)
+  return c.body(null, 204)
+})
+
+manageRoutes.delete('/avatar', async (c) => {
+  assertMember(c)
+  await setGroupAvatar(c.env.DB, ctxOf(c).group.id, null)
+  return c.body(null, 204)
 })
 
 manageRoutes.post('/archive', async (c) => {
@@ -79,10 +100,25 @@ manageRoutes.post('/unarchive', async (c) => {
   return c.body(null, 204)
 })
 
-manageRoutes.post('/invites', async (c) => {
+function sealSecret(c: Parameters<typeof ctxOf>[0]): string | null {
+  const pepper = c.env.AUTH_PEPPER
+  return pepper && pepper.length >= LIMITS.pepperMinLength ? pepper : null
+}
+
+manageRoutes.post('/invites', json(inviteSchema), async (c) => {
   assertManager(c)
   const token = randomToken(24)
-  const created = await createInvite(c.env.DB, ctxOf(c).group.id, viewerOf(c).userId, await sha256Hex(token), new Date().toISOString())
+  const label = (c.req.valid('json').label ?? '').trim().replace(/\s+/g, ' ').slice(0, LIMITS.inviteLabelMax)
+  const secret = sealSecret(c)
+  const created = await createInvite(
+    c.env.DB,
+    ctxOf(c).group.id,
+    viewerOf(c).userId,
+    await sha256Hex(token),
+    new Date().toISOString(),
+    label === '' ? null : label,
+    secret ? await sealText(secret, token) : null,
+  )
   if (created === 'limit') {
     throw new HttpError(422, 'too_many_invites', `O grupo aceita até ${LIMITS.maxActiveInvites} convites ativos. Revogue algum antes.`)
   }
@@ -93,6 +129,15 @@ manageRoutes.post('/invites', async (c) => {
 manageRoutes.get('/invites', async (c) => {
   assertManager(c)
   return c.json({ invites: await listInvites(c.env.DB, ctxOf(c).group.id) })
+})
+
+manageRoutes.get('/invites/:id/link', async (c) => {
+  assertManager(c)
+  const secret = sealSecret(c)
+  const sealed = await findInviteSealed(c.env.DB, ctxOf(c).group.id, c.req.param('id'))
+  const token = secret && sealed ? await openText(secret, sealed) : null
+  if (!token) throw new HttpError(404, 'not_found', 'Esse convite foi criado antes e o link não pode ser recuperado. Gere um novo.')
+  return c.json({ token })
 })
 
 manageRoutes.delete('/invites/:id', async (c) => {
@@ -120,6 +165,27 @@ manageRoutes.post('/members', json(memberSchema), async (c) => {
   return c.json(member, 201)
 })
 
+manageRoutes.put('/members/:id/owner', async (c) => {
+  assertManager(c)
+  const groupId = ctxOf(c).group.id
+  const target = await findGroupMember(c.env.DB, groupId, c.req.param('id'))
+  if (!target) throw new HttpError(404, 'not_found', 'Pessoa não encontrada')
+  if (target.user_id === null) throw new HttpError(409, 'needs_account', 'Só quem já entrou com a própria conta pode virar dono')
+  await setMemberRole(c.env.DB, groupId, target.id, 'owner')
+  return c.body(null, 204)
+})
+
+manageRoutes.delete('/members/:id/owner', async (c) => {
+  assertManager(c)
+  const groupId = ctxOf(c).group.id
+  const target = await findGroupMember(c.env.DB, groupId, c.req.param('id'))
+  if (!target) throw new HttpError(404, 'not_found', 'Pessoa não encontrada')
+  if (target.role !== 'owner') throw new HttpError(409, 'not_owner', 'Essa pessoa não é dona do grupo')
+  if ((await countOwners(c.env.DB, groupId)) <= 1) throw new HttpError(409, 'last_owner', 'O grupo precisa de pelo menos um dono. Torne outra pessoa dona antes.')
+  await setMemberRole(c.env.DB, groupId, target.id, 'member')
+  return c.body(null, 204)
+})
+
 manageRoutes.delete('/members/:id', async (c) => {
   assertManager(c)
   const groupId = ctxOf(c).group.id
@@ -137,8 +203,8 @@ manageRoutes.post('/leave', async (c) => {
   const groupId = ctxOf(c).group.id
   const memberId = viewerOf(c).memberId
   if (!memberId) throw new HttpError(404, 'not_found', 'Você não faz parte deste grupo')
-  if (ctxOf(c).isOwner) {
-    throw new HttpError(409, 'owner_cannot_leave', 'O dono não pode sair do grupo. Arquive o grupo, se não for mais usar.')
+  if (ctxOf(c).isOwner && (await countOwners(c.env.DB, groupId)) <= 1) {
+    throw new HttpError(409, 'owner_cannot_leave', 'Você é o único dono. Torne outra pessoa dona antes de sair, ou arquive o grupo.')
   }
   if (!(await removeMember(c.env.DB, groupId, memberId))) {
     const { members, entries } = await loadAll(c.env.DB, groupId)

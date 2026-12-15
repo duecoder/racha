@@ -10,4 +10,8 @@ export type Env = {
   SMTP_USER?: string
   SMTP_PASS?: string
   SEED_ENABLED?: string
+  CF_API_TOKEN?: string
+  CF_ACCOUNT_ID?: string
+  WORKER_NAME?: string
+  D1_DATABASE_ID?: string
 }

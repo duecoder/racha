@@ -3,6 +3,7 @@ import { computeBalances, totalSpent } from '../shared/balances'
 import type { GroupState, Member } from '../shared/contract'
 import { simplifyDebts } from '../shared/settle'
 import { loadAll } from './db'
+import { findGroupAvatar } from './groups'
 import type { Viewer } from './permissions'
 
 function priorityMap(members: Member[]): Map<string, string> {
@@ -10,11 +11,12 @@ function priorityMap(members: Member[]): Map<string, string> {
 }
 
 export async function buildState(db: D1Database, groupName: string, viewer: Viewer | undefined, groupId: string): Promise<GroupState> {
-  const { members, entries } = await loadAll(db, groupId, viewer)
+  const [{ members, entries }, avatar] = await Promise.all([loadAll(db, groupId, viewer), findGroupAvatar(db, groupId)])
   const balances = computeBalances(members, entries)
   return {
     groupId,
     groupName,
+    ...(avatar ? { groupAvatar: avatar } : {}),
     currency: 'BRL',
     members,
     entries,

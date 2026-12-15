@@ -33,7 +33,7 @@ export async function countRecentGroups(db: D1Database, userId: string, sinceIso
 export async function listGroups(db: D1Database, userId: string): Promise<GroupSummary[]> {
   const { results } = await db
     .prepare(
-      `SELECT g.id, g.name, m.role, g.archived_at,
+      `SELECT g.id, g.name, g.avatar, m.role, g.archived_at,
         (SELECT COUNT(*) FROM members x WHERE x.group_id = g.id) AS members,
         COALESCE((SELECT SUM(e.amount) FROM entries e WHERE e.group_id = g.id AND ((e.kind = 'expense' AND e.paid_by = m.id) OR (e.kind = 'payment' AND e.from_id = m.id))), 0)
         - COALESCE((SELECT SUM(s.amount) FROM entry_shares s JOIN entries e ON e.id = s.entry_id WHERE e.group_id = g.id AND s.member_id = m.id), 0)
@@ -43,7 +43,7 @@ export async function listGroups(db: D1Database, userId: string): Promise<GroupS
        ORDER BY g.archived_at IS NOT NULL, g.created_at, g.id`,
     )
     .bind(userId)
-    .all<{ id: string; name: string; role: string; archived_at: string | null; members: number; balance: number }>()
+    .all<{ id: string; name: string; avatar: string | null; role: string; archived_at: string | null; members: number; balance: number }>()
   return results.map((row) => ({
     id: row.id,
     name: row.name,
@@ -52,6 +52,7 @@ export async function listGroups(db: D1Database, userId: string): Promise<GroupS
     members: row.members,
     balance: row.balance,
     archived: row.archived_at !== null,
+    ...(row.avatar ? { avatar: row.avatar } : {}),
   }))
 }
 
@@ -70,28 +71,58 @@ export async function renameGroup(db: D1Database, id: string, name: string): Pro
   await db.prepare('UPDATE groups SET name = ? WHERE id = ?').bind(name, id).run()
 }
 
+export async function setGroupAvatar(db: D1Database, id: string, avatar: string | null): Promise<void> {
+  await db.prepare('UPDATE groups SET avatar = ? WHERE id = ?').bind(avatar, id).run()
+}
+
+export async function findGroupAvatar(db: D1Database, id: string): Promise<string | null> {
+  const row = await db.prepare('SELECT avatar FROM groups WHERE id = ?').bind(id).first<{ avatar: string | null }>()
+  return row?.avatar ?? null
+}
+
 export async function setArchived(db: D1Database, id: string, archivedAt: string | null): Promise<void> {
   await db.prepare('UPDATE groups SET archived_at = ? WHERE id = ?').bind(archivedAt, id).run()
 }
 
-export async function createInvite(db: D1Database, groupId: string, userId: string, tokenHash: string, nowIso: string): Promise<InviteInfo | 'limit'> {
+export async function createInvite(
+  db: D1Database,
+  groupId: string,
+  userId: string,
+  tokenHash: string,
+  nowIso: string,
+  label: string | null,
+  sealed: string | null,
+): Promise<InviteInfo | 'limit'> {
   const id = crypto.randomUUID()
   const result = await db
     .prepare(
-      `INSERT INTO group_invites (id, group_id, token_hash, created_by_user, created_at)
-       SELECT ?1, ?2, ?3, ?4, ?5 WHERE (SELECT COUNT(*) FROM group_invites WHERE group_id = ?2 AND revoked_at IS NULL) < ?6`,
+      `INSERT INTO group_invites (id, group_id, token_hash, created_by_user, created_at, label, token_sealed)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?7, ?8 WHERE (SELECT COUNT(*) FROM group_invites WHERE group_id = ?2 AND revoked_at IS NULL) < ?6`,
     )
-    .bind(id, groupId, tokenHash, userId, nowIso, LIMITS.maxActiveInvites)
+        .bind(id, groupId, tokenHash, userId, nowIso, LIMITS.maxActiveInvites, label, sealed)
     .run()
-  return result.meta.changes > 0 ? { id, createdAt: nowIso } : 'limit'
+  return result.meta.changes > 0 ? { id, createdAt: nowIso, ...(label ? { label } : {}), ...(sealed ? { copyable: true as const } : {}) } : 'limit'
 }
 
 export async function listInvites(db: D1Database, groupId: string): Promise<InviteInfo[]> {
   const { results } = await db
-    .prepare('SELECT id, created_at FROM group_invites WHERE group_id = ? AND revoked_at IS NULL ORDER BY created_at DESC, id')
+    .prepare('SELECT id, created_at, label, token_sealed IS NOT NULL AS copyable FROM group_invites WHERE group_id = ? AND revoked_at IS NULL ORDER BY created_at DESC, id')
     .bind(groupId)
-    .all<{ id: string; created_at: string }>()
-  return results.map((row) => ({ id: row.id, createdAt: row.created_at }))
+    .all<{ id: string; created_at: string; label: string | null; copyable: number }>()
+  return results.map((row) => ({
+    id: row.id,
+    createdAt: row.created_at,
+    ...(row.label ? { label: row.label } : {}),
+    ...(row.copyable ? { copyable: true as const } : {}),
+  }))
+}
+
+export async function findInviteSealed(db: D1Database, groupId: string, id: string): Promise<string | null> {
+  const row = await db
+    .prepare('SELECT token_sealed FROM group_invites WHERE id = ? AND group_id = ? AND revoked_at IS NULL')
+    .bind(id, groupId)
+    .first<{ token_sealed: string | null }>()
+  return row?.token_sealed ?? null
 }
 
 export async function revokeInvite(db: D1Database, groupId: string, id: string, nowIso: string): Promise<boolean> {
@@ -199,6 +230,15 @@ export async function findGroupMember(
   id: string,
 ): Promise<{ id: string; role: string; user_id: string | null } | null> {
   return db.prepare('SELECT id, role, user_id FROM members WHERE id = ? AND group_id = ?').bind(id, groupId).first()
+}
+
+export async function setMemberRole(db: D1Database, groupId: string, id: string, role: 'owner' | 'member'): Promise<void> {
+  await db.prepare('UPDATE members SET role = ? WHERE id = ? AND group_id = ?').bind(role, id, groupId).run()
+}
+
+export async function countOwners(db: D1Database, groupId: string): Promise<number> {
+  const row = await db.prepare("SELECT COUNT(*) AS n FROM members WHERE group_id = ? AND role = 'owner'").bind(groupId).first<{ n: number }>()
+  return row?.n ?? 0
 }
 
 export async function removeMember(db: D1Database, groupId: string, id: string): Promise<boolean> {

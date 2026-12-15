@@ -1,4 +1,4 @@
-import type { Entry, EntryInput, GroupState, GroupSummary, InviteCreated, InviteInfo, InvitePreview, JoinInput, MeResponse, Member } from '../shared/contract'
+import type { AdminGroup, AdminLock, AdminUser, Entry, EntryInput, GroupState, GroupSummary, InviteCreated, InviteInfo, InvitePreview, JoinInput, MeResponse, Member, OverviewResponse } from '../shared/contract'
 
 export class ApiFailure extends Error {
   readonly status: number
@@ -60,6 +60,18 @@ async function json<T>(method: string, path: string, body?: unknown): Promise<T>
   return (await response.json()) as T
 }
 
+export const backoffice = {
+  overview: (range: string) => json<OverviewResponse>('GET', `/backoffice/overview?range=${encodeURIComponent(range)}`),
+  users: (q: string) => json<{ users: AdminUser[]; total: number }>('GET', `/backoffice/users?q=${encodeURIComponent(q)}`),
+  signOut: (id: string) => json<{ revoked: number }>('POST', `/backoffice/users/${encodeURIComponent(id)}/signout`, {}),
+  deleteUser: async (id: string) => {
+    await send('DELETE', `/backoffice/users/${encodeURIComponent(id)}`)
+  },
+  groups: () => json<{ groups: AdminGroup[] }>('GET', '/backoffice/groups'),
+  locks: () => json<{ clients: AdminLock[] }>('GET', '/backoffice/locks'),
+  releaseLocks: () => json<{ released: number }>('DELETE', '/backoffice/locks'),
+}
+
 export const api = {
   me: () => json<MeResponse>('GET', '/auth/me'),
   googleLogin: (credential: string) => json<MeResponse>('POST', '/auth/google', { credential }),
@@ -86,6 +98,18 @@ export const api = {
   createGroup: (name: string, memberName: string) => json<GroupSummary>('POST', '/groups', { name, memberName }),
   invitePreview: (token: string) => json<InvitePreview>('GET', `/invites/${token}`),
   joinInvite: (token: string, input: JoinInput) => json<{ groupId: string; memberId: string }>('POST', `/invites/${token}/join`, input),
+  setGroupAvatar: async (image: string) => {
+    await send('PUT', g('/avatar'), { image })
+  },
+  removeGroupAvatar: async () => {
+    await send('DELETE', g('/avatar'))
+  },
+  makeOwner: async (id: string) => {
+    await send('PUT', g(`/members/${id}/owner`), {})
+  },
+  removeOwner: async (id: string) => {
+    await send('DELETE', g(`/members/${id}/owner`))
+  },
   renameGroup: (name: string) => json<{ name: string }>('PATCH', g(''), { name }),
   archiveGroup: async () => {
     await send('POST', g('/archive'), {})
@@ -93,7 +117,8 @@ export const api = {
   unarchiveGroup: async () => {
     await send('POST', g('/unarchive'), {})
   },
-  createInvite: () => json<InviteCreated>('POST', g('/invites'), {}),
+  createInvite: (label: string) => json<InviteCreated>('POST', g('/invites'), label.trim() === '' ? {} : { label: label.trim() }),
+  inviteLink: async (id: string) => (await json<{ token: string }>('GET', g(`/invites/${id}/link`))).token,
   listInvites: async () => (await json<{ invites: InviteInfo[] }>('GET', g('/invites'))).invites,
   revokeInvite: async (id: string) => {
     await send('DELETE', g(`/invites/${id}`))
