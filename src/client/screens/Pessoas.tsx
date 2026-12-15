@@ -84,15 +84,16 @@ export function Pessoas() {
               ) : (
                 <>
                   <div className="min-w-0 flex-1">
+                    <div className="flex min-w-0 items-center gap-2">
                     {member.canEdit === false ? (
-                      <span className="block min-h-8 max-w-full truncate py-1 font-medium">
+                      <span className="block min-h-8 min-w-0 truncate py-1 font-medium">
                         {member.name}
                         {member.id === meId ? <span className="ml-2 text-xs font-semibold text-brand">você</span> : null}
                       </span>
                     ) : (
                       <button
                         type="button"
-                        className="-mx-2 block min-h-8 max-w-full truncate rounded-lg px-2 text-left font-medium hover:bg-ink/6"
+                        className="-mx-2 block min-h-8 min-w-0 truncate rounded-lg px-2 text-left font-medium hover:bg-ink/6"
                         onClick={() => setEditing(member.id)}
                         aria-label={`Renomear ${member.name}`}
                       >
@@ -100,12 +101,9 @@ export function Pessoas() {
                         {member.id === meId ? <span className="ml-2 text-xs font-semibold text-brand">você</span> : null}
                       </button>
                     )}
-                    {member.owner || !member.claimed ? (
-                      <p className="mb-0.5 flex gap-1.5 text-[11px] font-semibold">
-                        {member.owner ? <span className="rounded-full bg-brand/14 px-2 py-0.5 text-brand">Dono</span> : null}
-                        {!member.claimed ? <span className="rounded-full bg-ink/8 px-2 py-0.5 text-muted">Sem conta</span> : null}
-                      </p>
-                    ) : null}
+                      {member.owner ? <span className="shrink-0 rounded-full bg-brand/14 px-2 py-0.5 text-[11px] font-semibold text-brand">Dono</span> : null}
+                      {!member.claimed ? <span className="shrink-0 rounded-full bg-ink/8 px-2 py-0.5 text-[11px] font-semibold text-muted">Sem conta</span> : null}
+                    </div>
                     <p className="text-xs text-muted">
                       Pagou {formatBRL(balance?.paidExpenses ?? 0)} · Consumiu {formatBRL(balance?.consumedExpenses ?? 0)}
                     </p>
