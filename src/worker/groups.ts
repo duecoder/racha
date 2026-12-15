@@ -232,6 +232,15 @@ export async function findGroupMember(
   return db.prepare('SELECT id, role, user_id FROM members WHERE id = ? AND group_id = ?').bind(id, groupId).first()
 }
 
+export async function setMemberRole(db: D1Database, groupId: string, id: string, role: 'owner' | 'member'): Promise<void> {
+  await db.prepare('UPDATE members SET role = ? WHERE id = ? AND group_id = ?').bind(role, id, groupId).run()
+}
+
+export async function countOwners(db: D1Database, groupId: string): Promise<number> {
+  const row = await db.prepare("SELECT COUNT(*) AS n FROM members WHERE group_id = ? AND role = 'owner'").bind(groupId).first<{ n: number }>()
+  return row?.n ?? 0
+}
+
 export async function removeMember(db: D1Database, groupId: string, id: string): Promise<boolean> {
   const results = await db.batch([
     db

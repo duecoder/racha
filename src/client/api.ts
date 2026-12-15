@@ -92,6 +92,12 @@ export const api = {
   removeGroupAvatar: async () => {
     await send('DELETE', g('/avatar'))
   },
+  makeOwner: async (id: string) => {
+    await send('PUT', g(`/members/${id}/owner`), {})
+  },
+  removeOwner: async (id: string) => {
+    await send('DELETE', g(`/members/${id}/owner`))
+  },
   renameGroup: (name: string) => json<{ name: string }>('PATCH', g(''), { name }),
   archiveGroup: async () => {
     await send('POST', g('/archive'), {})

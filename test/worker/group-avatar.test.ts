@@ -26,12 +26,12 @@ describe('group avatar', () => {
     expect((await listOf(owner.cookie))[0]?.avatar).toBeUndefined()
   })
 
-  it('blocks plain members, strangers and invalid images', async () => {
+  it('lets any member set it, blocks strangers and invalid images', async () => {
     const owner = await owned()
     const member = await loginAs('ana@example.com', 'Ana')
     expect((await claim({ newName: 'Ana' }, member.cookie, owner.id)).status).toBe(201)
-    expect((await put(`/groups/${owner.id}/avatar`, { image: IMAGE }, member.cookie)).status).toBe(403)
-    expect((await api(`/groups/${owner.id}/avatar`, { method: 'DELETE' }, member.cookie)).status).toBe(403)
+    expect((await put(`/groups/${owner.id}/avatar`, { image: IMAGE }, member.cookie)).status).toBe(204)
+    expect((await api(`/groups/${owner.id}/avatar`, { method: 'DELETE' }, member.cookie)).status).toBe(204)
     const stranger = await loginAs('fora@example.com', 'Fora')
     expect((await put(`/groups/${owner.id}/avatar`, { image: IMAGE }, stranger.cookie)).status).toBe(404)
     expect((await put(`/groups/${owner.id}/avatar`, { image: 'data:text/html;base64,AAAA' }, owner.cookie)).status).toBe(400)

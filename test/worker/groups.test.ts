@@ -375,7 +375,7 @@ describe('owner actions', () => {
     expect((await patch(`/groups/${dona.id}`, { name: ' ' }, dona.cookie)).status).toBe(422)
     const ana = await loginAs('ana@example.com', 'Ana')
     await post(`/invites/${await inviteToken(dona.id)}/join`, { newName: 'Ana' }, ana.cookie)
-    expect((await patch(`/groups/${dona.id}`, { name: 'Hack' }, ana.cookie)).status).toBe(403)
+    expect((await patch(`/groups/${dona.id}`, { name: 'Nome da turma' }, ana.cookie)).status).toBe(200)
     expect((await post(`/groups/${dona.id}/archive`, {}, ana.cookie)).status).toBe(403)
 
     expect((await post(`/groups/${dona.id}/archive`, {}, dona.cookie)).status).toBe(204)
@@ -462,7 +462,17 @@ describe('leaving a group', () => {
     expect(((await settled.json()) as { error: { message: string } }).error.message).toContain('despesas')
   })
 
-  it('does not let the owner leave and hides non-members', async () => {
+  it('lets owners be promoted and demoted, keeping at least one', async () => {
+    const { dona, donaId, ana, anaId } = await trio()
+    expect((await put(`/groups/${dona.id}/members/${anaId}/owner`, {}, ana.cookie)).status).toBe(403)
+    expect((await api(`/groups/${dona.id}/members/${donaId}/owner`, { method: 'DELETE' }, dona.cookie)).status).toBe(409)
+    expect((await put(`/groups/${dona.id}/members/${anaId}/owner`, {}, dona.cookie)).status).toBe(204)
+    expect((await stateOf(dona.id, dona.cookie)).members.find((m) => m.id === anaId)?.owner).toBe(true)
+    expect((await post(`/groups/${dona.id}/leave`, {}, dona.cookie)).status).toBe(204)
+    expect((await api(`/groups/${dona.id}/members/${anaId}/owner`, { method: 'DELETE' }, ana.cookie)).status).toBe(409)
+  })
+
+  it('does not let the only owner leave and hides non-members', async () => {
     const { dona } = await trio()
     const left = await post(`/groups/${dona.id}/leave`, {}, dona.cookie)
     expect(left.status).toBe(409)

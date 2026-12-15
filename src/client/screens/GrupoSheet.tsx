@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, Camera, Copy, Download, Link2, LogOut, Share2, Trash2, UserMinus } from 'lucide-react'
+import { Archive, ArchiveRestore, Camera, Copy, Crown, Download, Link2, LogOut, Share2, Trash2, UserMinus } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { InviteInfo } from '../../shared/contract'
@@ -40,6 +40,8 @@ export function GrupoSheet({ fallback }: { fallback: string }) {
   const archived = state?.archived === true
   const isOwner = state?.viewer?.isOwner === true
   const canManage = isOwner || account?.isAdmin === true
+  const canEditGroup = state?.viewer?.memberId != null || account?.isAdmin === true
+  const ownerCount = state?.members.filter((member) => member.owner).length ?? 0
   const meId = state?.viewer?.memberId ?? null
 
   const loadInvites = useCallback(async () => {
@@ -158,7 +160,7 @@ export function GrupoSheet({ fallback }: { fallback: string }) {
   return (
     <Sheet title="Gerenciar grupo" onClose={close} closing={closing} onClosed={onClosed} footer={footer}>
       <div className="space-y-4">
-        {canManage && !archived ? (
+        {canEditGroup && !archived ? (
           <section className={`${section} flex flex-col items-center`} aria-label="Foto do grupo">
             <Avatar name={state.groupName} src={state.groupAvatar} size={88} />
             <input
@@ -185,7 +187,7 @@ export function GrupoSheet({ fallback }: { fallback: string }) {
           </section>
         ) : null}
 
-        {canManage && !archived ? (
+        {canEditGroup && !archived ? (
           <form onSubmit={(event) => void rename(event)} className={section}>
             <label htmlFor="group-rename" className="label">
               Nome do grupo
@@ -277,6 +279,18 @@ export function GrupoSheet({ fallback }: { fallback: string }) {
                     {[member.owner ? 'Dono' : null, member.claimed ? null : 'Ainda sem conta'].filter(Boolean).join(' · ') || 'Membro'}
                   </span>
                 </span>
+                {canManage && !archived && member.claimed && (!member.owner || ownerCount > 1) ? (
+                  <button
+                    type="button"
+                    className={`icon-btn hover:bg-ink/6 ${member.owner ? 'text-brand' : 'text-muted hover:text-brand'}`}
+                    aria-label={member.owner ? `Remover ${member.name} como dono` : `Tornar ${member.name} dono`}
+                    title={member.owner ? 'Remover como dono' : 'Tornar dono'}
+                    disabled={busy}
+                    onClick={() => void run(() => (member.owner ? api.removeOwner(member.id) : api.makeOwner(member.id)), member.owner ? `${member.name} deixou de ser dono` : `${member.name} agora é dono`).then((ok) => (ok ? refresh() : undefined))}
+                  >
+                    <Crown size={18} />
+                  </button>
+                ) : null}
                 {canManage && !archived && !member.owner ? (
                   <button
                     type="button"
@@ -296,7 +310,7 @@ export function GrupoSheet({ fallback }: { fallback: string }) {
           <button type="button" className="btn-soft w-full" onClick={() => void exportData()}>
             <Download size={18} /> Baixar dados do grupo (JSON)
           </button>
-          {meId && !isOwner && !archived ? (
+          {meId && (!isOwner || ownerCount > 1) && !archived ? (
             <button type="button" className="btn-danger w-full" onClick={() => setConfirm({ kind: 'leave' })}>
               <LogOut size={18} /> Sair do grupo
             </button>
