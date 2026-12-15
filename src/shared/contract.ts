@@ -115,6 +115,7 @@ export type Account = {
   avatar?: string
   isAdmin: boolean
   memberId: string | null
+  googlePhoto: boolean
 }
 
 export type MeResponse = { user: Account | null; googleClientId: string | null }

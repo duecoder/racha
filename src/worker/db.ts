@@ -62,8 +62,11 @@ export async function renameMember(db: D1Database, id: string, name: string): Pr
 }
 
 export async function setAvatar(db: D1Database, id: string, avatar: string | null): Promise<boolean> {
-  const result = await db.prepare('UPDATE members SET avatar = ? WHERE id = ?').bind(avatar, id).run()
-  return result.meta.changes > 0
+  const results = await db.batch([
+    db.prepare('UPDATE members SET avatar = ? WHERE id = ?').bind(avatar, id),
+    db.prepare('UPDATE users SET avatar = ? WHERE id = (SELECT user_id FROM members WHERE id = ?)').bind(avatar, id),
+  ])
+  return (results[0]?.meta.changes ?? 0) > 0
 }
 
 export async function touchPresence(db: D1Database, memberId: string | null, now: number, windowSeconds: number): Promise<string[]> {
@@ -167,7 +170,10 @@ export async function deleteEntry(db: D1Database, id: string): Promise<boolean> 
 
 export async function loadAll(db: D1Database, viewer?: Viewer): Promise<{ members: Member[]; entries: Entry[] }> {
   const [membersResult, entriesResult, sharesResult] = await db.batch([
-    db.prepare('SELECT id, name, avatar, priority_receiver_id, user_id FROM members ORDER BY created_at, id'),
+    db.prepare(
+      `SELECT m.id, m.name, COALESCE(u.avatar, m.avatar) AS avatar, m.priority_receiver_id, m.user_id
+       FROM members m LEFT JOIN users u ON u.id = m.user_id ORDER BY m.created_at, m.id`,
+    ),
     db.prepare(
       `SELECT entries.*, EXISTS(SELECT 1 FROM entry_receipts r WHERE r.entry_id = entries.id) AS has_receipt
        FROM entries ORDER BY date DESC, created_at DESC, id DESC`,

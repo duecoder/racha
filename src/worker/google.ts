@@ -1,3 +1,4 @@
+import { LIMITS } from '../shared/contract'
 import { base64UrlDecode } from './crypto'
 import { HttpError } from './errors'
 
@@ -87,4 +88,48 @@ export async function verifyGoogleToken(token: string, clientId: string, now: nu
     name: typeof claims.name === 'string' ? claims.name : null,
     picture: typeof claims.picture === 'string' ? claims.picture : null,
   }
+}
+
+function photoUrl(picture: string, size: number): string | null {
+  let url: URL
+  try {
+    url = new URL(picture)
+  } catch {
+    return null
+  }
+  if (url.protocol !== 'https:' || !url.hostname.endsWith('.googleusercontent.com')) return null
+  const sized = /=s\d+(?:-c)?$/.test(url.pathname) ? url.pathname.replace(/=s\d+(?:-c)?$/, `=s${size}-c`) : `${url.pathname}=s${size}-c`
+  return `${url.origin}${sized}`
+}
+
+function toBase64(bytes: Uint8Array): string {
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(binary)
+}
+
+async function downloadPhoto(url: string): Promise<string | null> {
+  const response = await fetch(url)
+  if (!response.ok) return null
+  const type = (response.headers.get('Content-Type') ?? '').split(';')[0]!.trim()
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(type)) return null
+  const bytes = new Uint8Array(await response.arrayBuffer())
+  if (bytes.length === 0 || bytes.length > LIMITS.avatarMaxChars) return null
+  const dataUrl = `data:${type};base64,${toBase64(bytes)}`
+  return dataUrl.length <= LIMITS.avatarMaxChars ? dataUrl : null
+}
+
+export async function fetchGooglePhoto(picture: string | null): Promise<string | null> {
+  if (!picture) return null
+  for (const size of [128, 96]) {
+    const url = photoUrl(picture, size)
+    if (!url) return null
+    try {
+      const photo = await downloadPhoto(url)
+      if (photo) return photo
+    } catch {
+      return null
+    }
+  }
+  return null
 }

@@ -10,7 +10,7 @@ import { findSessionUser, renewSession } from './users'
 
 export const SESSION_COOKIE = 'racha_session'
 
-export type Auth = Viewer & { email: string; name: string; avatar: string | null }
+export type Auth = Viewer & { email: string; name: string; avatar: string | null; googlePhoto: boolean }
 
 export type AppEnv = { Bindings: Env; Variables: { auth: Auth | null } }
 
@@ -59,6 +59,7 @@ export const loadAuth = createMiddleware<AppEnv>(async (c, next) => {
         name: row.name,
         avatar: row.avatar,
         memberId: row.member_id,
+        googlePhoto: row.google_photo === 1,
         isAdmin: parseAdminEmails(c.env.ADMIN_EMAILS).has(row.email.toLowerCase()),
       })
       if (row.expires_at - now < LIMITS.sessionRenewSeconds) {

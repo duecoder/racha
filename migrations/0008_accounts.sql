@@ -3,6 +3,7 @@ CREATE TABLE users (
   email TEXT NOT NULL UNIQUE COLLATE NOCASE,
   name TEXT NOT NULL,
   avatar TEXT,
+  avatar_google TEXT,
   google_sub TEXT UNIQUE,
   email_verified_at TEXT,
   created_at TEXT NOT NULL

@@ -5,10 +5,10 @@ import { useApp } from './store'
 import { useToast } from './toast'
 
 export function useInvite(): () => Promise<void> {
-  const { accessKey, state } = useApp()
+  const { state } = useApp()
   const toast = useToast()
   return useCallback(async () => {
-    const url = `${window.location.origin}${window.location.pathname}#k=${encodeURIComponent(accessKey)}`
+    const url = `${window.location.origin}${window.location.pathname}`
     if (typeof navigator.share === 'function') {
       try {
         await navigator.share({ title: state?.groupName ?? 'Racha', text: 'Entra no nosso Racha:', url })
@@ -23,7 +23,7 @@ export function useInvite(): () => Promise<void> {
     } catch {
       toast.show('Não deu para copiar o link', { tone: 'error' })
     }
-  }, [accessKey, state?.groupName, toast])
+  }, [state?.groupName, toast])
 }
 
 export function useExport(): () => Promise<void> {

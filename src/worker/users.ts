@@ -9,9 +9,9 @@ export type UserRow = {
   avatar: string | null
 }
 
-export type SessionUser = UserRow & { member_id: string | null; expires_at: number }
+export type SessionUser = UserRow & { member_id: string | null; expires_at: number; google_photo: number }
 
-export type LoginProfile = { email: string; name: string; avatar: string | null; googleSub: string | null }
+export type LoginProfile = { email: string; name: string; avatarGoogle: string | null; googleSub: string | null }
 
 export function nameFromEmail(email: string): string {
   const local = email.split('@')[0] ?? ''
@@ -41,17 +41,19 @@ export async function loginUser(db: D1Database, profile: LoginProfile, nowIso: s
     await db
       .prepare(
         `UPDATE users SET google_sub = COALESCE(google_sub, ?1), email_verified_at = COALESCE(email_verified_at, ?2),
-         avatar = COALESCE(avatar, ?3) WHERE id = ?4`,
+         avatar = CASE WHEN avatar IS NULL AND avatar_google IS NULL THEN ?3 ELSE avatar END,
+         avatar_google = COALESCE(?3, avatar_google) WHERE id = ?4`,
       )
-      .bind(profile.googleSub, nowIso, profile.avatar, existing.id)
+      .bind(profile.googleSub, nowIso, profile.avatarGoogle, existing.id)
       .run()
-    return { ...existing, avatar: existing.avatar ?? profile.avatar }
+    const fresh = await db.prepare('SELECT id, email, name, avatar FROM users WHERE id = ?').bind(existing.id).first<UserRow>()
+    return fresh ?? existing
   }
-  const user: UserRow = { id: crypto.randomUUID(), email: profile.email, name: profile.name, avatar: profile.avatar }
+  const user: UserRow = { id: crypto.randomUUID(), email: profile.email, name: profile.name, avatar: profile.avatarGoogle }
   try {
     await db
-      .prepare('INSERT INTO users (id, email, name, avatar, google_sub, email_verified_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .bind(user.id, user.email, user.name, user.avatar, profile.googleSub, nowIso, nowIso)
+      .prepare('INSERT INTO users (id, email, name, avatar, avatar_google, google_sub, email_verified_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(user.id, user.email, user.name, user.avatar, profile.avatarGoogle, profile.googleSub, nowIso, nowIso)
       .run()
   } catch (error) {
     if (!isUniqueViolation(error)) throw error
@@ -74,7 +76,8 @@ export async function createSession(db: D1Database, userId: string, now: number,
 export async function findSessionUser(db: D1Database, token: string, now: number): Promise<SessionUser | null> {
   return db
     .prepare(
-      `SELECT u.id, u.email, u.name, u.avatar, m.id AS member_id, s.expires_at
+      `SELECT u.id, u.email, u.name, u.avatar, m.id AS member_id, s.expires_at,
+              (u.google_sub IS NOT NULL AND u.avatar_google IS NOT NULL) AS google_photo
        FROM sessions s JOIN users u ON u.id = s.user_id LEFT JOIN members m ON m.user_id = u.id
        WHERE s.id = ?1 AND s.expires_at > ?2`,
     )
@@ -106,7 +109,13 @@ export async function claimMember(db: D1Database, userId: string, memberId: stri
       )
       .bind(userId, memberId)
       .run()
-    if (result.meta.changes > 0) return 'ok'
+    if (result.meta.changes > 0) {
+      await db
+        .prepare('UPDATE users SET avatar = (SELECT avatar FROM members WHERE id = ?2) WHERE id = ?1 AND avatar IS NULL')
+        .bind(userId, memberId)
+        .run()
+      return 'ok'
+    }
   } catch (error) {
     if (!isUniqueViolation(error)) throw error
     return 'has_member'
@@ -126,4 +135,45 @@ export async function createClaimedMember(db: D1Database, userId: string, name: 
     .bind(id, name, nameKey(name), nowIso, userId)
     .run()
   return result.meta.changes > 0 ? id : 'has_member'
+}
+
+export async function updateUserName(db: D1Database, userId: string, name: string): Promise<void> {
+  await db.prepare('UPDATE users SET name = ? WHERE id = ?').bind(name, userId).run()
+}
+
+export async function setUserAvatar(db: D1Database, userId: string, avatar: string | null): Promise<void> {
+  const statements = [db.prepare('UPDATE users SET avatar = ? WHERE id = ?').bind(avatar, userId)]
+  if (avatar === null) statements.push(db.prepare('UPDATE members SET avatar = NULL WHERE user_id = ?').bind(userId))
+  await db.batch(statements)
+}
+
+export async function adoptGoogleAvatar(db: D1Database, userId: string): Promise<boolean> {
+  const result = await db
+    .prepare('UPDATE users SET avatar = avatar_google WHERE id = ? AND google_sub IS NOT NULL AND avatar_google IS NOT NULL')
+    .bind(userId)
+    .run()
+  return result.meta.changes > 0
+}
+
+export async function deleteAccount(db: D1Database, userId: string, email: string): Promise<void> {
+  await db.batch([
+    db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId),
+    db.prepare('DELETE FROM login_codes WHERE email = ?').bind(email),
+    db.prepare("UPDATE members SET name = 'Ex-participante ' || substr(id, 1, 4), name_key = 'ex-participante ' || substr(id, 1, 4), avatar = NULL, user_id = NULL WHERE user_id = ?").bind(userId),
+    db.prepare('UPDATE entries SET created_by_user = NULL WHERE created_by_user = ?').bind(userId),
+    db.prepare('DELETE FROM users WHERE id = ?').bind(userId),
+  ])
+}
+
+export type AccountRow = UserRow & { member_id: string | null; google_photo: number }
+
+export async function loadAccountRow(db: D1Database, userId: string): Promise<AccountRow | null> {
+  return db
+    .prepare(
+      `SELECT u.id, u.email, u.name, u.avatar, m.id AS member_id,
+              (u.google_sub IS NOT NULL AND u.avatar_google IS NOT NULL) AS google_photo
+       FROM users u LEFT JOIN members m ON m.user_id = u.id WHERE u.id = ?`,
+    )
+    .bind(userId)
+    .first<AccountRow>()
 }

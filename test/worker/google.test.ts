@@ -36,7 +36,7 @@ function claims(overrides: Record<string, unknown> = {}): Record<string, unknown
     email: 'Gente@Example.com',
     email_verified: true,
     name: 'Gente Boa',
-    picture: 'https://example.com/foto.jpg',
+    picture: 'https://lh3.googleusercontent.com/a/abc=s96-c',
     iat: now,
     exp: now + 3600,
     ...overrides,
@@ -59,10 +59,31 @@ function loginWith(credential: string): Promise<Response> {
 let pair: Pair
 let fetchMock: ReturnType<typeof vi.fn>
 
+const PHOTO_BYTES = new Uint8Array([255, 216, 255, 224, 0, 16, 74, 70, 73, 70])
+const PHOTO_URL = `data:image/jpeg;base64,${btoa(String.fromCharCode(...PHOTO_BYTES))}`
+
+function photo(): Response {
+  return new Response(PHOTO_BYTES, { headers: { 'Content-Type': 'image/jpeg' } })
+}
+
 function serveKeys(...pairs: Pair[]): void {
-  fetchMock.mockImplementation(async () =>
-    Response.json({ keys: pairs.map((item) => item.jwk) }, { headers: { 'Cache-Control': 'public, max-age=3600' } }),
+  fetchMock.mockImplementation(async (url: string) =>
+    url.includes('googleapis.com')
+      ? Response.json({ keys: pairs.map((item) => item.jwk) }, { headers: { 'Cache-Control': 'public, max-age=3600' } })
+      : photo(),
   )
+}
+
+function certCalls(): number {
+  return fetchMock.mock.calls.filter(([url]) => String(url).includes('googleapis.com')).length
+}
+
+function photoCalls(): string[] {
+  return fetchMock.mock.calls.map(([url]) => String(url)).filter((url) => url.includes('googleusercontent.com'))
+}
+
+async function userRow(email = 'gente@example.com') {
+  return env.DB.prepare('SELECT avatar, avatar_google FROM users WHERE email = ?').bind(email).first<{ avatar: string | null; avatar_google: string | null }>()
 }
 
 async function errorCode(res: Response): Promise<string> {
@@ -89,23 +110,98 @@ describe('google login', () => {
     expect(fetchMock).toHaveBeenCalledWith('https://www.googleapis.com/oauth2/v3/certs')
     expect(res.headers.get('Set-Cookie')).toMatch(/^racha_session=[0-9a-f]{64}; .*HttpOnly/)
     const body = (await res.json()) as { user: { email: string; name: string; avatar: string }; googleClientId: string }
-    expect(body.user).toMatchObject({ email: 'gente@example.com', name: 'Gente Boa', avatar: 'https://example.com/foto.jpg' })
+    expect(body.user).toMatchObject({ email: 'gente@example.com', name: 'Gente Boa', avatar: PHOTO_URL })
     expect(body.googleClientId).toBe(CLIENT_ID)
     const row = await env.DB.prepare("SELECT google_sub, email_verified_at FROM users WHERE email = 'gente@example.com'").first<{ google_sub: string; email_verified_at: string }>()
     expect(row!.google_sub).toBe('sub-123')
     expect(row!.email_verified_at).toBeTruthy()
   })
 
+  it('downloads the photo at 128px, keeps it as avatar and as google copy', async () => {
+    await loginWith(await sign(pair, claims()))
+    expect(photoCalls()).toEqual(['https://lh3.googleusercontent.com/a/abc=s128-c'])
+    expect(await userRow()).toEqual({ avatar: PHOTO_URL, avatar_google: PHOTO_URL })
+  })
+
+  it('adds the size suffix when the url has none', async () => {
+    await loginWith(await sign(pair, claims({ picture: 'https://lh3.googleusercontent.com/a/abc' })))
+    expect(photoCalls()).toEqual(['https://lh3.googleusercontent.com/a/abc=s128-c'])
+  })
+
+  it('updates only the google copy on later logins', async () => {
+    await loginWith(await sign(pair, claims()))
+    await env.DB.prepare("UPDATE users SET avatar = 'data:image/jpeg;base64,AAAA', avatar_google = 'velha' WHERE email = 'gente@example.com'").run()
+    await loginWith(await sign(pair, claims()))
+    expect(await userRow()).toEqual({ avatar: 'data:image/jpeg;base64,AAAA', avatar_google: PHOTO_URL })
+  })
+
+  it('does not bring the photo back after the person removed it', async () => {
+    await loginWith(await sign(pair, claims()))
+    await env.DB.prepare("UPDATE users SET avatar = NULL WHERE email = 'gente@example.com'").run()
+    await loginWith(await sign(pair, claims()))
+    expect((await userRow())!.avatar).toBeNull()
+  })
+
+  it('copies the photo to an existing e-mail account without one', async () => {
+    await env.DB.prepare('INSERT INTO users (id, email, name, created_at) VALUES (?, ?, ?, ?)')
+      .bind('u9', 'gente@example.com', 'Gente', new Date().toISOString())
+      .run()
+    await loginWith(await sign(pair, claims()))
+    expect(await userRow()).toEqual({ avatar: PHOTO_URL, avatar_google: PHOTO_URL })
+  })
+
+  it('retries at 96px when the photo is too big, and logs in without photo if it still is', async () => {
+    const big = new Response(new Uint8Array(14_000), { headers: { 'Content-Type': 'image/jpeg' } })
+    fetchMock.mockImplementation(async (url: string) =>
+      url.includes('googleapis.com')
+        ? Response.json({ keys: [pair.jwk] }, { headers: { 'Cache-Control': 'max-age=3600' } })
+        : url.endsWith('=s128-c')
+          ? big.clone()
+          : photo(),
+    )
+    await loginWith(await sign(pair, claims()))
+    expect(photoCalls()).toEqual(['https://lh3.googleusercontent.com/a/abc=s128-c', 'https://lh3.googleusercontent.com/a/abc=s96-c'])
+    expect((await userRow())!.avatar).toBe(PHOTO_URL)
+
+    await env.DB.batch([env.DB.prepare('DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE email = ?)').bind('gente@example.com'), env.DB.prepare('DELETE FROM users WHERE email = ?').bind('gente@example.com')])
+    fetchMock.mockImplementation(async (url: string) =>
+      url.includes('googleapis.com') ? Response.json({ keys: [pair.jwk] }) : new Response(new Uint8Array(14_000), { headers: { 'Content-Type': 'image/jpeg' } }),
+    )
+    expect((await loginWith(await sign(pair, claims()))).status).toBe(200)
+    expect(await userRow()).toEqual({ avatar: null, avatar_google: null })
+  })
+
+  it.each([
+    ['a failed download', () => Promise.reject(new Error('sem rede'))],
+    ['an error status', () => Promise.resolve(new Response('x', { status: 404 }))],
+    ['a non image answer', () => Promise.resolve(new Response('<html>', { headers: { 'Content-Type': 'text/html' } }))],
+    ['an empty answer', () => Promise.resolve(new Response(new Uint8Array(0), { headers: { 'Content-Type': 'image/jpeg' } }))],
+  ])('still logs in after %s', async (_label, answer) => {
+    fetchMock.mockImplementation((url: string) =>
+      url.includes('googleapis.com') ? Promise.resolve(Response.json({ keys: [pair.jwk] })) : answer(),
+    )
+    expect((await loginWith(await sign(pair, claims()))).status).toBe(200)
+    expect((await userRow())!.avatar).toBeNull()
+  })
+
+  it('never fetches photos from other hosts', async () => {
+    for (const picture of ['https://evil.example.com/a.jpg', 'http://lh3.googleusercontent.com/a', 'nao-e-url']) {
+      await loginWith(await sign(pair, claims({ picture })))
+    }
+    expect(photoCalls()).toEqual([])
+    expect((await userRow())!.avatar).toBeNull()
+  })
+
   it('caches the keys and refetches only for an unknown key id', async () => {
     await loginWith(await sign(pair, claims()))
     await loginWith(await sign(pair, claims()))
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(certCalls()).toBe(1)
     const rotated = await makePair('kid-2')
     serveKeys(pair, rotated)
     expect((await loginWith(await sign(rotated, claims()))).status).toBe(200)
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(certCalls()).toBe(2)
     expect((await loginWith(await sign(await makePair('kid-3'), claims()))).status).toBe(401)
-    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(certCalls()).toBe(3)
   })
 
   it('refetches the keys once the cache has expired', async () => {
@@ -117,7 +213,7 @@ describe('google login', () => {
     } finally {
       vi.useRealTimers()
     }
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(certCalls()).toBe(2)
   })
 
   it('links the same address to one account across Google and the sub', async () => {

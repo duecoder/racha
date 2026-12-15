@@ -79,3 +79,5 @@ export const otpVerifySchema = z.object({
 })
 
 export const claimSchema = z.union([z.object({ memberId: id }), z.object({ newName: z.string() })])
+
+export const profileSchema = z.object({ name: z.string() })
