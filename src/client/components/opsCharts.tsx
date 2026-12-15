@@ -23,7 +23,11 @@ export function Ticks({ times, step }: { times: number[]; step: number }) {
         const previous = order === 0 ? null : times[picked[order - 1]!]!
         const showDay = !dayScale && (previous === null || day(previous) !== day(t))
         return (
-          <span key={t} className="absolute top-0 -translate-x-1/2 text-center text-[11px] leading-tight whitespace-nowrap text-muted" style={{ left: `${((index + 0.5) / count) * 100}%` }}>
+          <span
+            key={t}
+            className={`absolute top-0 text-[11px] leading-tight whitespace-nowrap text-muted ${index === count - 1 ? 'text-right' : index === 0 ? 'text-left' : '-translate-x-1/2 text-center'}`}
+            style={index === count - 1 ? { right: 0 } : index === 0 ? { left: 0 } : { left: `${((index + 0.5) / count) * 100}%` }}
+          >
             {dayScale ? day(t) : step >= 3 * 3600 ? `${clock(t).slice(0, 2)}h` : clock(t)}
             {showDay ? <span className="block opacity-70">{day(t)}</span> : null}
           </span>

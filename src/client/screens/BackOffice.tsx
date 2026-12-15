@@ -127,6 +127,7 @@ function Overview() {
   }, [range, load])
 
   const own = data?.own
+  const skip = data ? leadingEmpty(data) : 0
   const totals = useMemo(() => {
     if (!own) return null
     const requests = own.points.reduce((sum, point) => sum + point.requests, 0)
@@ -178,8 +179,8 @@ function Overview() {
             <Stat label="Contas ativas" value={number(data.totals.activeSessions)} hint={`${data.totals.logins24h} ${data.totals.logins24h === 1 ? 'entrada' : 'entradas'} em 24 h`} />
           </div>
 
-          <Section title="Requisições" aside={<span className="text-xs text-muted">a cada {data.step >= 86400 ? '1 dia' : data.step >= 3600 ? `${data.step / 3600} h` : `${data.step / 60} min`}</span>}>
-            <TimeBars points={own.points.map((point) => ({ t: point.t, total: point.requests, bad: point.serverErrors }))} step={data.step} unit="requisições" ariaLabel="Requisições ao longo do tempo" />
+          <Section title="Requisições" aside={<span className="text-xs text-muted">a cada {data.step >= 86400 ? '1 dia' : data.step >= 3600 ? `${data.step / 3600} h` : `${data.step / 60} min`}{skip > 0 ? ` · desde ${fullTime(data.start + skip * data.step)}` : ''}</span>}>
+            <TimeBars points={own.points.slice(skip).map((point) => ({ t: point.t, total: point.requests, bad: point.serverErrors }))} step={data.step} unit="requisições" ariaLabel="Requisições ao longo do tempo" />
             {own.since === null ? <p className="text-sm text-muted">A medição começa com o próximo acesso.</p> : null}
           </Section>
 
@@ -199,13 +200,13 @@ function Overview() {
               <p className="text-sm text-muted">Sem tráfego no período.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[420px] text-left text-sm">
+                <table className="w-full text-left text-sm">
                   <thead className="text-xs text-muted">
                     <tr>
                       <th className="pb-2 font-medium">Rota</th>
                       <th className="pb-2 text-right font-medium">Req.</th>
                       <th className="pb-2 text-right font-medium">Média</th>
-                      <th className="pb-2 text-right font-medium">Máx.</th>
+                      <th className="hidden pb-2 text-right font-medium sm:table-cell">Máx.</th>
                       <th className="pb-2 text-right font-medium">5xx</th>
                     </tr>
                   </thead>
@@ -217,7 +218,7 @@ function Overview() {
                         </td>
                         <td className="py-2 text-right">{number(row.requests)}</td>
                         <td className="py-2 text-right">{ms(row.avgMs)}</td>
-                        <td className="py-2 text-right text-muted">{ms(row.maxMs)}</td>
+                        <td className="hidden py-2 text-right text-muted sm:table-cell">{ms(row.maxMs)}</td>
                         <td className={`py-2 text-right ${row.errors ? 'font-semibold text-negative' : 'text-muted'}`}>{row.errors}</td>
                       </tr>
                     ))}
@@ -227,7 +228,7 @@ function Overview() {
             )}
           </Section>
 
-          <CloudflareSection data={data} />
+          <CloudflareSection data={data} skip={skip} />
 
           <Section title="O app em números">
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -243,6 +244,19 @@ function Overview() {
   )
 }
 
+function leadingEmpty(data: OverviewResponse): number {
+  const count = data.own.points.length
+  const firstIndex = (rows: { t: number }[]) => {
+    const index = rows.length === 0 ? count : Math.floor((rows[0]!.t - data.start) / data.step)
+    return Math.min(Math.max(0, index), count)
+  }
+  const own = data.own.points.findIndex((point) => point.requests > 0)
+  const cf = data.cloudflare.points.findIndex((point) => point.requests > 0)
+  const d1 = firstIndex(data.cloudflare.d1?.points.filter((point) => point.reads + point.writes > 0) ?? [])
+  const first = Math.min(own === -1 ? count : own, cf === -1 ? count : cf, d1)
+  return Math.max(0, Math.min(first - 1, count - 12))
+}
+
 function alignQueries(rows: { t: number; reads: number; writes: number }[], start: number, step: number, count: number): { t: number; total: number; bad: number }[] {
   const slots = Array.from({ length: count }, (_, index) => ({ t: start + index * step, total: 0, bad: 0 }))
   for (const row of rows) {
@@ -252,7 +266,7 @@ function alignQueries(rows: { t: number; reads: number; writes: number }[], star
   return slots
 }
 
-function CloudflareSection({ data }: { data: OverviewResponse }) {
+function CloudflareSection({ data, skip }: { data: OverviewResponse; skip: number }) {
   const cf = data.cloudflare
   if (!cf.configured) {
     return (
@@ -274,12 +288,13 @@ function CloudflareSection({ data }: { data: OverviewResponse }) {
       </Section>
     )
   }
-  const points = cf.points
-  const requests = points.reduce((sum, point) => sum + point.requests, 0)
-  const errors = points.reduce((sum, point) => sum + point.errors, 0)
-  const active = points.filter((point) => point.requests > 0)
+  const points = cf.points.slice(skip)
+  const allPoints = cf.points
+  const requests = allPoints.reduce((sum, point) => sum + point.requests, 0)
+  const errors = allPoints.reduce((sum, point) => sum + point.errors, 0)
+  const active = allPoints.filter((point) => point.requests > 0)
   const avgCpu = active.length === 0 ? 0 : active.reduce((sum, point) => sum + point.cpuP50 * point.requests, 0) / Math.max(1, requests)
-  const worstCpu = Math.max(0, ...points.map((point) => point.cpuP99))
+  const worstCpu = Math.max(0, ...allPoints.map((point) => point.cpuP99))
   const d1 = cf.d1
   const d1Totals = d1?.points.reduce((sum, point) => ({ reads: sum.reads + point.reads, writes: sum.writes + point.writes, rowsRead: sum.rowsRead + point.rowsRead, rowsWritten: sum.rowsWritten + point.rowsWritten }), { reads: 0, writes: 0, rowsRead: 0, rowsWritten: 0 })
   const d1Worst = Math.max(0, ...(d1?.points.map((point) => point.p99) ?? [0]))
@@ -312,7 +327,7 @@ function CloudflareSection({ data }: { data: OverviewResponse }) {
             <Stat label="Linhas lidas" value={number(d1Totals.rowsRead)} hint={`${number(d1Totals.rowsWritten)} escritas`} />
             <Stat label="Consulta mais lenta" value={ms(d1Worst)} hint="p99 do período" />
           </div>
-          <TimeBars points={alignQueries(d1.points, data.start, data.step, points.length)} step={data.step} unit="consultas" ariaLabel="Consultas ao banco" />
+          <TimeBars points={alignQueries(d1.points, data.start, data.step, allPoints.length).slice(skip)} step={data.step} unit="consultas" ariaLabel="Consultas ao banco" />
         </Section>
       ) : null}
     </>
