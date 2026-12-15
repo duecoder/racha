@@ -61,3 +61,16 @@
 - Limites: nome do item até 60 caracteres, até 80 itens, corpo de 128 KB só em `POST/PUT /entries`.
 - UI: quarto segmento "Itens", foto da nota abre direto a lista, todos marcados por padrão, atalhos Todos/Só eu/Copiar do anterior, modo pincel, item sem ninguém bloqueia salvar, "Usar 10%" na taxa, resumo por pessoa conferindo com o total da nota.
 - Pendente: ajustar a heurística com notas reais fotografadas.
+
+### Onda 3: contas e login (implementada)
+
+- Login com Google: ID token RS256 validado com JWKS em cache (refetch se o `kid` for desconhecido), conferindo `iss`, `aud`, `exp` (60 s de tolerância) e `email_verified`. Secundário: código por e-mail. As duas formas se unem pelo e-mail verificado.
+- OTP: 6 dígitos, HMAC-SHA256 com `AUTH_PEPPER`, 10 minutos, 5 tentativas por código. Envio: 1 a cada 30 s e 5 por hora por e-mail, 10 por hora por IP (hash). Resposta genérica. Só código inexistente, expirado ou esgotado conta para o bloqueio do IP (5 falhas, 2 horas).
+- Sessão: cookie `racha_session` (`HttpOnly`, `SameSite=Lax`, `Secure` fora de http), token de 32 bytes guardado como SHA-256, 90 dias, renovada quando faltam menos de 30. Mudanças exigem `X-Requested-With` e `Origin` da mesma origem.
+- `GROUP_KEY` foi removido; toda rota de dados exige sessão. `/api/admin/*` segue só com `X-Admin-Key`. Novo `GET /api/admin/export`, usado por `pnpm run export`.
+- Vínculo ao histórico: `POST /api/me/claim {memberId | newName}` (atômico, 409 se já tem dono ou se a conta já tem membro). `members.user_id` com índice único parcial.
+- Permissões: criador, ou pagador (`from_id` em acertos) nos lançamentos antigos sem criador, ou admin. Membros sem dono podem ser editados por qualquer conta; com dono, só pelo dono ou admin. O estado devolve `canEdit` e `claimed`, nunca ids de usuário nem e-mails.
+- Foto: `users.avatar` e `users.avatar_google` (128 px, ou 96 px se passar de 14.000 caracteres, só de `*.googleusercontent.com`). A do Google só vira `avatar` quando ambos estão vazios; logins seguintes só atualizam `avatar_google`. "Usar a foto do Google" no perfil copia de volta.
+- Excluir conta: apaga sessões, códigos, e-mail e foto; o membro vira "Ex-participante xxxx" e as despesas e saldos ficam.
+- Admin do app: `ADMIN_EMAILS` (secret), exposto como `isAdmin`.
+- Envio de e-mail por `worker-mailer` (`cloudflare:sockets`, sem `nodejs_compat`), atrás da interface `Mailer`. Ainda sem teste real contra o Gmail.
