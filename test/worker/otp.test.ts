@@ -233,7 +233,7 @@ describe('otp verify', () => {
 
 describe('login e-mail', () => {
   it('is short, in Portuguese, with the code and the validity and no links', () => {
-    const { subject, text } = loginEmail('123456', 10)
+    const { subject, text } = loginEmail('123456', 10, 'https://racha.example')
     expect(subject).toBe('123456 é o seu código do Racha')
     expect(text).toContain('123456')
     expect(text).toContain('10 minutos')

@@ -12,11 +12,18 @@ export function createSmtpMailer(env: Env): Mailer {
     throw new HttpError(503, 'not_configured', 'O envio de e-mail ainda não foi configurado')
   }
   return {
-    async sendLoginCode(to, code, minutes) {
-      const { subject, text } = loginEmail(code, minutes)
+    async sendLoginCode(to, code, minutes, origin) {
+      const { subject, text, html } = loginEmail(code, minutes, origin)
       await WorkerMailer.send(
         { host: 'smtp.gmail.com', port: 465, secure: true, startTls: false, authType: 'plain', credentials: { username: user, password: pass } },
-        { from: { name: 'Racha', email: user }, to, subject, text },
+        {
+          from: { name: 'Racha', email: user },
+          to,
+          subject,
+          text,
+          html,
+          headers: { 'Auto-Submitted': 'auto-generated', 'X-Auto-Response-Suppress': 'All' },
+        },
       )
     },
   }
