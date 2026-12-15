@@ -37,6 +37,18 @@ export function Ticks({ times, step }: { times: number[]; step: number }) {
   )
 }
 
+function YAxis({ height, labels }: { height: string; labels: [string, string, string] }) {
+  return (
+    <div className={`relative ${height} w-11 shrink-0 text-left text-[11px] leading-none text-muted`} aria-hidden="true">
+      {labels.map((label, index) => (
+        <span key={index} className="absolute left-0 -translate-y-1/2" style={{ top: `${index * 50}%` }}>
+          {label}
+        </span>
+      ))}
+    </div>
+  )
+}
+
 export function fullTime(t: number): string {
   return new Date(t * 1000).toLocaleString('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
@@ -55,11 +67,7 @@ export function TimeBars({ points, step, unit, ariaLabel }: TimeBarsProps) {
   return (
     <div role="group" aria-label={ariaLabel}>
       <div className="flex gap-2">
-        <div className="flex h-36 w-10 shrink-0 flex-col justify-between text-right text-[11px] text-muted" aria-hidden="true">
-          <span>{max}</span>
-          <span>{Math.round(max / 2)}</span>
-          <span>0</span>
-        </div>
+        <YAxis height="h-36" labels={[String(max), String(Math.round(max / 2)), '0']} />
         <div className="relative min-w-0 flex-1">
           <div className="pointer-events-none absolute inset-x-0 top-0 h-36" aria-hidden="true">
             <div className="absolute inset-x-0 top-0 border-t border-line" />
@@ -90,7 +98,7 @@ export function TimeBars({ points, step, unit, ariaLabel }: TimeBarsProps) {
           <Ticks times={points.map((point) => point.t)} step={step} />
         </div>
       </div>
-      <p className="mt-2 min-h-5 pl-12 text-xs text-muted" aria-live="polite">
+      <p className="mt-2 min-h-5 text-xs text-muted" aria-live="polite">
         {chosen ? (
           <>
             <span className="font-semibold text-ink">{fullTime(chosen.t)}</span> · {chosen.total} {unit}
@@ -118,11 +126,7 @@ export function Lines({ times, step, lines, format, ariaLabel }: LinesProps) {
   return (
     <div>
       <div className="flex gap-2">
-        <div className="flex h-30 w-10 shrink-0 flex-col justify-between text-right text-[11px] text-muted" aria-hidden="true">
-          <span>{format(max)}</span>
-          <span>{format(max / 2)}</span>
-          <span>0</span>
-        </div>
+        <YAxis height="h-30" labels={[format(max), format(max / 2), '0']} />
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-30 min-w-0 flex-1 overflow-visible" role="img" aria-label={ariaLabel}>
           {[0, H / 2, H].map((line) => (
             <line key={line} x1="0" y1={line} x2={W} y2={line} className="stroke-line" strokeWidth="1" vectorEffect="non-scaling-stroke" />
@@ -141,10 +145,10 @@ export function Lines({ times, step, lines, format, ariaLabel }: LinesProps) {
           ))}
         </svg>
       </div>
-      <div className="pl-12">
+      <div className="pl-13">
         <Ticks times={times} step={step} />
       </div>
-      <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 pl-12 text-xs text-muted">
+      <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
         {lines.map((line) => (
           <span key={line.label} className="inline-flex items-center gap-1.5">
             <span className={`inline-block h-0.5 w-4 rounded ${line.tone.replace('stroke-', 'bg-')}`} aria-hidden="true" />
