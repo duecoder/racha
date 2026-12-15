@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { addMember, api, post, resetDb } from './helpers'
+import { addMember, api, loginAs, post, resetDb } from './helpers'
 
 beforeEach(resetDb)
 
@@ -20,9 +20,9 @@ describe('avatar', () => {
   it('stores, returns in state and removes an avatar', async () => {
     const id = await addMember('Ana')
     expect((await putAvatar(id, PIXEL)).status).toBe(204)
-    expect(await members()).toEqual([{ id, name: 'Ana', avatar: PIXEL }])
+    expect(await members()).toEqual([{ id, name: 'Ana', avatar: PIXEL, canEdit: true }])
     expect((await api(`/members/${id}/avatar`, { method: 'DELETE' })).status).toBe(204)
-    expect(await members()).toEqual([{ id, name: 'Ana' }])
+    expect(await members()).toEqual([{ id, name: 'Ana', canEdit: true }])
   })
 
   it('rejects invalid images and oversized payloads', async () => {
@@ -41,31 +41,35 @@ describe('avatar', () => {
     const id = await addMember('Ana')
     await putAvatar(id, PIXEL)
     await api(`/members/${id}`, { method: 'PATCH', body: JSON.stringify({ name: 'Ana Paula' }) })
-    expect(await members()).toEqual([{ id, name: 'Ana Paula', avatar: PIXEL }])
+    expect(await members()).toEqual([{ id, name: 'Ana Paula', avatar: PIXEL, canEdit: true }])
   })
 })
 
 describe('presence', () => {
-  it('lists who pinged recently', async () => {
-    const ana = await addMember('Ana')
-    const bia = await addMember('Bia')
-    expect(await (await post('/presence', { memberId: null })).json()).toEqual({ online: [] })
-    expect(await (await post('/presence', { memberId: ana })).json()).toEqual({ online: [ana] })
-    expect(await (await post('/presence', { memberId: bia })).json()).toEqual({ online: [ana, bia] })
+  async function linked(name: string, email: string): Promise<{ id: string; cookie: string }> {
+    const session = await loginAs(email, name)
+    const res = await post('/me/claim', { newName: name }, session.cookie)
+    return { id: ((await res.json()) as { memberId: string }).memberId, cookie: session.cookie }
+  }
+
+  it('lists who pinged recently, using the member of the session', async () => {
+    const ana = await linked('Ana', 'ana@example.com')
+    const bia = await linked('Bia', 'bia@example.com')
+    expect(await (await post('/presence', {})).json()).toEqual({ online: [] })
+    expect(await (await post('/presence', {}, ana.cookie)).json()).toEqual({ online: [ana.id] })
+    expect(await (await post('/presence', {}, bia.cookie)).json()).toEqual({ online: [ana.id, bia.id] })
   })
 
-  it('ignores unknown members and expires old pings', async () => {
-    const ana = await addMember('Ana')
-    expect(await (await post('/presence', { memberId: 'nope' })).json()).toEqual({ online: [] })
-    await post('/presence', { memberId: ana })
+  it('expires old pings', async () => {
+    const ana = await linked('Ana', 'ana@example.com')
+    await post('/presence', {}, ana.cookie)
     await env.DB.prepare('UPDATE members SET last_seen = ? WHERE id = ?')
-      .bind(Math.floor(Date.now() / 1000) - 3600, ana)
+      .bind(Math.floor(Date.now() / 1000) - 3600, ana.id)
       .run()
-    expect(await (await post('/presence', { memberId: null })).json()).toEqual({ online: [] })
+    expect(await (await post('/presence', {})).json()).toEqual({ online: [] })
   })
 
-  it('requires the access key and a valid body', async () => {
+  it('requires a session', async () => {
     expect((await api('/presence', { method: 'POST', body: '{}' }, null)).status).toBe(401)
-    expect((await post('/presence', {})).status).toBe(400)
   })
 })

@@ -14,7 +14,7 @@ describe('members', () => {
     const member = (await res.json()) as { id: string; name: string }
     expect(member.name).toBe('Ana')
     const state = (await (await api('/state')).json()) as { members: unknown[]; groupName: string }
-    expect(state.members).toEqual([member])
+    expect(state.members).toEqual([{ ...member, canEdit: true }])
     expect(state.groupName).toBe('Racha')
   })
 
@@ -68,7 +68,7 @@ describe('priority receiver', () => {
     expect(state.members.find((m) => m.id === palito)?.priorityReceiverId).toBe(eduardo)
     expect((await putPriority(palito, null)).status).toBe(204)
     state = (await (await api('/state')).json()) as State
-    expect(state.members.find((m) => m.id === palito)).toEqual({ id: palito, name: 'Palito' })
+    expect(state.members.find((m) => m.id === palito)).toEqual({ id: palito, name: 'Palito', canEdit: true })
   })
 
   it('validates the members involved', async () => {

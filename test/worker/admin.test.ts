@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { KEY, api, resetDb } from './helpers'
+import { api, resetDb } from './helpers'
 
 const ADMIN = 'chave-admin-de-teste-com-32-caracteres'
 
@@ -10,20 +10,20 @@ function admin(path: string, init: RequestInit = {}, key: string | null = ADMIN)
   return api(`/admin${path}`, { ...init, headers }, null)
 }
 
-async function lockGroupClient(ip: string): Promise<void> {
-  for (let i = 0; i < 5; i++) await api('/state', { headers: { 'CF-Connecting-IP': ip } }, 'errada')
+async function lockClient(ip: string): Promise<void> {
+  for (let i = 0; i < 5; i++) await admin('/stats', { headers: { 'CF-Connecting-IP': ip } }, 'errada')
 }
 
 beforeEach(resetDb)
 
 describe('back-office auth', () => {
-  it('rejects missing and wrong keys, and the group key does not work', async () => {
+  it('rejects missing and wrong keys, and a user session does not work', async () => {
     expect((await admin('/stats', {}, null)).status).toBe(401)
     expect((await admin('/stats', {}, 'errada')).status).toBe(401)
-    expect((await api('/admin/stats', {}, KEY)).status).toBe(401)
+    expect((await api('/admin/stats')).status).toBe(401)
   })
 
-  it('does not need the group key', async () => {
+  it('does not need a user session', async () => {
     expect((await admin('/stats')).status).toBe(200)
   })
 
@@ -68,10 +68,11 @@ describe('back-office auth', () => {
 
 describe('back-office locks', () => {
   it('reports stats and lists locked clients without exposing the full id', async () => {
-    await lockGroupClient('203.0.113.7')
-    const stats = (await (await admin('/stats')).json()) as { lockedClients: number; trackedClients: number }
+    await lockClient('203.0.113.7')
+    const stats = (await (await admin('/stats')).json()) as { lockedClients: number; trackedClients: number; users: number }
     expect(stats.lockedClients).toBe(1)
     expect(stats.trackedClients).toBe(1)
+    expect(stats.users).toBe(1)
     const { clients } = (await (await admin('/locks')).json()) as {
       clients: { client: string; failures: number; lockedFor: number }[]
     }
@@ -81,8 +82,8 @@ describe('back-office locks', () => {
   })
 
   it('releases one client by prefix and lets it in again', async () => {
-    await lockGroupClient('203.0.113.7')
-    await lockGroupClient('203.0.113.8')
+    await lockClient('203.0.113.7')
+    await lockClient('203.0.113.8')
     const { clients } = (await (await admin('/locks')).json()) as { clients: { client: string }[] }
     const res = await admin(`/locks/${clients[0]!.client}`, { method: 'DELETE' })
     expect(res.status).toBe(200)
@@ -97,11 +98,11 @@ describe('back-office locks', () => {
   })
 
   it('releases everyone at once', async () => {
-    await lockGroupClient('203.0.113.7')
-    await lockGroupClient('203.0.113.8')
+    await lockClient('203.0.113.7')
+    await lockClient('203.0.113.8')
     const res = await admin('/locks', { method: 'DELETE' })
     expect(await res.json()).toEqual({ released: 2 })
-    const after = await api('/state', { headers: { 'CF-Connecting-IP': '203.0.113.7' } }, KEY)
+    const after = await admin('/stats', { headers: { 'CF-Connecting-IP': '203.0.113.7' } })
     expect(after.status).toBe(200)
   })
 })
