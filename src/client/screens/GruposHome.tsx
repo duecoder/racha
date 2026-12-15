@@ -81,12 +81,12 @@ export function GruposHome() {
             <p className="text-lg font-bold">Você ainda não está em nenhum grupo</p>
             <p className="mt-1 text-sm text-muted">Crie um grupo para dividir as despesas ou entre num grupo com o link de convite.</p>
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
-            <button type="button" className="btn-primary" onClick={() => openGlobalSheet('/novo')}>
+          <div className="grid grid-cols-2 gap-3">
+            <button type="button" className="btn-primary w-full px-3" onClick={() => openGlobalSheet('/novo')}>
               <Plus size={18} /> Criar grupo
             </button>
-            <button type="button" className="btn-soft" onClick={() => setPasting((value) => !value)}>
-              <Link2 size={18} /> Tenho um convite
+            <button type="button" className="btn-soft min-h-12! w-full px-3" onClick={() => setPasting((value) => !value)}>
+              <Link2 size={18} /> Usar convite
             </button>
           </div>
         </div>
@@ -128,12 +128,12 @@ export function GruposHome() {
       )}
 
       {groups && groups.length > 0 ? (
-        <div className="mt-5 flex flex-wrap gap-2">
-          <button type="button" className="btn-primary" onClick={() => openGlobalSheet('/novo')}>
+        <div className="mt-5 grid grid-cols-2 gap-3">
+          <button type="button" className="btn-primary w-full px-3" onClick={() => openGlobalSheet('/novo')}>
             <Plus size={18} /> Criar grupo
           </button>
-          <button type="button" className="btn-soft" onClick={() => setPasting((value) => !value)}>
-            <Link2 size={18} /> Tenho um convite
+          <button type="button" className="btn-soft min-h-12! w-full px-3" onClick={() => setPasting((value) => !value)}>
+            <Link2 size={18} /> Usar convite
           </button>
         </div>
       ) : null}

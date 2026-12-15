@@ -222,16 +222,11 @@ export function Layout({ activeTab, children }: Props) {
         <header className="app-header text-ink">
           <div className="mx-auto flex max-w-[1100px] items-center gap-2 px-4 py-2 lg:px-8 lg:py-5">
             <h1 className="sr-only">{state?.groupName ?? 'Racha'}</h1>
-            <button
-              type="button"
-              className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-full pr-2 text-left hover:bg-ink/6 lg:pointer-events-none"
-              onClick={() => navigate('/')}
-              aria-label="Trocar de grupo"
-            >
-              <span className="shrink-0 lg:hidden"><Logo size={32} /></span>
-              <span className="min-w-0 truncate text-[17px] font-bold lg:text-2xl">{state?.groupName ?? 'Racha'}</span>
-              <ChevronsUpDown size={16} className="shrink-0 text-muted lg:hidden" />
-            </button>
+            <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-ink lg:hidden">
+              <Logo size={32} />
+              <Wordmark height={18} />
+            </div>
+            <p className="hidden min-w-0 flex-1 truncate text-2xl font-bold lg:block">{state?.groupName ?? 'Racha'}</p>
             <OnlineBubbles />
             <button
               type="button"
@@ -244,17 +239,27 @@ export function Layout({ activeTab, children }: Props) {
             </button>
             <button
               type="button"
-              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full bg-brand/12 px-3 text-[15px] font-semibold text-brand hover:bg-brand/20"
+              className="hidden min-h-11 min-w-11 items-center justify-center gap-2 rounded-full bg-brand/12 px-3 text-[15px] font-semibold text-brand hover:bg-brand/20 lg:inline-flex"
               onClick={invite}
               aria-label="Convidar"
             >
-              <Share2 size={18} /> <span className="hidden sm:inline">Convidar</span>
+              <Share2 size={18} /> <span>Convidar</span>
             </button>
             <Menu />
           </div>
         </header>
 
         <main className="mx-auto max-w-[640px] px-4 pt-4 pb-36 md:pt-6 lg:max-w-[1100px] lg:px-8 lg:pb-12">
+          <button
+            type="button"
+            className="mb-4 flex min-h-12 w-full items-center gap-3 rounded-full bg-raised px-5 text-left text-[15px] font-semibold hover:bg-overlay lg:hidden"
+            onClick={() => navigate('/')}
+            aria-label="Trocar de grupo"
+          >
+            <Users size={18} className="shrink-0 text-brand" />
+            <span className="min-w-0 flex-1 truncate">{state?.groupName ?? 'Racha'}</span>
+            <ChevronsUpDown size={16} className="shrink-0 text-muted" />
+          </button>
           {busy ? activeTab === '/' ? <SummarySkeleton /> : <ListSkeleton /> : null}
           <div className={busy ? 'hidden' : undefined}>{children}</div>
         </main>
