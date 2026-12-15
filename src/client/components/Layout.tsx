@@ -42,6 +42,16 @@ function TabLink({ tab, active }: { tab: Tab; active: boolean }) {
   )
 }
 
+function GroupsTab() {
+  return (
+    <a href="#/" aria-label="Grupos" title="Grupos" className="flex size-[52px] items-center justify-center">
+      <span className="inline-flex size-[52px] items-center justify-center rounded-full text-muted">
+        <LayoutGrid size={24} strokeWidth={2} />
+      </span>
+    </a>
+  )
+}
+
 function Menu() {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -70,13 +80,13 @@ function Menu() {
     <div className="relative" ref={rootRef}>
       <button
         type="button"
-        className="icon-btn hover:bg-ink/6"
+        className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-raised hover:bg-overlay"
         aria-label="Menu"
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
-        <MoreVertical size={22} />
+        <MoreVertical size={20} />
       </button>
       {open ? (
         <div role="menu" className="card absolute right-0 z-30 mt-1 w-64 p-1.5 text-ink shadow-xl">
@@ -230,12 +240,12 @@ export function Layout({ activeTab, children }: Props) {
             <OnlineBubbles />
             <button
               type="button"
-              className="icon-btn hover:bg-ink/6"
+              className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-raised hover:bg-overlay"
               onClick={runRefresh}
               aria-label="Atualizar"
               aria-busy={busy}
             >
-              <RefreshCw size={20} className={busy ? 'animate-spin text-brand' : ''} />
+              <RefreshCw size={18} className={busy ? 'animate-spin text-brand' : ''} />
             </button>
             <button
               type="button"
@@ -286,6 +296,7 @@ export function Layout({ activeTab, children }: Props) {
             )}
           </div>
           <TabLink tab={TABS[2]!} active={activeTab === TABS[2]!.path} />
+          <GroupsTab />
         </div>
       </nav>
     </div>
