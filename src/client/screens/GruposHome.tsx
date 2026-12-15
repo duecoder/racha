@@ -1,13 +1,10 @@
-import { ArrowLeft, ChevronRight, Link2, Plus, Users } from 'lucide-react'
+import { ChevronRight, Link2, Plus, Users } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { formatBRL } from '../../shared/money'
-import { Avatar } from '../components/Avatar'
-import { Logo } from '../components/Logo'
+import { Layout } from '../components/Layout'
 import { ListSkeleton } from '../components/Skeleton'
-import { Wordmark } from '../components/Wordmark'
 import { groupPath, navigate, openGlobalSheet } from '../router'
-import { readLastGroup } from '../storage'
 import { useApp } from '../store'
 import { useToast } from '../toast'
 
@@ -53,31 +50,12 @@ function InviteField() {
 }
 
 export function GruposHome() {
-  const { groups, account } = useApp()
+  const { groups } = useApp()
   const [pasting, setPasting] = useState(false)
-  const lastId = readLastGroup()
-  const back = groups?.find((group) => group.id === lastId) ?? groups?.[0]
 
   return (
-    <div className="mx-auto min-h-dvh max-w-[640px] px-4 pt-4 pb-12 lg:pt-10">
-      <header className="mb-6 flex items-center gap-3 text-ink">
-        {back ? (
-          <button type="button" className="icon-btn -mr-1 -ml-2 hover:bg-ink/6" aria-label="Voltar" onClick={() => navigate(groupPath(back.id))}>
-            <ArrowLeft size={22} />
-          </button>
-        ) : null}
-        <Logo size={40} />
-        <Wordmark height={18} />
-        <span className="flex-1" />
-        {account ? (
-          <button type="button" className="rounded-full" aria-label="Meu perfil" onClick={() => openGlobalSheet('/perfil')}>
-            <Avatar name={account.name} src={account.avatar} size={40} />
-          </button>
-        ) : null}
-      </header>
-
-      <h1 className="mb-4 text-2xl font-bold">Seus grupos</h1>
-
+    <Layout activeTab="groups" global>
+      <h2 className="mb-4 text-2xl font-bold lg:hidden">Seus grupos</h2>
       {groups === null ? (
         <ListSkeleton />
       ) : groups.length === 0 ? (
@@ -151,6 +129,6 @@ export function GruposHome() {
           <InviteField />
         </div>
       ) : null}
-    </div>
+    </Layout>
   )
 }
