@@ -86,6 +86,12 @@ export const api = {
   createGroup: (name: string, memberName: string) => json<GroupSummary>('POST', '/groups', { name, memberName }),
   invitePreview: (token: string) => json<InvitePreview>('GET', `/invites/${token}`),
   joinInvite: (token: string, input: JoinInput) => json<{ groupId: string; memberId: string }>('POST', `/invites/${token}/join`, input),
+  setGroupAvatar: async (image: string) => {
+    await send('PUT', g('/avatar'), { image })
+  },
+  removeGroupAvatar: async () => {
+    await send('DELETE', g('/avatar'))
+  },
   renameGroup: (name: string) => json<{ name: string }>('PATCH', g(''), { name }),
   archiveGroup: async () => {
     await send('POST', g('/archive'), {})

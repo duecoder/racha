@@ -2,6 +2,7 @@ import { Check, ChevronsUpDown, Plus, Users } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { groupPath, navigate, openGlobalSheet } from '../router'
 import { useApp } from '../store'
+import { Avatar } from './Avatar'
 import { Popover } from './Popover'
 
 type Props = {
@@ -15,6 +16,7 @@ export function GroupSwitcher({ className = '', withIcon = false }: Props) {
   const [open, setOpen] = useState(false)
   const current = groups?.find((group) => group.id === groupId)
   const label = current?.name ?? state?.groupName ?? 'Racha'
+  const photo = state?.groupAvatar ?? current?.avatar
 
   const choose = (id: string) => {
     setOpen(false)
@@ -32,7 +34,7 @@ export function GroupSwitcher({ className = '', withIcon = false }: Props) {
         aria-label={`Trocar de grupo: ${label}`}
         onClick={() => setOpen((value) => !value)}
       >
-        {withIcon ? <Users size={18} className="shrink-0 text-brand" /> : null}
+        {photo ? <Avatar name={label} src={photo} size={28} /> : withIcon ? <Users size={18} className="shrink-0 text-brand" /> : null}
         <span className="min-w-0 flex-1 truncate">{label}</span>
         <ChevronsUpDown size={16} className="shrink-0 text-muted" />
       </button>
@@ -46,7 +48,10 @@ export function GroupSwitcher({ className = '', withIcon = false }: Props) {
               className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-lg px-3 hover:bg-ink/10"
               onClick={() => choose(group.id)}
             >
-              <span className="min-w-0 truncate">{group.name}</span>
+              <span className="flex min-w-0 items-center gap-2.5">
+                {group.avatar ? <Avatar name={group.name} src={group.avatar} size={28} /> : null}
+                <span className="min-w-0 truncate">{group.name}</span>
+              </span>
               {group.id === groupId ? <Check size={18} className="shrink-0 text-brand-text" /> : null}
             </div>
           ))}

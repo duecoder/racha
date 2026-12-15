@@ -33,7 +33,7 @@ export async function countRecentGroups(db: D1Database, userId: string, sinceIso
 export async function listGroups(db: D1Database, userId: string): Promise<GroupSummary[]> {
   const { results } = await db
     .prepare(
-      `SELECT g.id, g.name, m.role, g.archived_at,
+      `SELECT g.id, g.name, g.avatar, m.role, g.archived_at,
         (SELECT COUNT(*) FROM members x WHERE x.group_id = g.id) AS members,
         COALESCE((SELECT SUM(e.amount) FROM entries e WHERE e.group_id = g.id AND ((e.kind = 'expense' AND e.paid_by = m.id) OR (e.kind = 'payment' AND e.from_id = m.id))), 0)
         - COALESCE((SELECT SUM(s.amount) FROM entry_shares s JOIN entries e ON e.id = s.entry_id WHERE e.group_id = g.id AND s.member_id = m.id), 0)
@@ -43,7 +43,7 @@ export async function listGroups(db: D1Database, userId: string): Promise<GroupS
        ORDER BY g.archived_at IS NOT NULL, g.created_at, g.id`,
     )
     .bind(userId)
-    .all<{ id: string; name: string; role: string; archived_at: string | null; members: number; balance: number }>()
+    .all<{ id: string; name: string; avatar: string | null; role: string; archived_at: string | null; members: number; balance: number }>()
   return results.map((row) => ({
     id: row.id,
     name: row.name,
@@ -52,6 +52,7 @@ export async function listGroups(db: D1Database, userId: string): Promise<GroupS
     members: row.members,
     balance: row.balance,
     archived: row.archived_at !== null,
+    ...(row.avatar ? { avatar: row.avatar } : {}),
   }))
 }
 
@@ -68,6 +69,15 @@ export async function createGroup(db: D1Database, userId: string, name: string, 
 
 export async function renameGroup(db: D1Database, id: string, name: string): Promise<void> {
   await db.prepare('UPDATE groups SET name = ? WHERE id = ?').bind(name, id).run()
+}
+
+export async function setGroupAvatar(db: D1Database, id: string, avatar: string | null): Promise<void> {
+  await db.prepare('UPDATE groups SET avatar = ? WHERE id = ?').bind(avatar, id).run()
+}
+
+export async function findGroupAvatar(db: D1Database, id: string): Promise<string | null> {
+  const row = await db.prepare('SELECT avatar FROM groups WHERE id = ?').bind(id).first<{ avatar: string | null }>()
+  return row?.avatar ?? null
 }
 
 export async function setArchived(db: D1Database, id: string, archivedAt: string | null): Promise<void> {

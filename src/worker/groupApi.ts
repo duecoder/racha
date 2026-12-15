@@ -25,10 +25,11 @@ import {
   renameGroup,
   revokeInvite,
   setArchived,
+  setGroupAvatar,
   uniqueMemberName,
   unclaimedMembers,
 } from './groups'
-import { groupSchema, joinSchema, memberSchema } from './schemas'
+import { avatarSchema, groupSchema, joinSchema, memberSchema } from './schemas'
 import { authOf, ctxOf, requireAuth, viewerOf } from './session'
 import type { AppEnv } from './session'
 import { cleanName, json } from './validate'
@@ -65,6 +66,18 @@ manageRoutes.patch('/', json(groupSchema), async (c) => {
   const name = cleanName(c.req.valid('json').name)
   await renameGroup(c.env.DB, ctxOf(c).group.id, name)
   return c.json({ name })
+})
+
+manageRoutes.put('/avatar', json(avatarSchema), async (c) => {
+  assertManager(c)
+  await setGroupAvatar(c.env.DB, ctxOf(c).group.id, c.req.valid('json').image)
+  return c.body(null, 204)
+})
+
+manageRoutes.delete('/avatar', async (c) => {
+  assertManager(c)
+  await setGroupAvatar(c.env.DB, ctxOf(c).group.id, null)
+  return c.body(null, 204)
 })
 
 manageRoutes.post('/archive', async (c) => {

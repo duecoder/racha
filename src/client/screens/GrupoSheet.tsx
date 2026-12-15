@@ -1,5 +1,5 @@
-import { Archive, ArchiveRestore, Copy, Download, Link2, LogOut, Share2, UserMinus } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { Archive, ArchiveRestore, Camera, Copy, Download, Link2, LogOut, Share2, Trash2, UserMinus } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { InviteInfo } from '../../shared/contract'
 import { copyInvite, shareInvite, useExport } from '../actions'
@@ -7,6 +7,7 @@ import { ApiFailure, api } from '../api'
 import { Avatar } from '../components/Avatar'
 import { Sheet, useSheetClose } from '../components/Sheet'
 import { navigate } from '../router'
+import { ImageError, toAvatar } from '../image'
 import { useApp } from '../store'
 import { useToast } from '../toast'
 
@@ -26,6 +27,7 @@ export function GrupoSheet({ fallback }: { fallback: string }) {
   const { closing, close, onClosed } = useSheetClose(fallback)
   const exportData = useExport(state?.groupName ?? 'grupo')
   const [name, setName] = useState(state?.groupName ?? '')
+  const photoRef = useRef<HTMLInputElement>(null)
   const [invites, setInvites] = useState<InviteInfo[]>([])
   const [fresh, setFresh] = useState<string | null>(null)
   const [confirm, setConfirm] = useState<Confirm>(null)
@@ -70,6 +72,18 @@ export function GrupoSheet({ fallback }: { fallback: string }) {
     const clean = name.trim()
     if (!clean || clean === state.groupName) return
     if (await run(() => api.renameGroup(clean), 'Nome atualizado')) await refresh()
+  }
+
+  const pickPhoto = async (file: File | undefined) => {
+    if (!file) return
+    let image: string
+    try {
+      image = await toAvatar(file)
+    } catch (error) {
+      toast.show(error instanceof ImageError ? error.message : 'Não consegui ler a imagem.', { tone: 'error' })
+      return
+    }
+    if (await run(() => api.setGroupAvatar(image), 'Foto do grupo atualizada')) await refresh()
   }
 
   const generate = async () => {
@@ -131,6 +145,33 @@ export function GrupoSheet({ fallback }: { fallback: string }) {
   return (
     <Sheet title="Gerenciar grupo" onClose={close} closing={closing} onClosed={onClosed} footer={footer}>
       <div className="space-y-4">
+        {canManage && !archived ? (
+          <section className={`${section} flex flex-col items-center`} aria-label="Foto do grupo">
+            <Avatar name={state.groupName} src={state.groupAvatar} size={88} />
+            <input
+              ref={photoRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                event.target.value = ''
+                void pickPhoto(file)
+              }}
+            />
+            <div className="flex flex-wrap justify-center gap-2">
+              <button type="button" className="btn-soft" disabled={busy} onClick={() => photoRef.current?.click()}>
+                <Camera size={18} /> {state.groupAvatar ? 'Trocar foto' : 'Enviar foto'}
+              </button>
+              {state.groupAvatar ? (
+                <button type="button" className="btn-ghost" disabled={busy} onClick={() => void run(() => api.removeGroupAvatar(), 'Foto removida').then((ok) => (ok ? refresh() : undefined))}>
+                  <Trash2 size={18} /> Remover
+                </button>
+              ) : null}
+            </div>
+          </section>
+        ) : null}
+
         {canManage && !archived ? (
           <form onSubmit={(event) => void rename(event)} className={section}>
             <label htmlFor="group-rename" className="label">

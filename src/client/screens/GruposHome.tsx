@@ -2,6 +2,7 @@ import { ChevronRight, Link2, Plus, Users } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { formatBRL } from '../../shared/money'
+import { Avatar } from '../components/Avatar'
 import { Layout } from '../components/Layout'
 import { ListSkeleton } from '../components/Skeleton'
 import { groupPath, navigate, openGlobalSheet } from '../router'
@@ -87,9 +88,13 @@ export function GruposHome() {
                   className="card flex min-h-[84px] w-full items-center gap-3.5 px-5 py-4 text-left hover:bg-ink/4"
                   onClick={() => navigate(groupPath(group.id))}
                 >
-                  <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-raised text-lg font-bold text-brand">
-                    {group.name.trim().charAt(0).toUpperCase() || '?'}
-                  </span>
+                  {group.avatar ? (
+                    <Avatar name={group.name} src={group.avatar} size={48} />
+                  ) : (
+                    <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-raised text-lg font-bold text-brand">
+                      {group.name.trim().charAt(0).toUpperCase() || '?'}
+                    </span>
+                  )}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[17px] font-semibold">{group.name}</span>
                     <span className="block text-[13px] text-muted">

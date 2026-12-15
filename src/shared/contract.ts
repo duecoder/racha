@@ -86,6 +86,7 @@ export type Transfer = { from: string; to: string; amount: number }
 export type GroupState = {
   groupId: string
   groupName: string
+  groupAvatar?: string
   archived?: true
   viewer?: { memberId: string | null; isOwner: boolean }
   currency: 'BRL'
@@ -152,6 +153,7 @@ export type GroupSummary = {
   members: number
   balance: number
   archived: boolean
+  avatar?: string
 }
 
 export type InviteInfo = { id: string; createdAt: string }
