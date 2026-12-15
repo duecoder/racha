@@ -383,7 +383,7 @@ function AccountRow({ user, onChange }: { user: AdminUser; onChange: () => void 
             ) : (
               <ul className="flex flex-wrap gap-1.5">
                 {user.groups.map((group) => (
-                  <li key={group.id} className="pill inline-flex items-center gap-1">
+                  <li key={group.id} className="pill inline-flex items-center gap-1 bg-raised text-ink">
                     {group.role === 'owner' ? <Crown size={12} className="text-brand" /> : null}
                     {group.name}
                   </li>
@@ -396,12 +396,12 @@ function AccountRow({ user, onChange }: { user: AdminUser; onChange: () => void 
             <Confirm label={`Excluir a conta de ${user.name}? Os lançamentos ficam como "Ex-participante".`} onNo={() => setAsk(null)} onYes={() => void run(() => backoffice.deleteUser(user.id), 'Conta excluída')} />
           ) : null}
           {ask === null ? (
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-2 gap-2">
               <button type="button" className="btn-soft px-3 text-sm" disabled={user.sessions === 0} onClick={() => setAsk('signout')}>
-                Deslogar de tudo
+                Deslogar
               </button>
-              <button type="button" className="btn-ghost px-3 text-sm text-negative" disabled={self} onClick={() => setAsk('delete')}>
-                <UserX size={16} /> Excluir conta
+              <button type="button" className="btn min-h-10 bg-negative/10 px-3 text-sm text-negative hover:bg-negative/16" disabled={self} onClick={() => setAsk('delete')}>
+                <UserX size={16} /> Excluir
               </button>
             </div>
           ) : null}
