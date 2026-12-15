@@ -4,7 +4,7 @@ import { LIMITS } from '../shared/contract'
 import type { InviteCreated, InvitePreview, JoinInput } from '../shared/contract'
 import { clearFailures, clientId, readAttempt, recordFailure } from './attempts'
 import { tooManyAttempts } from './auth'
-import { randomToken, sha256Hex } from './crypto'
+import { openText, randomToken, sealText, sha256Hex } from './crypto'
 import { countMembers, insertMember, isUniqueViolation, loadAll } from './db'
 import { computeBalances } from '../shared/balances'
 import { HttpError } from './errors'
@@ -18,6 +18,7 @@ import {
   findGroup,
   findGroupMember,
   findInviteGroup,
+  findInviteSealed,
   findMembership,
   listGroups,
   listInvites,
@@ -29,7 +30,7 @@ import {
   uniqueMemberName,
   unclaimedMembers,
 } from './groups'
-import { avatarSchema, groupSchema, joinSchema, memberSchema } from './schemas'
+import { avatarSchema, groupSchema, inviteSchema, joinSchema, memberSchema } from './schemas'
 import { authOf, ctxOf, requireAuth, viewerOf } from './session'
 import type { AppEnv } from './session'
 import { cleanName, json } from './validate'
@@ -92,10 +93,25 @@ manageRoutes.post('/unarchive', async (c) => {
   return c.body(null, 204)
 })
 
-manageRoutes.post('/invites', async (c) => {
+function sealSecret(c: Parameters<typeof ctxOf>[0]): string | null {
+  const pepper = c.env.AUTH_PEPPER
+  return pepper && pepper.length >= LIMITS.pepperMinLength ? pepper : null
+}
+
+manageRoutes.post('/invites', json(inviteSchema), async (c) => {
   assertManager(c)
   const token = randomToken(24)
-  const created = await createInvite(c.env.DB, ctxOf(c).group.id, viewerOf(c).userId, await sha256Hex(token), new Date().toISOString())
+  const label = (c.req.valid('json').label ?? '').trim().replace(/\s+/g, ' ').slice(0, LIMITS.inviteLabelMax)
+  const secret = sealSecret(c)
+  const created = await createInvite(
+    c.env.DB,
+    ctxOf(c).group.id,
+    viewerOf(c).userId,
+    await sha256Hex(token),
+    new Date().toISOString(),
+    label === '' ? null : label,
+    secret ? await sealText(secret, token) : null,
+  )
   if (created === 'limit') {
     throw new HttpError(422, 'too_many_invites', `O grupo aceita até ${LIMITS.maxActiveInvites} convites ativos. Revogue algum antes.`)
   }
@@ -106,6 +122,15 @@ manageRoutes.post('/invites', async (c) => {
 manageRoutes.get('/invites', async (c) => {
   assertManager(c)
   return c.json({ invites: await listInvites(c.env.DB, ctxOf(c).group.id) })
+})
+
+manageRoutes.get('/invites/:id/link', async (c) => {
+  assertManager(c)
+  const secret = sealSecret(c)
+  const sealed = await findInviteSealed(c.env.DB, ctxOf(c).group.id, c.req.param('id'))
+  const token = secret && sealed ? await openText(secret, sealed) : null
+  if (!token) throw new HttpError(404, 'not_found', 'Esse convite foi criado antes e o link não pode ser recuperado. Gere um novo.')
+  return c.json({ token })
 })
 
 manageRoutes.delete('/invites/:id', async (c) => {

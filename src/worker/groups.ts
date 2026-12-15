@@ -84,24 +84,45 @@ export async function setArchived(db: D1Database, id: string, archivedAt: string
   await db.prepare('UPDATE groups SET archived_at = ? WHERE id = ?').bind(archivedAt, id).run()
 }
 
-export async function createInvite(db: D1Database, groupId: string, userId: string, tokenHash: string, nowIso: string): Promise<InviteInfo | 'limit'> {
+export async function createInvite(
+  db: D1Database,
+  groupId: string,
+  userId: string,
+  tokenHash: string,
+  nowIso: string,
+  label: string | null,
+  sealed: string | null,
+): Promise<InviteInfo | 'limit'> {
   const id = crypto.randomUUID()
   const result = await db
     .prepare(
-      `INSERT INTO group_invites (id, group_id, token_hash, created_by_user, created_at)
-       SELECT ?1, ?2, ?3, ?4, ?5 WHERE (SELECT COUNT(*) FROM group_invites WHERE group_id = ?2 AND revoked_at IS NULL) < ?6`,
+      `INSERT INTO group_invites (id, group_id, token_hash, created_by_user, created_at, label, token_sealed)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?7, ?8 WHERE (SELECT COUNT(*) FROM group_invites WHERE group_id = ?2 AND revoked_at IS NULL) < ?6`,
     )
-    .bind(id, groupId, tokenHash, userId, nowIso, LIMITS.maxActiveInvites)
+        .bind(id, groupId, tokenHash, userId, nowIso, LIMITS.maxActiveInvites, label, sealed)
     .run()
-  return result.meta.changes > 0 ? { id, createdAt: nowIso } : 'limit'
+  return result.meta.changes > 0 ? { id, createdAt: nowIso, ...(label ? { label } : {}), ...(sealed ? { copyable: true as const } : {}) } : 'limit'
 }
 
 export async function listInvites(db: D1Database, groupId: string): Promise<InviteInfo[]> {
   const { results } = await db
-    .prepare('SELECT id, created_at FROM group_invites WHERE group_id = ? AND revoked_at IS NULL ORDER BY created_at DESC, id')
+    .prepare('SELECT id, created_at, label, token_sealed IS NOT NULL AS copyable FROM group_invites WHERE group_id = ? AND revoked_at IS NULL ORDER BY created_at DESC, id')
     .bind(groupId)
-    .all<{ id: string; created_at: string }>()
-  return results.map((row) => ({ id: row.id, createdAt: row.created_at }))
+    .all<{ id: string; created_at: string; label: string | null; copyable: number }>()
+  return results.map((row) => ({
+    id: row.id,
+    createdAt: row.created_at,
+    ...(row.label ? { label: row.label } : {}),
+    ...(row.copyable ? { copyable: true as const } : {}),
+  }))
+}
+
+export async function findInviteSealed(db: D1Database, groupId: string, id: string): Promise<string | null> {
+  const row = await db
+    .prepare('SELECT token_sealed FROM group_invites WHERE id = ? AND group_id = ? AND revoked_at IS NULL')
+    .bind(id, groupId)
+    .first<{ token_sealed: string | null }>()
+  return row?.token_sealed ?? null
 }
 
 export async function revokeInvite(db: D1Database, groupId: string, id: string, nowIso: string): Promise<boolean> {

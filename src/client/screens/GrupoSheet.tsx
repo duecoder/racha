@@ -18,7 +18,10 @@ function inviteUrl(token: string): string {
 }
 
 function dayLabel(iso: string): string {
-  return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+  const date = new Date(iso)
+  const day = date.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')
+  const time = date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  return `${day}, ${time}`
 }
 
 export function GrupoSheet({ fallback }: { fallback: string }) {
@@ -30,6 +33,7 @@ export function GrupoSheet({ fallback }: { fallback: string }) {
   const photoRef = useRef<HTMLInputElement>(null)
   const [invites, setInvites] = useState<InviteInfo[]>([])
   const [fresh, setFresh] = useState<string | null>(null)
+  const [label, setLabel] = useState('')
   const [confirm, setConfirm] = useState<Confirm>(null)
   const [busy, setBusy] = useState(false)
 
@@ -89,12 +93,21 @@ export function GrupoSheet({ fallback }: { fallback: string }) {
   const generate = async () => {
     let token: string | null = null
     const ok = await run(async () => {
-      token = (await api.createInvite()).token
+      token = (await api.createInvite(label)).token
     })
     if (ok && token) {
+      setLabel('')
       setFresh(inviteUrl(token))
       await loadInvites()
     }
+  }
+
+  const copyStored = async (id: string) => {
+    let url: string | null = null
+    const ok = await run(async () => {
+      url = inviteUrl(await api.inviteLink(id))
+    })
+    if (ok && url) await copyInvite(url, toast)
   }
 
   const revoke = async (id: string) => {
@@ -194,7 +207,7 @@ export function GrupoSheet({ fallback }: { fallback: string }) {
             </div>
             {fresh ? (
               <div className="space-y-2 rounded-control bg-bg/60 p-3">
-                <p className="text-xs text-muted">Este link aparece só agora. Copie ou compartilhe.</p>
+                <p className="text-xs text-muted">Link pronto. Copie ou compartilhe.</p>
                 <p className="text-[13px] break-all select-all">{fresh}</p>
                 <div className="flex gap-2">
                   <button type="button" className="btn-soft flex-1" onClick={() => void copyInvite(fresh, toast)}>
@@ -208,6 +221,21 @@ export function GrupoSheet({ fallback }: { fallback: string }) {
                 </div>
               </div>
             ) : null}
+            <div>
+              <label htmlFor="invite-label" className="label">
+                Nome do convite (opcional)
+              </label>
+              <input
+                id="invite-label"
+                className="field"
+                value={label}
+                maxLength={30}
+                autoComplete="off"
+                enterKeyHint="done"
+                placeholder="Ex.: Família, Trabalho"
+                onChange={(event) => setLabel(event.target.value)}
+              />
+            </div>
             <button type="button" className="btn-primary w-full" disabled={busy} onClick={() => void generate()}>
               <Link2 size={18} /> Gerar link de convite
             </button>
@@ -215,7 +243,15 @@ export function GrupoSheet({ fallback }: { fallback: string }) {
               <ul className="divide-y divide-line">
                 {invites.map((invite) => (
                   <li key={invite.id} className="flex min-h-12 items-center gap-3">
-                    <span className="flex-1 text-sm">Convite de {dayLabel(invite.createdAt)}</span>
+                    <span className="min-w-0 flex-1 py-2">
+                      <span className="block truncate text-[15px] font-medium">{invite.label ?? 'Convite'}</span>
+                      <span className="block text-xs text-muted">Criado em {dayLabel(invite.createdAt)}</span>
+                    </span>
+                    {invite.copyable ? (
+                      <button type="button" className="icon-btn text-brand hover:bg-ink/6" aria-label={`Copiar link de ${invite.label ?? 'convite'}`} disabled={busy} onClick={() => void copyStored(invite.id)}>
+                        <Copy size={18} />
+                      </button>
+                    ) : null}
                     <button type="button" className="btn-ghost px-3 text-sm text-negative" disabled={busy} onClick={() => void revoke(invite.id)}>
                       Revogar
                     </button>

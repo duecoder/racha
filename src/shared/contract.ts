@@ -101,6 +101,7 @@ export type ApiError = { error: { code: string; message: string } }
 
 export const LIMITS = {
   nameMax: 40,
+  inviteLabelMax: 30,
   descriptionMax: 80,
   itemNameMax: 60,
   maxItems: 80,
@@ -156,7 +157,7 @@ export type GroupSummary = {
   avatar?: string
 }
 
-export type InviteInfo = { id: string; createdAt: string }
+export type InviteInfo = { id: string; createdAt: string; label?: string; copyable?: true }
 
 export type InviteCreated = InviteInfo & { token: string }
 

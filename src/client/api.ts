@@ -99,7 +99,8 @@ export const api = {
   unarchiveGroup: async () => {
     await send('POST', g('/unarchive'), {})
   },
-  createInvite: () => json<InviteCreated>('POST', g('/invites'), {}),
+  createInvite: (label: string) => json<InviteCreated>('POST', g('/invites'), label.trim() === '' ? {} : { label: label.trim() }),
+  inviteLink: async (id: string) => (await json<{ token: string }>('GET', g(`/invites/${id}/link`))).token,
   listInvites: async () => (await json<{ invites: InviteInfo[] }>('GET', g('/invites'))).invites,
   revokeInvite: async (id: string) => {
     await send('DELETE', g(`/invites/${id}`))

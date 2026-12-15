@@ -36,3 +36,31 @@ export function base64UrlDecode(value: string): Uint8Array<ArrayBuffer> {
   const padded = value.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(value.length / 4) * 4, '=')
   return Uint8Array.from(atob(padded), (char) => char.charCodeAt(0))
 }
+
+function fromHex(value: string): Uint8Array<ArrayBuffer> {
+  const bytes = new Uint8Array(value.length / 2)
+  for (let index = 0; index < bytes.length; index += 1) bytes[index] = Number.parseInt(value.slice(index * 2, index * 2 + 2), 16)
+  return bytes
+}
+
+async function sealKey(secret: string): Promise<CryptoKey> {
+  const raw = await digest(`seal:${secret}`)
+  return crypto.subtle.importKey('raw', raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer, 'AES-GCM', false, ['encrypt', 'decrypt'])
+}
+
+export async function sealText(secret: string, text: string): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(12))
+  const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await sealKey(secret), new TextEncoder().encode(text)))
+  return `${toHex(iv)}.${toHex(cipher)}`
+}
+
+export async function openText(secret: string, sealed: string): Promise<string | null> {
+  const [iv, cipher] = sealed.split('.')
+  if (!iv || !cipher || iv.length !== 24 || cipher.length % 2 !== 0) return null
+  try {
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromHex(iv) }, await sealKey(secret), fromHex(cipher))
+    return new TextDecoder().decode(plain)
+  } catch {
+    return null
+  }
+}
