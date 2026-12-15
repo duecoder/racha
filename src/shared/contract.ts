@@ -1,4 +1,6 @@
-export type Member = { id: string; name: string; avatar?: string; priorityReceiverId?: string; claimed?: true; canEdit?: boolean }
+export const LEGACY_GROUP_ID = 'praia'
+
+export type Member = { id: string; name: string; avatar?: string; priorityReceiverId?: string; claimed?: true; owner?: true; canEdit?: boolean }
 
 export type Share = { memberId: string; amount: number; weight?: number }
 
@@ -77,7 +79,10 @@ export type MemberBalance = {
 export type Transfer = { from: string; to: string; amount: number }
 
 export type GroupState = {
+  groupId: string
   groupName: string
+  archived?: true
+  viewer?: { memberId: string | null; isOwner: boolean }
   currency: 'BRL'
   members: Member[]
   entries: Entry[]
@@ -97,6 +102,9 @@ export const LIMITS = {
   amountMax: 100_000_000,
   weightMax: 10_000,
   maxMembers: 30,
+  maxGroupsPerUser: 20,
+  groupCreatesPerHour: 5,
+  maxActiveInvites: 10,
   maxEntries: 2000,
   bodyMaxBytes: 16 * 1024,
   entryBodyMaxBytes: 128 * 1024,
@@ -125,8 +133,31 @@ export type Account = {
   name: string
   avatar?: string
   isAdmin: boolean
-  memberId: string | null
   googlePhoto: boolean
 }
 
 export type MeResponse = { user: Account | null; googleClientId: string | null }
+
+export type GroupSummary = {
+  id: string
+  name: string
+  currency: 'BRL'
+  role: 'owner' | 'member'
+  members: number
+  balance: number
+  archived: boolean
+}
+
+export type InviteInfo = { id: string; createdAt: string }
+
+export type InviteCreated = InviteInfo & { token: string }
+
+export type InvitePreview = {
+  groupName: string
+  members: number
+  archived: boolean
+  memberGroupId: string | null
+  unclaimed: { id: string; name: string; avatar?: string }[]
+}
+
+export type JoinInput = { memberId: string } | { newName: string }

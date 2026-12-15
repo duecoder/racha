@@ -1,9 +1,10 @@
 import type { D1Database, D1PreparedStatement } from '@cloudflare/workers-types'
+import { LEGACY_GROUP_ID } from '../shared/contract'
 import type { Entry, EntryItem, Member, Share } from '../shared/contract'
 import { canEditEntry, canEditMember } from './permissions'
 import type { EntryOwnership, MemberOwnership, Viewer } from './permissions'
 
-type MemberRow = { id: string; name: string; avatar: string | null; priority_receiver_id: string | null; user_id: string | null }
+type MemberRow = { id: string; name: string; avatar: string | null; priority_receiver_id: string | null; user_id: string | null; role: string }
 
 type EntryRow = {
   id: string
@@ -39,61 +40,65 @@ export function nameKey(name: string): string {
   return name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
 }
 
+export function memberKey(groupId: string, name: string): string {
+  return groupId === LEGACY_GROUP_ID ? nameKey(name) : `${groupId}:${nameKey(name)}`
+}
+
 export function isUniqueViolation(error: unknown): boolean {
   return error instanceof Error && /UNIQUE constraint failed/i.test(error.message)
 }
 
-export async function countMembers(db: D1Database): Promise<number> {
-  const row = await db.prepare('SELECT COUNT(*) AS n FROM members').first<{ n: number }>()
+export async function countMembers(db: D1Database, groupId: string): Promise<number> {
+  const row = await db.prepare('SELECT COUNT(*) AS n FROM members WHERE group_id = ?').bind(groupId).first<{ n: number }>()
   return row?.n ?? 0
 }
 
-export async function countEntries(db: D1Database): Promise<number> {
-  const row = await db.prepare('SELECT COUNT(*) AS n FROM entries').first<{ n: number }>()
+export async function countEntries(db: D1Database, groupId: string): Promise<number> {
+  const row = await db.prepare('SELECT COUNT(*) AS n FROM entries WHERE group_id = ?').bind(groupId).first<{ n: number }>()
   return row?.n ?? 0
 }
 
-export async function insertMember(db: D1Database, member: Member, createdAt: string): Promise<void> {
+export async function insertMember(db: D1Database, groupId: string, member: Member, createdAt: string): Promise<void> {
   await db
-    .prepare('INSERT INTO members (id, name, name_key, created_at) VALUES (?, ?, ?, ?)')
-    .bind(member.id, member.name, nameKey(member.name), createdAt)
+    .prepare('INSERT INTO members (id, name, name_key, created_at, group_id) VALUES (?, ?, ?, ?, ?)')
+    .bind(member.id, member.name, memberKey(groupId, member.name), createdAt, groupId)
     .run()
 }
 
-export async function renameMember(db: D1Database, id: string, name: string): Promise<boolean> {
+export async function renameMember(db: D1Database, groupId: string, id: string, name: string): Promise<boolean> {
   const result = await db
-    .prepare('UPDATE members SET name = ?, name_key = ? WHERE id = ?')
-    .bind(name, nameKey(name), id)
+    .prepare('UPDATE members SET name = ?, name_key = ? WHERE id = ? AND group_id = ?')
+    .bind(name, memberKey(groupId, name), id, groupId)
     .run()
   return result.meta.changes > 0
 }
 
-export async function setAvatar(db: D1Database, id: string, avatar: string | null): Promise<boolean> {
+export async function setAvatar(db: D1Database, groupId: string, id: string, avatar: string | null): Promise<boolean> {
   const results = await db.batch([
-    db.prepare('UPDATE members SET avatar = ? WHERE id = ?').bind(avatar, id),
-    db.prepare('UPDATE users SET avatar = ? WHERE id = (SELECT user_id FROM members WHERE id = ?)').bind(avatar, id),
+    db.prepare('UPDATE members SET avatar = ? WHERE id = ? AND group_id = ?').bind(avatar, id, groupId),
+    db.prepare('UPDATE users SET avatar = ? WHERE id = (SELECT user_id FROM members WHERE id = ? AND group_id = ?)').bind(avatar, id, groupId),
   ])
   return (results[0]?.meta.changes ?? 0) > 0
 }
 
-export async function touchPresence(db: D1Database, memberId: string | null, now: number, windowSeconds: number): Promise<string[]> {
+export async function touchPresence(db: D1Database, groupId: string, memberId: string | null, now: number, windowSeconds: number): Promise<string[]> {
   const statements = [
-    ...(memberId ? [db.prepare('UPDATE members SET last_seen = ? WHERE id = ?').bind(now, memberId)] : []),
-    db.prepare('SELECT id FROM members WHERE last_seen >= ? ORDER BY created_at, id').bind(now - windowSeconds),
+    ...(memberId ? [db.prepare('UPDATE members SET last_seen = ? WHERE id = ? AND group_id = ?').bind(now, memberId, groupId)] : []),
+    db.prepare('SELECT id FROM members WHERE group_id = ? AND last_seen >= ? ORDER BY created_at, id').bind(groupId, now - windowSeconds),
   ]
   const results = await db.batch(statements)
   return (results[results.length - 1]!.results as { id: string }[]).map((row) => row.id)
 }
 
-export async function findEntryOwnership(db: D1Database, id: string): Promise<(EntryOwnership & { created_at: string }) | null> {
+export async function findEntryOwnership(db: D1Database, groupId: string, id: string): Promise<(EntryOwnership & { created_at: string }) | null> {
   return db
-    .prepare('SELECT kind, created_by_user, paid_by, from_id, created_at FROM entries WHERE id = ?')
-    .bind(id)
+    .prepare('SELECT kind, created_by_user, paid_by, from_id, created_at FROM entries WHERE id = ? AND group_id = ?')
+    .bind(id, groupId)
     .first<EntryOwnership & { created_at: string }>()
 }
 
-export async function findMemberOwnership(db: D1Database, id: string): Promise<MemberOwnership | null> {
-  return db.prepare('SELECT user_id FROM members WHERE id = ?').bind(id).first<MemberOwnership>()
+export async function findMemberOwnership(db: D1Database, groupId: string, id: string): Promise<MemberOwnership | null> {
+  return db.prepare('SELECT user_id FROM members WHERE id = ? AND group_id = ?').bind(id, groupId).first<MemberOwnership>()
 }
 
 export async function saveReceipt(db: D1Database, entryId: string, image: string, now: string): Promise<void> {
@@ -106,8 +111,11 @@ export async function saveReceipt(db: D1Database, entryId: string, image: string
     .run()
 }
 
-export async function findReceipt(db: D1Database, entryId: string): Promise<string | null> {
-  const row = await db.prepare('SELECT image FROM entry_receipts WHERE entry_id = ?').bind(entryId).first<{ image: string }>()
+export async function findReceipt(db: D1Database, groupId: string, entryId: string): Promise<string | null> {
+  const row = await db
+    .prepare('SELECT r.image FROM entry_receipts r JOIN entries e ON e.id = r.entry_id WHERE r.entry_id = ? AND e.group_id = ?')
+    .bind(entryId, groupId)
+    .first<{ image: string }>()
   return row?.image ?? null
 }
 
@@ -115,17 +123,17 @@ export async function removeReceipt(db: D1Database, entryId: string): Promise<vo
   await db.prepare('DELETE FROM entry_receipts WHERE entry_id = ?').bind(entryId).run()
 }
 
-export async function setPriorityReceiver(db: D1Database, id: string, receiverId: string | null): Promise<boolean> {
-  const result = await db.prepare('UPDATE members SET priority_receiver_id = ? WHERE id = ?').bind(receiverId, id).run()
+export async function setPriorityReceiver(db: D1Database, groupId: string, id: string, receiverId: string | null): Promise<boolean> {
+  const result = await db.prepare('UPDATE members SET priority_receiver_id = ? WHERE id = ? AND group_id = ?').bind(receiverId, id, groupId).run()
   return result.meta.changes > 0
 }
 
-export async function existingMemberIds(db: D1Database, ids: string[]): Promise<Set<string>> {
+export async function existingMemberIds(db: D1Database, groupId: string, ids: string[]): Promise<Set<string>> {
   if (ids.length === 0) return new Set()
   const placeholders = ids.map(() => '?').join(',')
   const { results } = await db
-    .prepare(`SELECT id FROM members WHERE id IN (${placeholders})`)
-    .bind(...ids)
+    .prepare(`SELECT id FROM members WHERE group_id = ? AND id IN (${placeholders})`)
+    .bind(groupId, ...ids)
     .all<{ id: string }>()
   return new Set(results.map((row) => row.id))
 }
@@ -178,50 +186,57 @@ function entryValues(entry: Entry) {
     : [null, entry.amount, null, entry.from, entry.to, null, entry.date, null, null]
 }
 
-export async function insertEntry(db: D1Database, entry: Entry, createdBy: string | null = null): Promise<void> {
+export async function insertEntry(db: D1Database, groupId: string, entry: Entry, createdBy: string | null = null): Promise<void> {
   const insert = db
     .prepare(
-      `INSERT INTO entries (id, kind, description, amount, paid_by, from_id, to_id, split_mode, date, service_fee, discount, created_at, updated_at, created_by_user)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO entries (id, kind, description, amount, paid_by, from_id, to_id, split_mode, date, service_fee, discount, created_at, updated_at, created_by_user, group_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .bind(entry.id, entry.kind, ...entryValues(entry), entry.createdAt, entry.updatedAt, createdBy)
+    .bind(entry.id, entry.kind, ...entryValues(entry), entry.createdAt, entry.updatedAt, createdBy, groupId)
   await db.batch([insert, ...shareStatements(db, entry), ...itemStatements(db, entry)])
 }
 
-export async function replaceEntry(db: D1Database, entry: Entry): Promise<void> {
+export async function replaceEntry(db: D1Database, groupId: string, entry: Entry): Promise<void> {
   const update = db
     .prepare(
       `UPDATE entries SET kind = ?, description = ?, amount = ?, paid_by = ?, from_id = ?, to_id = ?,
-       split_mode = ?, date = ?, service_fee = ?, discount = ?, updated_at = ? WHERE id = ?`,
+       split_mode = ?, date = ?, service_fee = ?, discount = ?, updated_at = ? WHERE id = ? AND group_id = ?`,
     )
-    .bind(entry.kind, ...entryValues(entry), entry.updatedAt, entry.id)
+    .bind(entry.kind, ...entryValues(entry), entry.updatedAt, entry.id, groupId)
   const clear = db.prepare('DELETE FROM entry_shares WHERE entry_id = ?').bind(entry.id)
   await db.batch([update, clear, ...clearItemStatements(db, entry.id), ...shareStatements(db, entry), ...itemStatements(db, entry)])
 }
 
-export async function deleteEntry(db: D1Database, id: string): Promise<boolean> {
+export async function deleteEntry(db: D1Database, groupId: string, id: string): Promise<boolean> {
   const results = await db.batch([
     ...clearItemStatements(db, id),
     db.prepare('DELETE FROM entry_receipts WHERE entry_id = ?').bind(id),
     db.prepare('DELETE FROM entry_shares WHERE entry_id = ?').bind(id),
-    db.prepare('DELETE FROM entries WHERE id = ?').bind(id),
+    db.prepare('DELETE FROM entries WHERE id = ? AND group_id = ?').bind(id, groupId),
   ])
   return (results[results.length - 1]?.meta.changes ?? 0) > 0
 }
 
-export async function loadAll(db: D1Database, viewer?: Viewer): Promise<{ members: Member[]; entries: Entry[] }> {
+export async function loadAll(db: D1Database, groupId: string, viewer?: Viewer): Promise<{ members: Member[]; entries: Entry[] }> {
   const [membersResult, entriesResult, sharesResult, itemsResult, itemSharesResult] = await db.batch([
     db.prepare(
-      `SELECT m.id, m.name, COALESCE(u.avatar, m.avatar) AS avatar, m.priority_receiver_id, m.user_id
-       FROM members m LEFT JOIN users u ON u.id = m.user_id ORDER BY m.created_at, m.id`,
-    ),
+      `SELECT m.id, m.name, COALESCE(u.avatar, m.avatar) AS avatar, m.priority_receiver_id, m.user_id, m.role
+       FROM members m LEFT JOIN users u ON u.id = m.user_id WHERE m.group_id = ? ORDER BY m.created_at, m.id`,
+    ).bind(groupId),
     db.prepare(
       `SELECT entries.*, EXISTS(SELECT 1 FROM entry_receipts r WHERE r.entry_id = entries.id) AS has_receipt
-       FROM entries ORDER BY date DESC, created_at DESC, id DESC`,
-    ),
-    db.prepare('SELECT entry_id, member_id, amount, weight FROM entry_shares ORDER BY member_id'),
-    db.prepare('SELECT id, entry_id, name, amount FROM entry_items ORDER BY entry_id, position'),
-    db.prepare('SELECT item_id, member_id FROM entry_item_shares ORDER BY member_id'),
+       FROM entries WHERE group_id = ? ORDER BY date DESC, created_at DESC, id DESC`,
+    ).bind(groupId),
+    db.prepare(
+      'SELECT s.entry_id, s.member_id, s.amount, s.weight FROM entry_shares s JOIN entries e ON e.id = s.entry_id WHERE e.group_id = ? ORDER BY s.member_id',
+    ).bind(groupId),
+    db.prepare(
+      'SELECT i.id, i.entry_id, i.name, i.amount FROM entry_items i JOIN entries e ON e.id = i.entry_id WHERE e.group_id = ? ORDER BY i.entry_id, i.position',
+    ).bind(groupId),
+    db.prepare(
+      `SELECT s.item_id, s.member_id FROM entry_item_shares s JOIN entry_items i ON i.id = s.item_id JOIN entries e ON e.id = i.entry_id
+       WHERE e.group_id = ? ORDER BY s.member_id`,
+    ).bind(groupId),
   ])
 
   const members = (membersResult!.results as MemberRow[]).map(
@@ -231,6 +246,7 @@ export async function loadAll(db: D1Database, viewer?: Viewer): Promise<{ member
       ...(row.avatar ? { avatar: row.avatar } : {}),
       ...(row.priority_receiver_id ? { priorityReceiverId: row.priority_receiver_id } : {}),
       ...(row.user_id ? { claimed: true as const } : {}),
+      ...(row.role === 'owner' ? { owner: true as const } : {}),
       ...(viewer ? { canEdit: canEditMember(row, viewer) } : {}),
     }),
   )
