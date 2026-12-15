@@ -4,6 +4,7 @@ import type { FormEvent } from 'react'
 import { useInvite } from '../actions'
 import { api } from '../api'
 import { Avatar } from '../components/Avatar'
+import { CopyPixButton } from '../components/CopyPixButton'
 import { ListSkeleton } from '../components/Skeleton'
 import { Select } from '../components/Select'
 import { formatBRL } from '../../shared/money'
@@ -126,6 +127,9 @@ export function Pessoas() {
                       </button>
                     )}
                   </div>
+                  {member.pix && member.id !== meId ? (
+                    <CopyPixButton text={member.pix} label={`Copiar Pix de ${member.name}`} done={`Chave Pix de ${member.name} copiada`} />
+                  ) : null}
                   <div className={`shrink-0 text-right text-[15px] font-semibold ${tone}`}>
                     {net > 0 ? '+' : net < 0 ? '−' : ''}
                     {formatBRL(Math.abs(net))}

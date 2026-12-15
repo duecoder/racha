@@ -69,6 +69,7 @@ export const api = {
     await send('POST', '/auth/logout', {})
   },
   updateProfile: (name: string) => json<{ name: string }>('PUT', '/me', { name }),
+  setMyPix: (pixKey: string | null) => json<{ pixKey: string | null }>('PUT', '/me/pix', { pixKey }),
   setMyAvatar: async (image: string) => {
     await send('PUT', '/me/avatar', { image })
   },
