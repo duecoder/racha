@@ -140,7 +140,7 @@ authRoutes.post('/otp/request', json(otpRequestSchema), async (c) => {
     await mailer.sendLoginCode(email, code, LIMITS.otpTtlSeconds / 60)
   } catch (error) {
     await db.prepare('DELETE FROM login_codes WHERE id = ?').bind(id).run()
-    console.error('Falha ao enviar o código por e-mail', error)
+    console.error('Falha ao enviar o código por e-mail:', error instanceof Error ? error.message : String(error))
     throw new HttpError(503, 'mail_failed', 'Não consegui enviar o e-mail agora. Tente de novo.')
   }
   return c.json({ ok: true, resendIn: LIMITS.otpResendSeconds, expiresIn: LIMITS.otpTtlSeconds })
@@ -203,7 +203,9 @@ meRoutes.put('/', json(profileSchema), async (c) => {
   if (name.length < 1 || name.length > LIMITS.nameMax) {
     throw new HttpError(422, 'invalid_name', `O nome deve ter de 1 a ${LIMITS.nameMax} caracteres`)
   }
-  await updateUserName(c.env.DB, auth.userId, name)
+  if (!(await updateUserName(c.env.DB, auth.userId, name))) {
+    throw new HttpError(409, 'duplicate_name', 'Já existe uma pessoa com esse nome')
+  }
   return c.json({ name })
 })
 

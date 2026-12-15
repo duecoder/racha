@@ -103,7 +103,8 @@ describe('entry permissions', () => {
     )
       .bind(ana.id)
       .run()
-    expect((await api('/entries/e1', { method: 'DELETE' })).status).toBe(403)
+    const stranger = await loginAs('sem-membro@example.com', 'Sem Membro')
+    expect((await api('/entries/e1', { method: 'DELETE' }, stranger.cookie)).status).toBe(403)
   })
 
   it('reports canEdit for each viewer', async () => {
@@ -149,10 +150,11 @@ describe('member permissions', () => {
     expect((await put(`/members/${ana.id}/priority`, { receiverId: bia.id }, ana.cookie)).status).toBe(204)
   })
 
-  it('lets any account edit members that nobody owns yet', async () => {
+  it('lets only admins edit members that nobody owns yet', async () => {
     const free = await addMember('Livre')
     const ana = await memberFor('ana@example.com', 'Ana')
-    expect((await rename(free, 'Livre 2', ana.cookie)).status).toBe(200)
+    expect((await rename(free, 'Livre 2', ana.cookie)).status).toBe(403)
+    expect((await rename(free, 'Livre 2')).status).toBe(200)
   })
 
   it('lets admins edit anyone and reports canEdit', async () => {

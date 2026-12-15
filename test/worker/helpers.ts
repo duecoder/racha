@@ -1,6 +1,6 @@
 import { SELF, env } from 'cloudflare:test'
 
-export const DEFAULT_EMAIL = 'padrao@example.com'
+export const DEFAULT_EMAIL = 'padrao-admin@example.com'
 export const ADMIN_EMAIL = 'admin@example.com'
 
 let defaultCookie = ''

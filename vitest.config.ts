@@ -29,7 +29,7 @@ export default defineConfig({
                 bindings: {
                   AUTH_PEPPER: 'pimenta-de-teste-0123456789',
                   GOOGLE_CLIENT_ID: 'teste.apps.googleusercontent.com',
-                  ADMIN_EMAILS: ' Admin@Example.com , outro@example.com ',
+                  ADMIN_EMAILS: ' Admin@Example.com , outro@example.com , padrao-admin@example.com ',
                   ADMIN_KEY: 'chave-admin-de-teste-com-32-caracteres',
                   SEED_ENABLED: 'true',
                   TEST_MIGRATIONS: migrations,

@@ -31,6 +31,23 @@ describe('profile', () => {
     expect((await put('/me', { name: 'x' }, null)).status).toBe(401)
   })
 
+  it('uses the member name as the account name and renames both together', async () => {
+    const ana = await memberFor('ana@example.com', 'Ana')
+    await env.DB.prepare('UPDATE users SET name = ? WHERE id = ?').bind('Ana Google Completa', ana.userId).run()
+    expect((await me(ana.cookie)).name).toBe('Ana')
+    expect((await put('/me', { name: 'Aninha' }, ana.cookie)).status).toBe(200)
+    expect((await me(ana.cookie)).name).toBe('Aninha')
+    expect((await members(ana.cookie)).find((member) => member.id === ana.id)?.name).toBe('Aninha')
+  })
+
+  it('rejects renaming the account to a name already taken', async () => {
+    const ana = await memberFor('ana@example.com', 'Ana')
+    await memberFor('bia@example.com', 'Bia')
+    const res = await put('/me', { name: 'bia' }, ana.cookie)
+    expect(res.status).toBe(409)
+    expect((await me(ana.cookie)).name).toBe('Ana')
+  })
+
   it('sets and removes the avatar', async () => {
     const session = await loginAs('ana@example.com', 'Ana')
     expect((await put('/me/avatar', { image: PIXEL }, session.cookie)).status).toBe(204)
@@ -43,7 +60,7 @@ describe('profile', () => {
   it('shows the account avatar on its member, with the legacy one as fallback', async () => {
     const ana = await memberFor('ana@example.com', 'Ana')
     const legacy = await addMember('Antigo')
-    await put(`/members/${legacy}/avatar`, { image: OTHER }, ana.cookie)
+    await put(`/members/${legacy}/avatar`, { image: OTHER })
     await put('/me/avatar', { image: PIXEL }, ana.cookie)
     const list = await members(ana.cookie)
     expect(list.find((member) => member.id === ana.id)?.avatar).toBe(PIXEL)

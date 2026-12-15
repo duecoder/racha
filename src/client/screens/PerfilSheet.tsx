@@ -131,10 +131,8 @@ export function PerfilSheet({ fallback }: { fallback: string }) {
           </div>
         </form>
         <div>
-          <label htmlFor="profile-email" className="label">
-            E-mail
-          </label>
-          <input id="profile-email" className="field" value={account.email} readOnly aria-readonly="true" />
+          <span className="label">E-mail</span>
+          <p className="truncate px-1 text-[15px] text-muted">{account.email}</p>
         </div>
         <p className="text-xs text-muted">
           <a className="underline hover:text-ink" href="/privacidade/" target="_blank" rel="noopener">

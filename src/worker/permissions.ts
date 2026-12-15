@@ -17,7 +17,7 @@ export function canEditEntry(row: EntryOwnership, viewer: Viewer): boolean {
 }
 
 export function canEditMember(row: MemberOwnership, viewer: Viewer): boolean {
-  return viewer.isAdmin || row.user_id === null || row.user_id === viewer.userId
+  return viewer.isAdmin || (row.user_id !== null && row.user_id === viewer.userId)
 }
 
 export function parseAdminEmails(raw: string | undefined): Set<string> {

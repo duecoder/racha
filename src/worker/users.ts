@@ -76,7 +76,7 @@ export async function createSession(db: D1Database, userId: string, now: number,
 export async function findSessionUser(db: D1Database, token: string, now: number): Promise<SessionUser | null> {
   return db
     .prepare(
-      `SELECT u.id, u.email, u.name, u.avatar, m.id AS member_id, s.expires_at,
+      `SELECT u.id, u.email, COALESCE(m.name, u.name) AS name, u.avatar, m.id AS member_id, s.expires_at,
               (u.google_sub IS NOT NULL AND u.avatar_google IS NOT NULL) AS google_photo
        FROM sessions s JOIN users u ON u.id = s.user_id LEFT JOIN members m ON m.user_id = u.id
        WHERE s.id = ?1 AND s.expires_at > ?2`,
@@ -137,8 +137,17 @@ export async function createClaimedMember(db: D1Database, userId: string, name: 
   return result.meta.changes > 0 ? id : 'has_member'
 }
 
-export async function updateUserName(db: D1Database, userId: string, name: string): Promise<void> {
-  await db.prepare('UPDATE users SET name = ? WHERE id = ?').bind(name, userId).run()
+export async function updateUserName(db: D1Database, userId: string, name: string): Promise<boolean> {
+  try {
+    await db.batch([
+      db.prepare('UPDATE users SET name = ? WHERE id = ?').bind(name, userId),
+      db.prepare('UPDATE members SET name = ?, name_key = ? WHERE user_id = ?').bind(name, nameKey(name), userId),
+    ])
+    return true
+  } catch (error) {
+    if (isUniqueViolation(error)) return false
+    throw error
+  }
 }
 
 export async function setUserAvatar(db: D1Database, userId: string, avatar: string | null): Promise<void> {

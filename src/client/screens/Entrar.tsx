@@ -13,6 +13,17 @@ function messageOf(error: unknown): string {
   return error instanceof ApiFailure ? error.message : 'Algo deu errado. Tente de novo.'
 }
 
+function GoogleMark() {
+  return (
+    <svg viewBox="0 0 48 48" className="size-5" aria-hidden="true">
+      <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z" />
+      <path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z" />
+      <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.9l-7.9 6.1C6.5 42.6 14.6 48 24 48z" />
+    </svg>
+  )
+}
+
 function GoogleButton({ clientId, onCredential, onFailure }: { clientId: string; onCredential: (credential: string) => void; onFailure: () => void }) {
   const holder = useRef<HTMLDivElement>(null)
   const credentialRef = useRef(onCredential)
@@ -32,8 +43,8 @@ function GoogleButton({ clientId, onCredential, onFailure }: { clientId: string;
             if (response.credential) credentialRef.current(response.credential)
           },
         })
-        const width = Math.min(360, Math.max(200, Math.round(holder.current.clientWidth)))
-        google.renderButton(holder.current, { type: 'standard', theme: 'filled_black', size: 'large', shape: 'pill', text: 'signin_with', locale: 'pt-BR', width })
+        const width = Math.min(400, Math.max(200, Math.round(holder.current.clientWidth)))
+        google.renderButton(holder.current, { type: 'standard', theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', locale: 'pt-BR', width })
       })
       .catch(() => {
         if (active) failureRef.current()
@@ -43,7 +54,15 @@ function GoogleButton({ clientId, onCredential, onFailure }: { clientId: string;
     }
   }, [clientId])
 
-  return <div ref={holder} className="flex min-h-11 w-full justify-center" />
+  return (
+    <div className="group relative h-12 w-full overflow-hidden rounded-full">
+      <div className="btn pointer-events-none absolute inset-0 w-full border border-line bg-raised text-ink group-hover:bg-overlay" aria-hidden="true">
+        <GoogleMark />
+        Continuar com o Google
+      </div>
+      <div ref={holder} className="absolute inset-0 flex items-center justify-center opacity-[0.01]" style={{ colorScheme: 'light', transform: 'scaleY(1.3)' }} />
+    </div>
+  )
 }
 
 function CodeInput({ disabled, onComplete, resetKey }: { disabled: boolean; onComplete: (code: string) => void; resetKey: number }) {
