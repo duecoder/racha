@@ -51,6 +51,7 @@ export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fa
 
   const members = state?.members ?? []
   const { closing, close, onClosed } = useSheetClose(fallback)
+  const readOnly = existing?.canEdit === false
 
   const [description, setDescription] = useState(existing?.description ?? '')
   const [amount, setAmount] = useState(existing?.amount ?? 0)
@@ -180,7 +181,7 @@ export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fa
     footerNote = `${weightTotal} ${weightTotal === 1 ? 'peso' : 'pesos'} no total`
   }
 
-  const footer = confirmingDelete ? (
+  const editFooter = confirmingDelete ? (
     <div className="flex items-center gap-2">
       <p className="flex-1 text-sm font-medium">Excluir esta despesa?</p>
       <button type="button" className="btn-ghost" onClick={() => setConfirmingDelete(false)}>
@@ -210,8 +211,15 @@ export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fa
     </div>
   )
 
+  const footer = readOnly ? (
+    <p className="text-center text-sm text-muted">Só quem criou pode editar ou excluir.</p>
+  ) : (
+    editFooter
+  )
+
   return (
     <Sheet title={existing ? 'Editar despesa' : 'Nova despesa'} onClose={close} closing={closing} onClosed={onClosed} footer={footer}>
+      <fieldset disabled={readOnly} className="contents">
       <form id="expense-form" onSubmit={(event) => void submit(event)} className="space-y-4">
         <div>
           <label htmlFor="expense-amount" className="label">
@@ -364,6 +372,7 @@ export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fa
           )}
         </div>
       </form>
+      </fieldset>
     </Sheet>
   )
 }

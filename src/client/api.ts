@@ -59,6 +59,19 @@ export const api = {
     await send('POST', '/auth/logout', {})
   },
   claim: (input: { memberId: string } | { newName: string }) => json<{ memberId: string }>('POST', '/me/claim', input),
+  updateProfile: (name: string) => json<{ name: string }>('PUT', '/me', { name }),
+  setMyAvatar: async (image: string) => {
+    await send('PUT', '/me/avatar', { image })
+  },
+  removeMyAvatar: async () => {
+    await send('DELETE', '/me/avatar')
+  },
+  useGooglePhoto: async () => {
+    await send('POST', '/me/avatar/google', {})
+  },
+  deleteAccount: async () => {
+    await send('DELETE', '/me')
+  },
   state: () => json<GroupState>('GET', '/state'),
   addMember: (name: string) => json<Member>('POST', '/members', { name }),
   renameMember: (id: string, name: string) => json<Member>('PATCH', `/members/${id}`, { name }),

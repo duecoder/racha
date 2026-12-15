@@ -23,6 +23,8 @@ type AppValue = {
   verifyCode: (email: string, code: string) => Promise<void>
   claim: (input: { memberId: string } | { newName: string }) => Promise<void>
   logout: () => Promise<void>
+  deleteAccount: () => Promise<void>
+  reloadAccount: () => Promise<void>
   retryBoot: () => void
   refresh: () => Promise<void>
   mutate: <T>(action: () => Promise<T>, retry?: () => void) => Promise<T | undefined>
@@ -172,6 +174,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     leave(null)
   }, [leave, toast])
 
+  const reloadAccount = useCallback(async () => {
+    const me = await api.me()
+    if (me.user) setAccount(me.user)
+    await refresh()
+  }, [refresh])
+
+  const deleteAccount = useCallback(async () => {
+    await api.deleteAccount()
+    leave(null)
+  }, [leave])
+
   const mutate = useCallback(
     async <T,>(action: () => Promise<T>, retry?: () => void): Promise<T | undefined> => {
       try {
@@ -208,11 +221,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       verifyCode,
       claim,
       logout,
+      deleteAccount,
+      reloadAccount,
       retryBoot: () => void boot(),
       refresh,
       mutate,
     }),
-    [phase, notice, account, googleClientId, state, refreshing, online, googleLogin, requestCode, verifyCode, claim, logout, boot, refresh, mutate],
+    [phase, notice, account, googleClientId, state, refreshing, online, googleLogin, requestCode, verifyCode, claim, logout, deleteAccount, reloadAccount, boot, refresh, mutate],
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>

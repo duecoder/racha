@@ -18,7 +18,7 @@ async function members(cookie?: string): Promise<GroupState['members']> {
   return ((await (await api('/state', {}, cookie)).json()) as GroupState).members
 }
 
-const del = (path: string, cookie?: string) => api(path, { method: 'DELETE' }, cookie)
+const del = (path: string, cookie?: string | null) => api(path, { method: 'DELETE' }, cookie)
 
 describe('profile', () => {
   it('renames the account', async () => {
