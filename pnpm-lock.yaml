@@ -26,6 +26,9 @@ importers:
       tesseract.js:
         specifier: ^7.0.0
         version: 7.0.0
+      worker-mailer:
+        specifier: ^1.3.1
+        version: 1.3.1
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -2015,6 +2018,9 @@ packages:
     engines: {node: '>=8'}
     hasBin: true
 
+  worker-mailer@1.3.1:
+    resolution: {integrity: sha512-UglUq8iOtrSI0+OHOAS+pbhDgqz3JfasgseyGNZy1jnc951348GIRa/U9ZIJzMdqwrSaAZ1+ahpNEPJhac7zEQ==}
+
   workerd@1.20260815.1:
     resolution: {integrity: sha512-8bArFkHmlp7qFEKVPyNzDzHzS35gc2fg0PYBcDtaNLF7UCDryCX2BQnpkUkTHYIy824IRrHOTwOEoTj0sUO2Fg==}
     engines: {node: '>=16'}
@@ -3694,6 +3700,8 @@ snapshots:
     dependencies:
       siginfo: 2.0.0
       stackback: 0.0.2
+
+  worker-mailer@1.3.1: {}
 
   workerd@1.20260815.1:
     optionalDependencies:

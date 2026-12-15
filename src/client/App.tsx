@@ -1,12 +1,19 @@
 import { useEffect, useRef } from 'react'
 import { Layout } from './components/Layout'
 import { AppSkeleton } from './components/Skeleton'
-import { isTab, replaceRoute, useRoute } from './router'
+import { groupPath, isTab, parseGroupRoute, replaceRoute, useRoute } from './router'
+import { readLastGroup } from './storage'
 import { AcertoSheet } from './screens/AcertoSheet'
 import { Atividade } from './screens/Atividade'
 import { DespesaSheet } from './screens/DespesaSheet'
 import { Entrar } from './screens/Entrar'
-import { IdentityScreen } from './screens/Identity'
+import { ConviteScreen } from './screens/Convite'
+import { GrupoSheet } from './screens/GrupoSheet'
+import { GruposHome } from './screens/GruposHome'
+import { NovoGrupoSheet } from './screens/NovoGrupoSheet'
+import { PerfilSheet } from './screens/PerfilSheet'
+import { PessoaSheet } from './screens/PessoaSheet'
+import { Painel } from './screens/Painel'
 import { Pessoas } from './screens/Pessoas'
 import { Resumo } from './screens/Resumo'
 import { AppProvider, useApp } from './store'
@@ -31,50 +38,90 @@ function Offline() {
   )
 }
 
-function Main() {
-  const route = useRoute()
+function Main({ groupId, inner }: { groupId: string; inner: string }) {
   const lastTab = useRef('/')
 
-  if (isTab(route.path)) lastTab.current = route.path
-  const activeTab = lastTab.current
+  if (isTab(inner)) lastTab.current = inner
+  const activeTab = inner === '/painel' ? '/painel' : lastTab.current
+  const route = useRoute()
+  const fallback = groupPath(groupId, activeTab === '/painel' ? '/painel' : activeTab)
 
-  const [, entryParam] = /^\/(?:despesa|acerto)\/(.+)$/.exec(route.path) ?? []
-  const sheet = route.path.startsWith('/despesa') ? 'despesa' : route.path.startsWith('/acerto') ? 'acerto' : null
+  const [, entryParam] = /^\/(?:despesa|acerto)\/(.+)$/.exec(inner) ?? []
+  const sheet = inner.startsWith('/despesa')
+    ? 'despesa'
+    : inner.startsWith('/acerto')
+      ? 'acerto'
+      : inner.startsWith('/pessoa/')
+        ? 'pessoa'
+        : inner === '/perfil'
+          ? 'perfil'
+          : inner === '/config'
+            ? 'config'
+            : null
 
   let screen = <Resumo />
   if (activeTab === '/atividade') screen = <Atividade />
   else if (activeTab === '/pessoas') screen = <Pessoas />
+  else if (activeTab === '/painel') screen = <Painel />
 
   return (
     <>
-      <Layout activeTab={activeTab}>
-        {screen}
-      </Layout>
-      {sheet === 'despesa' ? (
-        <DespesaSheet key={route.path} entryId={entryParam ?? null} fallback={activeTab} />
-      ) : null}
+      <Layout activeTab={activeTab}>{screen}</Layout>
+      {sheet === 'despesa' ? <DespesaSheet key={route.path} entryId={entryParam ?? null} fallback={fallback} /> : null}
+      {sheet === 'pessoa' ? <PessoaSheet key={route.path} memberId={decodeURIComponent(inner.slice('/pessoa/'.length))} fallback={fallback} /> : null}
+      {sheet === 'perfil' ? <PerfilSheet key={route.path} fallback={fallback} /> : null}
+      {sheet === 'config' ? <GrupoSheet key={route.path} fallback={fallback} /> : null}
       {sheet === 'acerto' ? (
-        <AcertoSheet key={route.path + route.query.toString()} entryId={entryParam ?? null} query={route.query} fallback={activeTab} />
+        <AcertoSheet key={route.path + route.query.toString()} entryId={entryParam ?? null} query={route.query} fallback={fallback} />
       ) : null}
     </>
   )
 }
 
 function Shell() {
-  const { phase, state, meId } = useApp()
+  const { phase, state, groups, groupId, selectGroup } = useApp()
   const route = useRoute()
+  const entered = useRef(false)
+  const groupRoute = parseGroupRoute(route.path)
+  const invite = /^\/convite\/([0-9a-f]+)$/.exec(route.path)?.[1] ?? null
+  const wantedGroup = groupRoute?.groupId ?? null
 
   useEffect(() => {
-    if (phase === 'locked' && route.path !== '/entrar') replaceRoute('/entrar')
+    if (phase === 'anonymous' && route.path !== '/entrar' && !invite) replaceRoute('/entrar')
     if (phase === 'ready' && route.path === '/entrar') replaceRoute('/')
-  }, [phase, route.path])
+  }, [phase, route.path, invite])
+
+  useEffect(() => {
+    if (phase === 'ready') selectGroup(wantedGroup)
+  }, [phase, wantedGroup, selectGroup])
+
+  useEffect(() => {
+    if (phase !== 'ready' || groups === null || entered.current) return
+    if (route.path === '/' || route.path === '/entrar') {
+      entered.current = true
+      const last = readLastGroup()
+      const target = groups.length === 1 ? groups[0] : groups.find((group) => group.id === last)
+      if (target) replaceRoute(groupPath(target.id))
+    } else {
+      entered.current = true
+    }
+  }, [phase, groups, route.path])
 
   if (phase === 'boot') return <Splash />
   if (phase === 'offline') return <Offline />
-  if (phase === 'locked') return <Entrar />
-  if (!state) return <Splash />
-  if (!meId || !state.members.some((member) => member.id === meId)) return <IdentityScreen />
-  return <Main />
+  if (phase === 'anonymous') return <Entrar invite={invite !== null} />
+  if (invite) return <ConviteScreen key={invite} token={invite} />
+  if (groupRoute) {
+    if (!state || groupId !== groupRoute.groupId) return <Splash />
+    return <Main groupId={groupRoute.groupId} inner={groupRoute.inner} />
+  }
+  return (
+    <>
+      <GruposHome />
+      {route.path === '/novo' ? <NovoGrupoSheet /> : null}
+      {route.path === '/perfil' ? <PerfilSheet fallback="/" /> : null}
+    </>
+  )
 }
 
 export function App() {

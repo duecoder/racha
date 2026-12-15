@@ -17,18 +17,18 @@ export function OnlineBubbles() {
   const label = `Online agora: ${people.map((member) => (member.id === meId ? 'você' : member.name)).join(', ')}`
 
   return (
-    <div className="flex shrink-0 items-center -space-x-1 pr-1" role="img" aria-label={label} title={label}>
+    <div className="flex shrink-0 items-center -space-x-2 pr-1" role="img" aria-label={label} title={label}>
       {visible.map((member, index) => (
         <span
           key={member.id}
           className="relative rounded-full ring-2 ring-bg"
           style={{ zIndex: visible.length - index, '--avatar-ring': 'var(--color-bg)' } as CSSProperties}
         >
-          <Avatar name={member.name} src={member.avatar} size={28} online />
+          <Avatar name={member.name} src={member.avatar} size={40} online />
         </span>
       ))}
       {extra > 0 ? (
-        <span className="inline-flex size-7 items-center justify-center rounded-full bg-raised text-[11px] font-semibold text-muted ring-2 ring-bg">
+        <span className="inline-flex size-10 items-center justify-center rounded-full bg-raised text-xs font-semibold text-muted ring-2 ring-bg">
           +{extra}
         </span>
       ) : null}

@@ -3,12 +3,15 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import type { EntryInput, PaymentEntry } from '../../shared/contract'
 import { api } from '../api'
+import { ProofField } from '../components/ProofField'
+import { PixCard } from '../components/PixCard'
 import { DatePicker } from '../components/DatePicker'
 import { MoneyInput } from '../components/MoneyInput'
 import { Select } from '../components/Select'
 import { Sheet, useSheetClose } from '../components/Sheet'
 import { todayIso } from '../format'
 import { useApp } from '../store'
+import { useToast } from '../toast'
 
 type Props = { entryId: string | null; query: URLSearchParams; fallback: string }
 
@@ -17,7 +20,9 @@ export function AcertoSheet({ entryId, query, fallback }: Props) {
   const members = state?.members ?? []
   const existingEntry = state?.entries.find((entry) => entry.id === entryId)
   const existing = existingEntry?.kind === 'payment' ? (existingEntry as PaymentEntry) : null
+  const toast = useToast()
   const { closing, close, onClosed } = useSheetClose(fallback)
+  const readOnly = existing?.canEdit === false
 
   const [from, setFrom] = useState(existing?.from ?? query.get('from') ?? meId ?? members[0]?.id ?? '')
   const [to, setTo] = useState(
@@ -25,9 +30,11 @@ export function AcertoSheet({ entryId, query, fallback }: Props) {
   )
   const [amount, setAmount] = useState(existing?.amount ?? (Number(query.get('amount')) || 0))
   const [date, setDate] = useState(existing?.date ?? todayIso())
+  const [proof, setProof] = useState<string | null | undefined>(undefined)
   const [saving, setSaving] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
 
+  const payee = members.find((member) => member.id === to)
   const valid = from !== '' && to !== '' && from !== to && amount >= 1
 
   const submit = async (event?: FormEvent) => {
@@ -36,7 +43,18 @@ export function AcertoSheet({ entryId, query, fallback }: Props) {
     const input: EntryInput = { kind: 'payment', amount, from, to, date }
     setSaving(true)
     const result = await mutate(
-      () => (existing ? api.updateEntry(existing.id, input) : api.createEntry(input)),
+      async () => {
+        const entry = existing ? await api.updateEntry(existing.id, input) : await api.createEntry(input)
+        if (proof !== undefined) {
+          try {
+            if (proof === null) await api.removeReceipt(entry.id)
+            else await api.setReceipt(entry.id, proof)
+          } catch {
+            toast.show('Acerto salvo, mas não consegui enviar o comprovante.', { tone: 'error' })
+          }
+        }
+        return entry
+      },
       () => void submit(),
     )
     setSaving(false)
@@ -57,7 +75,7 @@ export function AcertoSheet({ entryId, query, fallback }: Props) {
     if (result) close()
   }
 
-  const footer = confirmingDelete ? (
+  const editFooter = confirmingDelete ? (
     <div className="flex items-center gap-2">
       <p className="flex-1 text-sm font-medium">Excluir este acerto?</p>
       <button type="button" className="btn-ghost" onClick={() => setConfirmingDelete(false)}>
@@ -82,8 +100,20 @@ export function AcertoSheet({ entryId, query, fallback }: Props) {
 
   const options = members.map((member) => ({ value: member.id, label: member.id === meId ? `${member.name} (você)` : member.name }))
 
+  const footer = readOnly ? (
+    <p className="text-center text-sm text-muted">Só quem criou pode editar ou excluir.</p>
+  ) : (
+    editFooter
+  )
+
   return (
     <Sheet title={existing ? 'Editar acerto' : 'Registrar acerto'} onClose={close} closing={closing} onClosed={onClosed} footer={footer}>
+      {payee?.pix && payee.id !== meId ? (
+        <div className="mb-4">
+          <PixCard name={payee.name} pix={payee.pix} amount={amount} />
+        </div>
+      ) : null}
+      <fieldset disabled={readOnly} className="contents">
       <form id="payment-form" onSubmit={(event) => void submit(event)} className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
           <div className="min-w-0">
@@ -116,7 +146,9 @@ export function AcertoSheet({ entryId, query, fallback }: Props) {
           </label>
           <DatePicker id="payment-date" label="Data" value={date} onChange={setDate} />
         </div>
+        <ProofField entryId={existing?.id ?? null} hasProof={existing?.hasReceipt === true} proof={proof} onProof={setProof} disabled={readOnly} />
       </form>
+      </fieldset>
     </Sheet>
   )
 }

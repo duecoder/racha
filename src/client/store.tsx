@@ -1,30 +1,38 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { GroupState } from '../shared/contract'
-import { ApiFailure, api, setApiKey, setUnauthorizedHandler } from './api'
-import { replaceRoute } from './router'
-import { storage } from './storage'
+import type { Account, GroupState, GroupSummary, JoinInput, MeResponse } from '../shared/contract'
+import { ApiFailure, api, setApiGroup, setUnauthorizedHandler } from './api'
+import { navigate, setActiveGroup } from './router'
+import { clearLegacyStorage, writeLastGroup } from './storage'
 import { useToast } from './toast'
 
 const PRESENCE_INTERVAL_MS = 45_000
 
-type Phase = 'boot' | 'locked' | 'offline' | 'ready'
+type Phase = 'boot' | 'anonymous' | 'offline' | 'ready'
 
 type AppValue = {
   phase: Phase
   notice: string | null
-  loginError: string | null
-  loggingIn: boolean
+  account: Account | null
+  googleClientId: string | null
   state: GroupState | null
+  groups: GroupSummary[] | null
+  groupId: string | null
+  selectGroup: (id: string | null) => void
+  refreshGroups: () => Promise<void>
+  createGroup: (name: string, memberName: string) => Promise<GroupSummary>
+  join: (token: string, input: JoinInput) => Promise<string>
   meId: string | null
-  accessKey: string
   refreshing: boolean
   online: string[]
-  login: (code: string) => Promise<void>
-  logout: () => void
+  googleLogin: (credential: string) => Promise<void>
+  requestCode: (email: string) => Promise<number>
+  verifyCode: (email: string, code: string) => Promise<void>
+  logout: () => Promise<void>
+  deleteAccount: () => Promise<void>
+  reloadAccount: () => Promise<void>
   retryBoot: () => void
   refresh: () => Promise<void>
-  setMe: (id: string | null) => void
   mutate: <T>(action: () => Promise<T>, retry?: () => void) => Promise<T | undefined>
 }
 
@@ -36,25 +44,17 @@ export function useApp(): AppValue {
   return value
 }
 
-function readInviteCode(): string | null {
-  const match = /^#k=(.+)$/.exec(window.location.hash)
-  if (!match) return null
-  try {
-    return decodeURIComponent(match[1]!)
-  } catch {
-    return match[1]!
-  }
-}
-
 export function AppProvider({ children }: { children: ReactNode }) {
   const toast = useToast()
   const [phase, setPhase] = useState<Phase>('boot')
   const [notice, setNotice] = useState<string | null>(null)
-  const [loginError, setLoginError] = useState<string | null>(null)
-  const [loggingIn, setLoggingIn] = useState(false)
+  const [account, setAccount] = useState<Account | null>(null)
+  const [googleClientId, setGoogleClientId] = useState<string | null>(null)
   const [state, setState] = useState<GroupState | null>(null)
-  const [meId, setMeId] = useState<string | null>(() => storage.getMe())
-  const [accessKey, setAccessKey] = useState('')
+  const [groups, setGroups] = useState<GroupSummary[] | null>(null)
+  const [groupId, setGroupId] = useState<string | null>(null)
+  const groupRef = useRef<string | null>(null)
+  const stateCache = useRef(new Map<string, GroupState>())
   const [refreshing, setRefreshing] = useState(false)
   const [online, setOnline] = useState<string[]>([])
   const requestCounter = useRef(0)
@@ -65,80 +65,117 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPhase(next)
   }, [])
 
-  const lock = useCallback(
+  const leave = useCallback(
     (message: string | null) => {
-      storage.setKey(null)
-      setApiKey('')
-      setAccessKey('')
+      setAccount(null)
       setState(null)
+      stateCache.current.clear()
+      setGroups(null)
+      groupRef.current = null
+      setGroupId(null)
+      setApiGroup(null)
+      setActiveGroup(null)
       setNotice(message)
-      updatePhase('locked')
+      updatePhase('anonymous')
     },
     [updatePhase],
   )
 
   const enter = useCallback(
-    (key: string, data: GroupState) => {
-      storage.setKey(key)
-      setApiKey(key)
-      setAccessKey(key)
-      setState(data)
+    async (me: MeResponse) => {
+      setGoogleClientId(me.googleClientId)
+      if (!me.user) {
+        leave(null)
+        return
+      }
+      const list = await api.groups()
+      setAccount(me.user)
+      setGroups(list)
       setNotice(null)
-      setLoginError(null)
       updatePhase('ready')
     },
-    [updatePhase],
+    [leave, updatePhase],
   )
 
   const boot = useCallback(async () => {
-    const invite = readInviteCode()
-    const stored = storage.getKey()
-    const candidate = invite ?? stored
-    if (invite) replaceRoute('/')
-    if (!candidate) {
-      updatePhase('locked')
-      return
-    }
+    clearLegacyStorage()
     updatePhase('boot')
     try {
-      const data = await api.state(candidate)
-      enter(candidate, data)
+      await enter(await api.me())
     } catch (error) {
-      if (error instanceof ApiFailure && error.status === 401) {
-        lock(invite ? 'O código do convite não é válido.' : 'O código mudou, digite o novo.')
-      } else if (error instanceof ApiFailure && error.status === 429) {
-        lock(error.message)
-      } else if (error instanceof ApiFailure && error.status === 503) {
-        lock('O servidor ainda não foi configurado.')
-      } else {
-        updatePhase('offline')
-      }
+      if (error instanceof ApiFailure && error.status === 401) leave(null)
+      else updatePhase('offline')
     }
-  }, [enter, lock, updatePhase])
+  }, [enter, leave, updatePhase])
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
-      if (phaseRef.current === 'ready') lock('O código mudou, digite o novo.')
+      if (phaseRef.current === 'ready') leave('Sua sessão expirou. Entre de novo.')
     })
     void boot()
-  }, [boot, lock])
+  }, [boot, leave])
+
+  const refreshGroups = useCallback(async () => {
+    if (phaseRef.current !== 'ready') return
+    try {
+      setGroups(await api.groups())
+    } catch {
+      return
+    }
+  }, [])
+
+  const loadState = useCallback(
+    async (id: string) => {
+      requestCounter.current += 1
+      const ticket = requestCounter.current
+      setRefreshing(true)
+      try {
+        const data = await api.state()
+        if (ticket === requestCounter.current && groupRef.current === id) {
+          stateCache.current.set(id, data)
+          setState(data)
+        }
+      } catch (error) {
+        if (error instanceof ApiFailure && error.status === 404 && groupRef.current === id) {
+          toast.show('Grupo não encontrado.', { tone: 'error' })
+          navigate('/')
+        } else if (!(error instanceof ApiFailure && error.status === 401)) {
+          toast.show('Não consegui atualizar agora.', { tone: 'error' })
+        }
+      } finally {
+        if (ticket === requestCounter.current) setRefreshing(false)
+      }
+    },
+    [toast],
+  )
+
+  const selectGroup = useCallback(
+    (id: string | null) => {
+      if (groupRef.current === id) return
+      groupRef.current = id
+      requestCounter.current += 1
+      setApiGroup(id)
+      setActiveGroup(id)
+      setGroupId(id)
+      setState(id ? (stateCache.current.get(id) ?? null) : null)
+      setOnline([])
+      if (id) {
+        writeLastGroup(id)
+        void loadState(id)
+      } else {
+        setRefreshing(false)
+        void refreshGroups()
+      }
+    },
+    [loadState, refreshGroups],
+  )
 
   const refresh = useCallback(async () => {
     if (phaseRef.current !== 'ready') return
-    requestCounter.current += 1
-    const id = requestCounter.current
-    setRefreshing(true)
-    try {
-      const data = await api.state()
-      if (id === requestCounter.current) setState(data)
-    } catch (error) {
-      if (!(error instanceof ApiFailure && error.status === 401)) {
-        toast.show('Não consegui atualizar agora.', { tone: 'error' })
-      }
-    } finally {
-      if (id === requestCounter.current) setRefreshing(false)
-    }
-  }, [toast])
+    const id = groupRef.current
+    if (id) await Promise.all([loadState(id), refreshGroups()])
+    else await refreshGroups()
+  }, [loadState, refreshGroups])
 
   useEffect(() => {
     const onVisible = () => {
@@ -149,7 +186,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [refresh])
 
   useEffect(() => {
-    if (phase !== 'ready') {
+    if (phase !== 'ready' || !groupId) {
       setOnline([])
       return undefined
     }
@@ -157,7 +194,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const ping = async () => {
       if (document.visibilityState !== 'visible') return
       try {
-        const result = await api.presence(meId)
+        const result = await api.presence()
         if (active) setOnline(result.online)
       } catch {
         return
@@ -172,40 +209,52 @@ export function AppProvider({ children }: { children: ReactNode }) {
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [phase, meId])
+  }, [phase, groupId])
 
-  const login = useCallback(
-    async (code: string) => {
-      const trimmed = code.trim()
-      if (!trimmed) {
-        setLoginError('Digite o código de acesso.')
-        return
-      }
-      setLoggingIn(true)
-      setLoginError(null)
-      try {
-        const data = await api.state(trimmed)
-        enter(trimmed, data)
-      } catch (error) {
-        if (error instanceof ApiFailure && error.status === 401) setLoginError('Código inválido.')
-        else if (error instanceof ApiFailure) setLoginError(error.message)
-        else setLoginError('Algo deu errado.')
-      } finally {
-        setLoggingIn(false)
-      }
+  const googleLogin = useCallback(async (credential: string) => enter(await api.googleLogin(credential)), [enter])
+
+  const requestCode = useCallback(async (email: string) => (await api.otpRequest(email)).resendIn, [])
+
+  const verifyCode = useCallback(async (email: string, code: string) => enter(await api.otpVerify(email, code)), [enter])
+
+  const createGroup = useCallback(
+    async (name: string, memberName: string) => {
+      const group = await api.createGroup(name, memberName)
+      await refreshGroups()
+      return group
     },
-    [enter],
+    [refreshGroups],
   )
 
-  const setMe = useCallback((id: string | null) => {
-    storage.setMe(id)
-    setMeId(id)
-  }, [])
+  const join = useCallback(
+    async (token: string, input: JoinInput) => {
+      const result = await api.joinInvite(token, input)
+      await refreshGroups()
+      return result.groupId
+    },
+    [refreshGroups],
+  )
 
-  const logout = useCallback(() => {
-    setMe(null)
-    lock(null)
-  }, [lock, setMe])
+  const logout = useCallback(async () => {
+    try {
+      await api.logout()
+    } catch {
+      toast.show('Não consegui sair agora. Tente de novo.', { tone: 'error' })
+      return
+    }
+    leave(null)
+  }, [leave, toast])
+
+  const reloadAccount = useCallback(async () => {
+    const me = await api.me()
+    if (me.user) setAccount(me.user)
+    await refresh()
+  }, [refresh])
+
+  const deleteAccount = useCallback(async () => {
+    await api.deleteAccount()
+    leave(null)
+  }, [leave])
 
   const mutate = useCallback(
     async <T,>(action: () => Promise<T>, retry?: () => void): Promise<T | undefined> => {
@@ -232,21 +281,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
     () => ({
       phase,
       notice,
-      loginError,
-      loggingIn,
+      account,
+      googleClientId,
       state,
-      meId,
-      accessKey,
+      groups,
+      groupId,
+      selectGroup,
+      refreshGroups,
+      createGroup,
+      join,
+      meId: state?.viewer?.memberId ?? null,
       refreshing,
       online,
-      login,
+      googleLogin,
+      requestCode,
+      verifyCode,
       logout,
+      deleteAccount,
+      reloadAccount,
       retryBoot: () => void boot(),
       refresh,
-      setMe,
       mutate,
     }),
-    [phase, notice, loginError, loggingIn, state, meId, accessKey, refreshing, online, login, logout, boot, refresh, setMe, mutate],
+    [phase, notice, account, googleClientId, state, groups, groupId, selectGroup, refreshGroups, createGroup, join, refreshing, online, googleLogin, requestCode, verifyCode, logout, deleteAccount, reloadAccount, boot, refresh, mutate],
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>

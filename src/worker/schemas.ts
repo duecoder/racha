@@ -1,3 +1,4 @@
+import { CATEGORY_IDS } from '../shared/categories'
 import { z } from 'zod'
 import { LIMITS } from '../shared/contract'
 
@@ -31,9 +32,11 @@ export const receiptSchema = z.object({
 
 export const prioritySchema = z.object({ receiverId: id.nullable() })
 
-export const presenceSchema = z.object({ memberId: id.nullable() })
+
 
 const shareSchema = z.object({ memberId: id, amount: cents })
+
+const itemSchema = z.object({ name: z.string(), amount: cents, memberIds: z.array(id).max(LIMITS.maxMembers) })
 
 const splitSchema = z.discriminatedUnion('mode', [
   z.object({ mode: z.literal('equal'), memberIds: z.array(id).max(LIMITS.maxMembers) }),
@@ -41,6 +44,12 @@ const splitSchema = z.discriminatedUnion('mode', [
   z.object({
     mode: z.literal('weights'),
     weights: z.array(z.object({ memberId: id, weight: cents })).max(LIMITS.maxMembers),
+  }),
+  z.object({
+    mode: z.literal('items'),
+    items: z.array(itemSchema),
+    serviceFee: cents,
+    discount: cents,
   }),
 ])
 
@@ -51,6 +60,7 @@ export const entrySchema = z.discriminatedUnion('kind', [
     amount: cents,
     paidBy: id,
     date,
+    category: z.enum(CATEGORY_IDS).nullable().optional(),
     split: splitSchema,
   }),
   z.object({
@@ -61,3 +71,27 @@ export const entrySchema = z.discriminatedUnion('kind', [
     date,
   }),
 ])
+
+const email = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(LIMITS.emailMax)
+  .pipe(z.email('e-mail inválido'))
+
+export const googleSchema = z.object({ credential: z.string().min(20).max(4096) })
+
+export const otpRequestSchema = z.object({ email })
+
+export const otpVerifySchema = z.object({
+  email,
+  code: z.string().regex(/^\d{6}$/, 'código de 6 dígitos'),
+})
+
+export const joinSchema = z.union([z.object({ memberId: id }), z.object({ newName: z.string() })])
+
+export const groupSchema = z.object({ name: z.string(), memberName: z.string().optional() })
+
+export const profileSchema = z.object({ name: z.string() })
+
+export const pixSchema = z.object({ pixKey: z.string().max(200).nullable() })

@@ -1,6 +1,6 @@
 # Racha
 
-App web para um grupo de amigos dividir despesas (estilo Splitwise, identidade própria). Um único grupo, moeda BRL, PT-BR. Feito para ficar no ar cerca de 10 dias, exportar o JSON e apagar tudo.
+App web para um grupo de amigos dividir despesas (estilo Splitwise, identidade própria). Vários grupos (o antigo virou "Praia"), moeda BRL, PT-BR. Feito para ficar no ar cerca de 10 dias, exportar o JSON e apagar tudo.
 
 Produção: https://racha.doscria.workers.dev (Worker `racha`, banco D1 `racha`).
 
@@ -9,9 +9,9 @@ Produção: https://racha.doscria.workers.dev (Worker `racha`, banco D1 `racha`)
 Um Cloudflare Worker (Hono + zod) serve o front (Workers Static Assets) e a API JSON em `/api/*`, com dados no D1. Front e API na mesma origem, sem CORS.
 
 - `src/shared`: domínio puro (dinheiro, divisão igual/valores/pesos, saldos, simplificação de dívidas). Sem dependências de runtime.
-- `src/worker`: API (`index.ts`, `auth.ts`, `db.ts`, `entries.ts`, `schemas.ts`, `state.ts`, `errors.ts`). SQL direto via binding `env.DB`, sem ORM.
+- `src/worker`: API (`index.ts`, `groupApi.ts`, `data.ts`, `groups.ts`, `accounts.ts`, `users.ts`, `session.ts`, `auth.ts`, `db.ts`, `entries.ts`, `schemas.ts`, `state.ts`, `errors.ts`). SQL direto via binding `env.DB`, sem ORM.
 - `src/client`: React 19 + Tailwind v4 + lucide-react. Roteamento por hash. Sem biblioteca de componentes (Select, DatePicker, Sheet, Popover são próprios).
-- `migrations/`: SQL do D1 (`0001_init`, `0002_share_weight`). Só mudanças aditivas.
+- `migrations/`: SQL do D1 (`0001_init` a `0009_groups`). Só mudanças aditivas.
 - `test/shared` (vitest, node) e `test/worker` (`@cloudflare/vitest-pool-workers` com D1 local).
 - `DECISIONS.md`: decisões tomadas. Leia antes de mudar comportamento.
 
@@ -19,13 +19,17 @@ Um Cloudflare Worker (Hono + zod) serve o front (Workers Static Assets) e a API 
 
 - `DB`: D1 `racha`.
 - `GROUP_NAME`: var em `wrangler.jsonc`.
-- `GROUP_KEY`: **secret** com o código de acesso. Só o dono define. Nunca gere, leia, grave ou registre esse valor. Sem ele (ou com menos de 6 caracteres) a API responde 503.
+- `GOOGLE_CLIENT_ID`: var pública (ID do cliente OAuth do Google Identity Services, sem client secret).
+- Secrets, só o dono define; nunca gere, leia, grave ou registre os valores: `AUTH_PEPPER` (mínimo 16 caracteres; HMAC dos códigos e hash de IP; sem ele o login por e-mail responde 503), `SMTP_USER` e `SMTP_PASS` (Gmail com senha de app, porta 465), `ADMIN_EMAILS` (e-mails admin separados por vírgula), `ADMIN_KEY`.
+- Acesso: todas as rotas exigem sessão (cookie `racha_session`). Mudanças exigem o cabeçalho `X-Requested-With`.
+- Rotas: dados em `/api/groups/:gid/...` (state, entries, members, presence, export, invites, leave, archive); só membro do grupo ou admin do app entra (senão 404). Lista/criação em `/api/groups`, convites em `/api/invites/:token` (prévia) e `/join`. Grupo arquivado é somente leitura (409 `group_archived`). O `members.name_key` dos grupos novos é `group_id:chave` (ver DECISIONS.md, Onda 4). Pessoa sem conta só o admin cria (`POST /groups/:gid/members`).
+- Cliente: rotas `#/` (grupos), `#/g/:id[/atividade|/pessoas|/despesa/..|/acerto/..|/config]`, `#/convite/:token`, `#/perfil`, `#/novo`.
 
 ## Comandos
 
 Gerenciador: pnpm, Node 22.
 
-- `pnpm dev`: aplica migrations no D1 local e sobe front + Worker. Precisa de `.dev.vars` com `GROUP_KEY` (copie `.dev.vars.example`) ou `CLOUDFLARE_INCLUDE_PROCESS_ENV=true GROUP_KEY=<valor de teste> pnpm dev`.
+- `pnpm dev`: aplica migrations no D1 local e sobe front + Worker. Precisa de `.dev.vars` (copie `.dev.vars.example`) ou das mesmas variáveis com valores de teste via `CLOUDFLARE_INCLUDE_PROCESS_ENV=true`.
 - `pnpm typecheck`, `pnpm test` (cobertura mínima de 80% em `src/shared` e `src/worker`), `pnpm build`, `pnpm run ci` (os três).
 - `pnpm run db:migrate:remote`, `pnpm run deploy`, `pnpm run export`, `pnpm run destroy`: operam em produção. Veja a regra abaixo.
 

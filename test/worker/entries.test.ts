@@ -179,8 +179,8 @@ describe('validation', () => {
     const { a } = await trio()
     const statements = Array.from({ length: 2000 }, (_, i) =>
       env.DB.prepare(
-        `INSERT INTO entries (id, kind, amount, from_id, to_id, date, created_at, updated_at)
-         VALUES (?, 'payment', 1, ?, ?, '2026-12-04', 'x', 'x')`,
+        `INSERT INTO entries (id, kind, amount, from_id, to_id, date, created_at, updated_at, group_id)
+         VALUES (?, 'payment', 1, ?, ?, '2026-12-04', 'x', 'x', 'g1')`,
       ).bind(`e${i}`, a, a),
     )
     await env.DB.batch(statements)

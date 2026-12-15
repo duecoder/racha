@@ -8,7 +8,7 @@ const ADMIN = 'chave-admin-de-teste-com-32-caracteres'
 function admin(path: string, init: RequestInit = {}, key: string | null = ADMIN): Promise<Response> {
   const headers = new Headers(init.headers)
   if (key !== null) headers.set('X-Admin-Key', key)
-  return api(`/admin${path}`, { ...init, headers }, null)
+  return api(`/admin${path}?group=g1`, { ...init, headers }, null)
 }
 
 type SeedResult = { ok: boolean; actual: unknown[]; expected: unknown[]; otherData: boolean; scenario: { id: string } }

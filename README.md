@@ -1,6 +1,6 @@
 # Racha
 
-App web para um grupo de amigos dividir despesas, no estilo Splitwise, com identidade própria. Um único grupo, moeda BRL, feito para ficar no ar por cerca de 10 dias e depois ser exportado em JSON e apagado.
+App web para um grupo de amigos dividir despesas, no estilo Splitwise, com identidade própria. Vários grupos por conta, moeda BRL, feito para ficar no ar por cerca de 10 dias e depois ser exportado em JSON e apagado.
 
 Um Cloudflare Worker (Hono) serve o front (Workers Static Assets) e a API em `/api/*`, com dados no D1.
 
@@ -12,7 +12,7 @@ cp .dev.vars.example .dev.vars
 pnpm dev
 ```
 
-Edite `.dev.vars` e coloque no `GROUP_KEY` o código de acesso que você quiser (mínimo de 6 caracteres). O `pnpm dev` aplica as migrations no D1 local e sobe front e Worker juntos em `http://localhost:5173`.
+Edite `.dev.vars` e preencha `AUTH_PEPPER` (mínimo de 16 caracteres) e, para entrar, `GOOGLE_CLIENT_ID` ou `SMTP_USER`/`SMTP_PASS`. O `pnpm dev` aplica as migrations no D1 local e sobe front e Worker juntos em `http://localhost:5173`.
 
 Outros comandos: `pnpm test` (testes + cobertura mínima de 80% em `src/shared` e `src/worker`), `pnpm typecheck`, `pnpm build`.
 
@@ -22,7 +22,7 @@ O Wrangler precisa estar logado (`pnpm wrangler whoami`).
 
 1. `pnpm wrangler d1 create racha` e copiar o `database_id` para `wrangler.jsonc`.
 2. `pnpm run db:migrate:remote`
-3. `pnpm wrangler secret put GROUP_KEY` (digite o código quando o prompt pedir).
+3. `pnpm wrangler secret put AUTH_PEPPER`, `SMTP_USER`, `SMTP_PASS` e `ADMIN_EMAILS` (digite o valor quando o prompt pedir) e coloque o `GOOGLE_CLIENT_ID` em `vars`.
 4. `pnpm run deploy` (build + `wrangler deploy`, imprime a URL).
 
 Para trocar o código depois, rode o `secret put` de novo. Quem estava dentro volta para a tela de entrada.
@@ -36,23 +36,25 @@ Para trocar o código depois, rode o `secret put` de novo. Quem estava dentro vo
 
 Fluxo: branch de feature, PR para `develop` (o `ci.yml` roda), merge faz deploy no `racha-dev` (`deploy-dev.yml`), validação no preview, depois PR de `develop` para `main` (o `ci.yml` roda) e o merge faz deploy em produção (`deploy.yml`). Um push em `develop` nunca dispara o deploy de produção.
 
-O build do dev usa `CLOUDFLARE_ENV=dev` (o plugin do Vite aplica o ambiente no build e o `wrangler deploy` usa a config gerada em `dist/`). Os secrets `GROUP_KEY` e `ADMIN_KEY` do dev são do Worker `racha-dev` (`pnpm wrangler secret put GROUP_KEY --env dev`), definidos só pelo dono, com valores diferentes da produção. No GitHub, o environment `development` guarda `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID`.
+O build do dev usa `CLOUDFLARE_ENV=dev` (o plugin do Vite aplica o ambiente no build e o `wrangler deploy` usa a config gerada em `dist/`). Os secrets do dev (`AUTH_PEPPER`, `SMTP_USER`, `SMTP_PASS`, `ADMIN_EMAILS` e `ADMIN_KEY`) são do Worker `racha-dev` (`pnpm wrangler secret put AUTH_PEPPER --env dev`), definidos só pelo dono, com valores diferentes da produção. No GitHub, o environment `development` guarda `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID`.
 
 Migrations: só aditivas e numeradas. Como o dev vai na frente, a mesma migration roda primeiro no dev e depois na produção; nunca edite uma migration já aplicada.
 
-## Convite
+## Grupos e convites
 
-Duas formas de entrar no grupo:
+Cada pessoa entra com Google ou com o código enviado por e-mail e vê a lista "Seus grupos" (`#/`). O grupo antigo virou o grupo "Praia". Quem tem um só grupo cai direto nele.
 
-- abrir a URL e digitar o código de acesso;
-- abrir o link de convite `https://<url>/#k=<codigo>`, que entra direto. O botão "Convidar" do app gera esse link.
+- Criar grupo: quem cria é o dono. O dono renomeia, gera e revoga convites, remove quem não tem despesas e arquiva o grupo (somente leitura). Quem é membro pode sair se não tiver saldo nem lançamentos.
+- Convite: o dono gera um link `https://<url>/#/convite/<token>` (aparece uma única vez; o servidor guarda só o SHA-256). Quem abre faz login e entra: se o grupo tem pessoas ainda sem conta, escolhe "Quem é você?" ou "Sou novo". Revogar o link o invalida.
+- Cada pessoa só edita o que criou; admins (`ADMIN_EMAILS`) podem tudo em qualquer grupo e são os únicos que criam pessoas sem conta.
+- Limites: 30 pessoas por grupo, 20 grupos por pessoa, 5 grupos criados por hora, 10 convites ativos por grupo.
 
-**O código de acesso não é segurança forte.** Quem tem o link ou o código tem acesso total ao grupo: pode ver, criar, editar e apagar tudo. Compartilhe só com quem deve participar.
+A API de dados fica em `/api/groups/:id/...`; a lista e a criação em `/api/groups`; convites em `/api/invites/:token` e `/join`.
 
 ## Exportar e apagar
 
 ```bash
-GROUP_URL=https://racha.<subdominio>.workers.dev GROUP_KEY=<codigo> pnpm run export
+GROUP_URL=https://racha.<subdominio>.workers.dev ADMIN_KEY=<chave> pnpm run export
 pnpm run destroy
 ```
 
@@ -72,6 +74,6 @@ Sem cartão cadastrado não há cobrança: se um limite estourar, a requisição
 
 Rotas `/api/admin/*` com o cabeçalho `X-Admin-Key`. Defina o secret uma vez, com um valor aleatório de 32 caracteres ou mais (por exemplo `openssl rand -hex 24`): `pnpm wrangler secret put ADMIN_KEY`. Sem ele as rotas respondem 503. O secret aceita várias chaves separadas por vírgula (cada uma com 32 caracteres ou mais; entradas menores são ignoradas), para adicionar ou trocar uma chave sem derrubar as outras: rode o `secret put` de novo com a lista completa.
 
-- `GET /api/admin/stats`: pessoas, lançamentos e clientes bloqueados.
+- `GET /api/admin/stats`: grupos, pessoas, lançamentos, contas e clientes bloqueados. `GET /api/admin/groups`: lista de grupos. `GET /api/admin/export`: todos os grupos.
 - `GET /api/admin/locks`: clientes com falhas e tempo restante de bloqueio.
 - `DELETE /api/admin/locks`: libera todos. `DELETE /api/admin/locks/:prefixo`: libera um (prefixo de 6 a 32 caracteres do id mostrado em `/locks`).

@@ -1,13 +1,22 @@
-export type Member = { id: string; name: string; avatar?: string; priorityReceiverId?: string }
+import type { CategoryId } from './categories'
+
+export const LEGACY_GROUP_ID = 'praia'
+
+export type Member = { id: string; name: string; avatar?: string; pix?: string; priorityReceiverId?: string; claimed?: true; owner?: true; canEdit?: boolean }
 
 export type Share = { memberId: string; amount: number; weight?: number }
 
 export type Weight = { memberId: string; weight: number }
 
+export type ItemInput = { name: string; amount: number; memberIds: string[] }
+
+export type EntryItem = { id: string; name: string; amount: number; memberIds: string[] }
+
 export type SplitInput =
   | { mode: 'equal'; memberIds: string[] }
   | { mode: 'exact'; shares: Share[] }
   | { mode: 'weights'; weights: Weight[] }
+  | { mode: 'items'; items: ItemInput[]; serviceFee: number; discount: number }
 
 export type ExpenseInput = {
   kind: 'expense'
@@ -15,6 +24,7 @@ export type ExpenseInput = {
   amount: number
   paidBy: string
   date: string
+  category?: CategoryId | null
   split: SplitInput
 }
 
@@ -35,9 +45,14 @@ export type ExpenseEntry = {
   amount: number
   paidBy: string
   date: string
-  splitMode: 'equal' | 'exact' | 'weights'
+  splitMode: 'equal' | 'exact' | 'weights' | 'items'
+  category?: CategoryId
   shares: Share[]
+  items?: EntryItem[]
+  serviceFee?: number
+  discount?: number
   hasReceipt?: true
+  canEdit?: boolean
   createdAt: string
   updatedAt: string
 }
@@ -49,6 +64,8 @@ export type PaymentEntry = {
   from: string
   to: string
   date: string
+  hasReceipt?: true
+  canEdit?: boolean
   createdAt: string
   updatedAt: string
 }
@@ -67,7 +84,10 @@ export type MemberBalance = {
 export type Transfer = { from: string; to: string; amount: number }
 
 export type GroupState = {
+  groupId: string
   groupName: string
+  archived?: true
+  viewer?: { memberId: string | null; isOwner: boolean }
   currency: 'BRL'
   members: Member[]
   entries: Entry[]
@@ -81,13 +101,19 @@ export type ApiError = { error: { code: string; message: string } }
 export const LIMITS = {
   nameMax: 40,
   descriptionMax: 80,
+  itemNameMax: 60,
+  maxItems: 80,
   amountMin: 1,
   amountMax: 100_000_000,
   weightMax: 10_000,
   maxMembers: 30,
+  maxGroupsPerUser: 20,
+  groupCreatesPerHour: 5,
+  maxActiveInvites: 10,
   maxEntries: 2000,
   bodyMaxBytes: 16 * 1024,
-  keyMinLength: 6,
+  entryBodyMaxBytes: 128 * 1024,
+  pepperMinLength: 16,
   adminKeyMinLength: 32,
   authMaxFailures: 5,
   authLockoutSeconds: 2 * 60 * 60,
@@ -95,4 +121,49 @@ export const LIMITS = {
   receiptMaxChars: 700_000,
   receiptBodyMaxBytes: 800 * 1024,
   presenceWindowSeconds: 100,
+  otpDigits: 6,
+  otpTtlSeconds: 10 * 60,
+  otpMaxAttempts: 5,
+  otpResendSeconds: 30,
+  otpEmailPerHour: 5,
+  otpClientPerHour: 10,
+  emailMax: 254,
+  sessionTtlSeconds: 90 * 24 * 60 * 60,
+  sessionRenewSeconds: 30 * 24 * 60 * 60,
 } as const
+
+export type Account = {
+  id: string
+  email: string
+  name: string
+  avatar?: string
+  pixKey?: string
+  isAdmin: boolean
+  googlePhoto: boolean
+}
+
+export type MeResponse = { user: Account | null; googleClientId: string | null }
+
+export type GroupSummary = {
+  id: string
+  name: string
+  currency: 'BRL'
+  role: 'owner' | 'member'
+  members: number
+  balance: number
+  archived: boolean
+}
+
+export type InviteInfo = { id: string; createdAt: string }
+
+export type InviteCreated = InviteInfo & { token: string }
+
+export type InvitePreview = {
+  groupName: string
+  members: number
+  archived: boolean
+  memberGroupId: string | null
+  unclaimed: { id: string; name: string; avatar?: string }[]
+}
+
+export type JoinInput = { memberId: string } | { newName: string }
