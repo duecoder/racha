@@ -128,7 +128,7 @@ function CodeInput({ disabled, onComplete, resetKey }: { disabled: boolean; onCo
   )
 }
 
-export function Entrar() {
+export function Entrar({ invite = false }: { invite?: boolean }) {
   const { googleClientId, notice, googleLogin, requestCode, verifyCode } = useApp()
   const [email, setEmail] = useState('')
   const [step, setStep] = useState<'start' | 'code'>('start')
@@ -202,6 +202,7 @@ export function Entrar() {
           </h1>
           <p className="text-sm text-muted">{step === 'start' ? 'Divida as despesas do grupo sem confusão.' : `Enviamos um código para ${email.trim()}.`}</p>
         </div>
+        {invite ? <p className="relative rounded-xl bg-brand-soft px-3 py-2 text-sm text-brand-text">Entre na sua conta para aceitar o convite.</p> : null}
         {notice ? <p className="relative rounded-xl bg-brand-soft px-3 py-2 text-sm text-brand-text">{notice}</p> : null}
 
         {step === 'start' ? (

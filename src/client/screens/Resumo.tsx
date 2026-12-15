@@ -8,7 +8,7 @@ import { ActivityItem } from '../components/ActivityItem'
 import { SummarySkeleton } from '../components/Skeleton'
 import { makeNames } from '../names'
 import type { Names } from '../names'
-import { navigate, openSheet } from '../router'
+import { inGroup, navigate, openSheet } from '../router'
 import { useApp } from '../store'
 
 export function openEntry(entry: Entry): void {
@@ -72,9 +72,13 @@ export function Resumo() {
             {formatBRL(Math.abs(net))}
           </p>
           <div className="relative mt-7 flex gap-3">
-            <QuickAction icon={<Plus size={24} />} label="Despesa" onClick={() => openSheet('/despesa')} />
-            <QuickAction icon={<ArrowRightLeft size={22} />} label="Acerto" onClick={() => openSheet('/acerto')} />
-            <QuickAction icon={<Share2 size={22} />} label="Convidar" onClick={() => void invite()} />
+            {state.archived ? null : (
+              <>
+                <QuickAction icon={<Plus size={24} />} label="Despesa" onClick={() => openSheet('/despesa')} />
+                <QuickAction icon={<ArrowRightLeft size={22} />} label="Acerto" onClick={() => openSheet('/acerto')} />
+              </>
+            )}
+            <QuickAction icon={<Share2 size={22} />} label="Convidar" onClick={invite} />
           </div>
           <dl className="relative mt-7 grid grid-cols-2 gap-3">
             <div className="rounded-control bg-bg/60 p-4">
@@ -106,7 +110,7 @@ export function Resumo() {
                       type="button"
                       className="flex min-h-[72px] w-full items-center gap-3.5 px-5 py-3 text-left hover:bg-ink/4"
                       onClick={() =>
-                        openSheet(`/acerto?from=${transfer.from}&to=${transfer.to}&amount=${transfer.amount}`)
+                        state.archived ? undefined : openSheet(`/acerto?from=${transfer.from}&to=${transfer.to}&amount=${transfer.amount}`)
                       }
                       aria-label={`Registrar acerto: ${transferText(transfer, meId, names)}`}
                     >
@@ -136,7 +140,7 @@ export function Resumo() {
         <div className="flex items-center justify-between px-5 pt-5 pb-2">
           <h2 className="text-lg font-bold">Últimos lançamentos</h2>
           {state.entries.length > 5 ? (
-            <button type="button" className="min-h-11 text-sm font-semibold text-brand" onClick={() => navigate('/atividade')}>
+            <button type="button" className="min-h-11 text-sm font-semibold text-brand" onClick={() => navigate(inGroup('/atividade'))}>
               Ver tudo
             </button>
           ) : null}

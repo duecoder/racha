@@ -40,9 +40,36 @@ export function isTab(path: string): boolean {
   return (TAB_PATHS as readonly string[]).includes(path)
 }
 
+export type GroupRoute = { groupId: string; inner: string }
+
+export function parseGroupRoute(path: string): GroupRoute | null {
+  const match = /^\/g\/([^/]+)(\/.*)?$/.exec(path)
+  if (!match) return null
+  return { groupId: decodeURIComponent(match[1]!), inner: match[2] ?? '/' }
+}
+
+export function groupPath(groupId: string, inner = '/'): string {
+  return `/g/${encodeURIComponent(groupId)}${inner === '/' ? '' : inner}`
+}
+
+let activeGroupId: string | null = null
+
+export function setActiveGroup(groupId: string | null): void {
+  activeGroupId = groupId
+}
+
+export function inGroup(inner: string): string {
+  return activeGroupId ? groupPath(activeGroupId, inner) : inner
+}
+
 let sheetOpenedFromApp = false
 
-export function openSheet(path: string): void {
+export function openSheet(inner: string): void {
+  sheetOpenedFromApp = true
+  navigate(inGroup(inner))
+}
+
+export function openGlobalSheet(path: string): void {
   sheetOpenedFromApp = true
   navigate(path)
 }

@@ -1,4 +1,4 @@
-import type { Entry, EntryInput, GroupState, MeResponse, Member } from '../shared/contract'
+import type { Entry, EntryInput, GroupState, GroupSummary, InviteCreated, InviteInfo, InvitePreview, JoinInput, MeResponse, Member } from '../shared/contract'
 
 export class ApiFailure extends Error {
   readonly status: number
@@ -9,6 +9,16 @@ export class ApiFailure extends Error {
     this.status = status
     this.code = code
   }
+}
+
+let currentGroup = ''
+
+export function setApiGroup(id: string | null): void {
+  currentGroup = id ?? ''
+}
+
+function g(path: string): string {
+  return `/groups/${encodeURIComponent(currentGroup)}${path}`
 }
 
 let onUnauthorized: () => void = () => undefined
@@ -58,7 +68,6 @@ export const api = {
   logout: async () => {
     await send('POST', '/auth/logout', {})
   },
-  claim: (input: { memberId: string } | { newName: string }) => json<{ memberId: string }>('POST', '/me/claim', input),
   updateProfile: (name: string) => json<{ name: string }>('PUT', '/me', { name }),
   setMyAvatar: async (image: string) => {
     await send('PUT', '/me/avatar', { image })
@@ -72,33 +81,54 @@ export const api = {
   deleteAccount: async () => {
     await send('DELETE', '/me')
   },
-  state: () => json<GroupState>('GET', '/state'),
-  addMember: (name: string) => json<Member>('POST', '/members', { name }),
-  renameMember: (id: string, name: string) => json<Member>('PATCH', `/members/${id}`, { name }),
+  groups: async () => (await json<{ groups: GroupSummary[] }>('GET', '/groups')).groups,
+  createGroup: (name: string) => json<GroupSummary>('POST', '/groups', { name }),
+  invitePreview: (token: string) => json<InvitePreview>('GET', `/invites/${token}`),
+  joinInvite: (token: string, input: JoinInput) => json<{ groupId: string; memberId: string }>('POST', `/invites/${token}/join`, input),
+  renameGroup: (name: string) => json<{ name: string }>('PATCH', g(''), { name }),
+  archiveGroup: async () => {
+    await send('POST', g('/archive'), {})
+  },
+  unarchiveGroup: async () => {
+    await send('POST', g('/unarchive'), {})
+  },
+  createInvite: () => json<InviteCreated>('POST', g('/invites'), {}),
+  listInvites: async () => (await json<{ invites: InviteInfo[] }>('GET', g('/invites'))).invites,
+  revokeInvite: async (id: string) => {
+    await send('DELETE', g(`/invites/${id}`))
+  },
+  removeMember: async (id: string) => {
+    await send('DELETE', g(`/members/${id}`))
+  },
+  leaveGroup: async () => {
+    await send('POST', g('/leave'), {})
+  },
+  state: () => json<GroupState>('GET', g('/state')),
+  renameMember: (id: string, name: string) => json<Member>('PATCH', g(`/members/${id}`), { name }),
   setAvatar: async (id: string, image: string) => {
-    await send('PUT', `/members/${id}/avatar`, { image })
+    await send('PUT', g(`/members/${id}/avatar`), { image })
   },
   removeAvatar: async (id: string) => {
-    await send('DELETE', `/members/${id}/avatar`)
+    await send('DELETE', g(`/members/${id}/avatar`))
   },
   setReceipt: async (id: string, image: string) => {
-    await send('PUT', `/entries/${id}/receipt`, { image })
+    await send('PUT', g(`/entries/${id}/receipt`), { image })
   },
   removeReceipt: async (id: string) => {
-    await send('DELETE', `/entries/${id}/receipt`)
+    await send('DELETE', g(`/entries/${id}/receipt`))
   },
-  getReceipt: async (id: string) => (await json<{ image: string }>('GET', `/entries/${id}/receipt`)).image,
+  getReceipt: async (id: string) => (await json<{ image: string }>('GET', g(`/entries/${id}/receipt`))).image,
   setPriority: async (id: string, receiverId: string | null) => {
-    await send('PUT', `/members/${id}/priority`, { receiverId })
+    await send('PUT', g(`/members/${id}/priority`), { receiverId })
   },
-  presence: () => json<{ online: string[] }>('POST', '/presence', {}),
-  createEntry: (input: EntryInput) => json<Entry>('POST', '/entries', input),
-  updateEntry: (id: string, input: EntryInput) => json<Entry>('PUT', `/entries/${id}`, input),
+  presence: () => json<{ online: string[] }>('POST', g('/presence'), {}),
+  createEntry: (input: EntryInput) => json<Entry>('POST', g('/entries'), input),
+  updateEntry: (id: string, input: EntryInput) => json<Entry>('PUT', g(`/entries/${id}`), input),
   deleteEntry: async (id: string) => {
-    await send('DELETE', `/entries/${id}`)
+    await send('DELETE', g(`/entries/${id}`))
   },
   exportBlob: async () => {
-    const response = await send('GET', '/export')
+    const response = await send('GET', g('/export'))
     return response.blob()
   },
 }

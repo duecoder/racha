@@ -1,9 +1,9 @@
-import { Download, Home, ListChecks, MoreVertical, Plus, RefreshCw, Share2, Users } from 'lucide-react'
+import { ChevronsUpDown, Download, Home, LayoutGrid, ListChecks, MoreVertical, Plus, RefreshCw, Settings, Share2, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useExport, useInvite } from '../actions'
-import { openSheet } from '../router'
+import { inGroup, navigate, openSheet } from '../router'
 import { useApp } from '../store'
 import { Avatar } from './Avatar'
 import { Logo } from './Logo'
@@ -25,7 +25,7 @@ function TabLink({ tab, active }: { tab: Tab; active: boolean }) {
   const Icon = tab.icon
   return (
     <a
-      href={`#${tab.path}`}
+      href={`#${inGroup(tab.path)}`}
       aria-current={active ? 'page' : undefined}
       aria-label={tab.label}
       title={tab.label}
@@ -45,8 +45,8 @@ function TabLink({ tab, active }: { tab: Tab; active: boolean }) {
 function Menu() {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
-  const exportData = useExport()
-  const { account } = useApp()
+  const { account, state } = useApp()
+  const exportData = useExport(state?.groupName ?? 'grupo')
 
   useEffect(() => {
     if (!open) return
@@ -99,6 +99,28 @@ function Menu() {
             className={item}
             onClick={() => {
               setOpen(false)
+              openSheet('/config')
+            }}
+          >
+            <Settings size={18} /> Gerenciar grupo
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className={item}
+            onClick={() => {
+              setOpen(false)
+              navigate('/')
+            }}
+          >
+            <LayoutGrid size={18} /> Meus grupos
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className={item}
+            onClick={() => {
+              setOpen(false)
               void exportData()
             }}
           >
@@ -116,7 +138,7 @@ type Props = {
 }
 
 export function Layout({ activeTab, children }: Props) {
-  const { state, meId, account, refresh, online } = useApp()
+  const { state, meId, account, refresh } = useApp()
   const invite = useInvite()
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
@@ -133,6 +155,7 @@ export function Layout({ activeTab, children }: Props) {
   const shift = busy ? 56 : pull
   const shiftStyle = shift > 0 ? { transform: `translateY(${shift}px)`, transition: pulling ? 'none' : 'transform 220ms ease-out' } : undefined
   const me = state?.members.find((member) => member.id === meId)
+  const archived = state?.archived === true
 
   return (
     <div className="min-h-dvh lg:pl-64">
@@ -141,16 +164,27 @@ export function Layout({ activeTab, children }: Props) {
           <Logo size={44} />
           <Wordmark height={20} />
         </div>
-        <button type="button" className="btn-primary mb-4 w-full" onClick={() => openSheet('/despesa')}>
-          <Plus size={18} /> Nova despesa
+        <button
+          type="button"
+          className="mb-4 flex min-h-12 w-full items-center gap-2 rounded-full bg-raised px-4 text-left text-[15px] font-semibold hover:bg-overlay"
+          onClick={() => navigate('/')}
+          aria-label="Trocar de grupo"
+        >
+          <span className="min-w-0 flex-1 truncate">{state?.groupName ?? 'Racha'}</span>
+          <ChevronsUpDown size={16} className="shrink-0 text-muted" />
         </button>
+        {archived ? null : (
+          <button type="button" className="btn-primary mb-4 w-full" onClick={() => openSheet('/despesa')}>
+            <Plus size={18} /> Nova despesa
+          </button>
+        )}
         <nav aria-label="Principal" className="flex flex-col gap-1">
           {TABS.map(({ path, label, icon: Icon }) => {
             const active = activeTab === path
             return (
               <a
                 key={path}
-                href={`#${path}`}
+                href={`#${inGroup(path)}`}
                 aria-current={active ? 'page' : undefined}
                 className={`flex min-h-12 items-center gap-3 rounded-full px-4 text-[15px] font-semibold ${
                   active ? 'bg-brand/12 text-brand' : 'text-muted hover:bg-ink/6 hover:text-ink'
@@ -180,13 +214,24 @@ export function Layout({ activeTab, children }: Props) {
       <RefreshIndicator pull={pull} busy={busy} />
 
       <div style={shiftStyle}>
+        {archived ? (
+          <p className="bg-raised px-4 py-2 text-center text-sm text-muted" role="status">
+            Grupo arquivado: somente leitura.
+          </p>
+        ) : null}
         <header className="app-header text-ink">
           <div className="mx-auto flex max-w-[1100px] items-center gap-2 px-4 py-2 lg:px-8 lg:py-5">
-            <span className="lg:hidden"><Logo size={36} /></span>
-            <h1 className="flex min-w-0 flex-1 items-center">
-              <Wordmark height={16} className={online.length > 0 ? 'max-[399px]:hidden lg:hidden' : 'lg:hidden'} />
-              <span className="sr-only lg:hidden">{state?.groupName ?? 'Racha'}</span>
-            </h1>
+            <h1 className="sr-only">{state?.groupName ?? 'Racha'}</h1>
+            <button
+              type="button"
+              className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-full pr-2 text-left hover:bg-ink/6 lg:pointer-events-none"
+              onClick={() => navigate('/')}
+              aria-label="Trocar de grupo"
+            >
+              <span className="shrink-0 lg:hidden"><Logo size={32} /></span>
+              <span className="min-w-0 truncate text-[17px] font-bold lg:text-2xl">{state?.groupName ?? 'Racha'}</span>
+              <ChevronsUpDown size={16} className="shrink-0 text-muted lg:hidden" />
+            </button>
             <OnlineBubbles />
             <button
               type="button"
@@ -200,7 +245,7 @@ export function Layout({ activeTab, children }: Props) {
             <button
               type="button"
               className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full bg-brand/12 px-3 text-[15px] font-semibold text-brand hover:bg-brand/20"
-              onClick={() => void invite()}
+              onClick={invite}
               aria-label="Convidar"
             >
               <Share2 size={18} /> <span className="hidden sm:inline">Convidar</span>
@@ -224,14 +269,16 @@ export function Layout({ activeTab, children }: Props) {
             <TabLink key={tab.path} tab={tab} active={activeTab === tab.path} />
           ))}
           <div className="flex size-[52px] items-center justify-center">
-            <button
-              type="button"
-              aria-label="Nova despesa"
-              className="inline-flex size-[52px] items-center justify-center rounded-full bg-brand text-on-brand shadow-glow hover:bg-brand-dark"
-              onClick={() => openSheet('/despesa')}
-            >
-              <Plus size={26} strokeWidth={2.6} />
-            </button>
+            {archived ? null : (
+              <button
+                type="button"
+                aria-label="Nova despesa"
+                className="inline-flex size-[52px] items-center justify-center rounded-full bg-brand text-on-brand shadow-glow hover:bg-brand-dark"
+                onClick={() => openSheet('/despesa')}
+              >
+                <Plus size={26} strokeWidth={2.6} />
+              </button>
+            )}
           </div>
           <TabLink tab={TABS[2]!} active={activeTab === TABS[2]!.path} />
         </div>

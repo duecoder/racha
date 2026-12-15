@@ -1,6 +1,7 @@
-import { Check, Plus, X } from 'lucide-react'
+import { Check, UserPlus, X } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import { useInvite } from '../actions'
 import { api } from '../api'
 import { Avatar } from '../components/Avatar'
 import { ListSkeleton } from '../components/Skeleton'
@@ -57,41 +58,20 @@ export function Pessoas() {
   const { state, mutate, meId, online } = useApp()
   const [editing, setEditing] = useState<string | null>(null)
   const [choosing, setChoosing] = useState<string | null>(null)
-  const [name, setName] = useState('')
-  const [saving, setSaving] = useState(false)
+  const invite = useInvite()
 
   if (!state) return <ListSkeleton />
 
-  const add = async (event: FormEvent) => {
-    event.preventDefault()
-    const clean = name.trim()
-    if (!clean || saving) return
-    setSaving(true)
-    const member = await mutate(() => api.addMember(clean), () => void add(event))
-    setSaving(false)
-    if (member) setName('')
-  }
-
   return (
     <div className="space-y-4">
-      <form onSubmit={(event) => void add(event)} className="card flex gap-2 p-3">
-        <label htmlFor="add-person" className="sr-only">
-          Nome da nova pessoa
-        </label>
-        <input
-          id="add-person"
-          className="field flex-1"
-          placeholder="Adicionar pessoa"
-          value={name}
-          maxLength={40}
-          enterKeyHint="done"
-          autoComplete="off"
-          onChange={(event) => setName(event.target.value)}
-        />
-        <button type="submit" className="btn-primary shrink-0" disabled={saving || !name.trim()}>
-          <Plus size={18} /> Adicionar
+      {state.archived ? null : (
+        <button type="button" className="card flex min-h-14 w-full items-center gap-3 px-5 text-left font-semibold hover:bg-ink/4" onClick={invite}>
+          <span className="inline-flex size-9 items-center justify-center rounded-full bg-brand/12 text-brand">
+            <UserPlus size={18} />
+          </span>
+          Convidar pessoas
         </button>
-      </form>
+      )}
 
       <ul className="card overflow-hidden">
         {state.members.map((member) => {
@@ -122,6 +102,12 @@ export function Pessoas() {
                         {member.id === meId ? <span className="ml-2 text-xs font-semibold text-brand">você</span> : null}
                       </button>
                     )}
+                    {member.owner || !member.claimed ? (
+                      <p className="mb-0.5 flex gap-1.5 text-[11px] font-semibold">
+                        {member.owner ? <span className="rounded-full bg-brand/14 px-2 py-0.5 text-brand">Dono</span> : null}
+                        {!member.claimed ? <span className="rounded-full bg-ink/8 px-2 py-0.5 text-muted">Sem conta</span> : null}
+                      </p>
+                    ) : null}
                     <p className="text-xs text-muted">
                       Pagou {formatBRL(balance?.paidExpenses ?? 0)} · Consumiu {formatBRL(balance?.consumedExpenses ?? 0)}
                     </p>
