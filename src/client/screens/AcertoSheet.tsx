@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import type { EntryInput, PaymentEntry } from '../../shared/contract'
 import { api } from '../api'
+import { PixCard } from '../components/PixCard'
 import { DatePicker } from '../components/DatePicker'
 import { MoneyInput } from '../components/MoneyInput'
 import { Select } from '../components/Select'
@@ -29,6 +30,7 @@ export function AcertoSheet({ entryId, query, fallback }: Props) {
   const [saving, setSaving] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
 
+  const payee = members.find((member) => member.id === to)
   const valid = from !== '' && to !== '' && from !== to && amount >= 1
 
   const submit = async (event?: FormEvent) => {
@@ -91,6 +93,11 @@ export function AcertoSheet({ entryId, query, fallback }: Props) {
 
   return (
     <Sheet title={existing ? 'Editar acerto' : 'Registrar acerto'} onClose={close} closing={closing} onClosed={onClosed} footer={footer}>
+      {payee?.pix && payee.id !== meId ? (
+        <div className="mb-4">
+          <PixCard name={payee.name} pix={payee.pix} amount={amount} />
+        </div>
+      ) : null}
       <fieldset disabled={readOnly} className="contents">
       <form id="payment-form" onSubmit={(event) => void submit(event)} className="space-y-4">
         <div className="grid grid-cols-2 gap-3">

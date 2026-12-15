@@ -2,10 +2,8 @@ import { ArrowRightLeft, CheckCircle2, ChevronRight, Plus, Share2 } from 'lucide
 import type { ReactNode } from 'react'
 import type { Entry, Transfer } from '../../shared/contract'
 import { formatBRL } from '../../shared/money'
-import { pixCopyPaste } from '../../shared/pix'
 import { useInvite } from '../actions'
 import { Avatar } from '../components/Avatar'
-import { CopyPixButton } from '../components/CopyPixButton'
 import { ActivityItem } from '../components/ActivityItem'
 import { SummarySkeleton } from '../components/Skeleton'
 import { makeNames } from '../names'
@@ -106,12 +104,11 @@ export function Resumo() {
                 const mineTransfer = involvesMe(transfer)
                 const youPay = transfer.from === meId
                 const otherId = youPay ? transfer.to : transfer.from
-                const payee = youPay ? state.members.find((member) => member.id === transfer.to) : undefined
                 return (
-                  <li key={`${transfer.from}-${transfer.to}`} className="flex items-center hover:bg-ink/4">
+                  <li key={`${transfer.from}-${transfer.to}`}>
                     <button
                       type="button"
-                      className="flex min-h-[72px] min-w-0 flex-1 items-center gap-3.5 py-3 pl-5 text-left"
+                      className="flex min-h-[72px] w-full items-center gap-3.5 px-5 py-3 text-left hover:bg-ink/4"
                       onClick={() =>
                         state.archived ? undefined : openSheet(`/acerto?from=${transfer.from}&to=${transfer.to}&amount=${transfer.amount}`)
                       }
@@ -129,17 +126,8 @@ export function Resumo() {
                       <span className={`shrink-0 text-[15px] font-semibold ${youPay ? 'text-negative' : transfer.to === meId ? 'text-positive' : 'text-ink'}`}>
                         {formatBRL(transfer.amount)}
                       </span>
-                      <ChevronRight size={18} className={`shrink-0 text-muted ${payee?.pix ? '' : 'mr-5'}`} />
+                      <ChevronRight size={18} className="shrink-0 text-muted" />
                     </button>
-                    {payee?.pix ? (
-                      <span className="shrink-0 pr-4 pl-2">
-                        <CopyPixButton
-                          text={pixCopyPaste({ key: payee.pix, name: payee.name, amount: transfer.amount })}
-                          label={`Copiar Pix de ${formatBRL(transfer.amount)} para ${payee.name}`}
-                          done={`Pix copia e cola de ${formatBRL(transfer.amount)} copiado`}
-                        />
-                      </span>
-                    ) : null}
                   </li>
                 )
               })}

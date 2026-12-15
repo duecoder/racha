@@ -12,6 +12,7 @@ import { GrupoSheet } from './screens/GrupoSheet'
 import { GruposHome } from './screens/GruposHome'
 import { NovoGrupoSheet } from './screens/NovoGrupoSheet'
 import { PerfilSheet } from './screens/PerfilSheet'
+import { PessoaSheet } from './screens/PessoaSheet'
 import { Pessoas } from './screens/Pessoas'
 import { Resumo } from './screens/Resumo'
 import { AppProvider, useApp } from './store'
@@ -49,11 +50,13 @@ function Main({ groupId, inner }: { groupId: string; inner: string }) {
     ? 'despesa'
     : inner.startsWith('/acerto')
       ? 'acerto'
-      : inner === '/perfil'
-        ? 'perfil'
-        : inner === '/config'
-          ? 'config'
-          : null
+      : inner.startsWith('/pessoa/')
+        ? 'pessoa'
+        : inner === '/perfil'
+          ? 'perfil'
+          : inner === '/config'
+            ? 'config'
+            : null
 
   let screen = <Resumo />
   if (activeTab === '/atividade') screen = <Atividade />
@@ -63,6 +66,7 @@ function Main({ groupId, inner }: { groupId: string; inner: string }) {
     <>
       <Layout activeTab={activeTab}>{screen}</Layout>
       {sheet === 'despesa' ? <DespesaSheet key={route.path} entryId={entryParam ?? null} fallback={fallback} /> : null}
+      {sheet === 'pessoa' ? <PessoaSheet key={route.path} memberId={decodeURIComponent(inner.slice('/pessoa/'.length))} fallback={fallback} /> : null}
       {sheet === 'perfil' ? <PerfilSheet key={route.path} fallback={fallback} /> : null}
       {sheet === 'config' ? <GrupoSheet key={route.path} fallback={fallback} /> : null}
       {sheet === 'acerto' ? (
