@@ -91,3 +91,5 @@ export const joinSchema = z.union([z.object({ memberId: id }), z.object({ newNam
 export const groupSchema = z.object({ name: z.string(), memberName: z.string().optional() })
 
 export const profileSchema = z.object({ name: z.string() })
+
+export const pixSchema = z.object({ pixKey: z.string().max(200).nullable() })

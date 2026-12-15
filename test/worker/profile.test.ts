@@ -8,7 +8,7 @@ beforeEach(resetDb)
 const PIXEL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBD'
 const OTHER = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBE'
 
-type Me = { user: { name: string; avatar?: string; googlePhoto: boolean } }
+type Me = { user: { name: string; avatar?: string; pixKey?: string; googlePhoto: boolean } }
 
 async function me(cookie: string): Promise<Me['user']> {
   return ((await (await api('/auth/me', {}, cookie)).json()) as Me).user
@@ -179,5 +179,40 @@ describe('account deletion', () => {
 
   it('needs a session', async () => {
     expect((await del('/me', null)).status).toBe(401)
+  })
+
+  it('saves, normalizes and removes the pix key', async () => {
+    const session = await loginAs('ana@example.com', 'Ana')
+    const saved = await put('/me/pix', { pixKey: '(11) 98765-4321' }, session.cookie)
+    expect(await saved.json()).toEqual({ pixKey: '+5511987654321' })
+    expect((await me(session.cookie)).pixKey).toBe('+5511987654321')
+    expect((await put('/me/pix', { pixKey: 'lixo' }, session.cookie)).status).toBe(422)
+    expect((await put('/me/pix', { pixKey: 'x' }, null)).status).toBe(401)
+    expect(await (await put('/me/pix', { pixKey: null }, session.cookie)).json()).toEqual({ pixKey: null })
+    expect((await me(session.cookie)).pixKey).toBeUndefined()
+    await put('/me/pix', { pixKey: 'Ana@Exemplo.com' }, session.cookie)
+    expect(await (await put('/me/pix', { pixKey: '  ' }, session.cookie)).json()).toEqual({ pixKey: null })
+  })
+
+  it('shows the pix key on the member for group members only, never in the export', async () => {
+    const ana = await memberFor('ana@example.com', 'Ana')
+    await put('/me/pix', { pixKey: 'ana@exemplo.com' }, ana.cookie)
+    const bia = await memberFor('bia@example.com', 'Bia')
+    expect((await members(bia.cookie)).find((member) => member.id === ana.id)?.pix).toBe('ana@exemplo.com')
+    expect((await members(ana.cookie)).find((member) => member.id === ana.id)?.pix).toBe('ana@exemplo.com')
+    const outsider = await loginAs('fora@example.com', 'Fora')
+    expect((await api('/state', {}, outsider.cookie)).status).toBe(404)
+    const exported = await (await api('/export', {}, bia.cookie)).text()
+    expect(exported).not.toContain('ana@exemplo.com')
+    const list = await (await api('/groups', {}, bia.cookie)).text()
+    expect(list).not.toContain('ana@exemplo.com')
+  })
+
+  it('drops the pix key when the account is deleted', async () => {
+    const ana = await memberFor('ana@example.com', 'Ana')
+    await put('/me/pix', { pixKey: 'ana@exemplo.com' }, ana.cookie)
+    await del('/me', ana.cookie)
+    const state = await (await api('/state')).text()
+    expect(state).not.toContain('ana@exemplo.com')
   })
 })

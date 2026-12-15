@@ -4,6 +4,7 @@ import type { Context } from 'hono'
 import type { ZodType } from 'zod'
 import { LIMITS } from '../shared/contract'
 import type { Account, MeResponse } from '../shared/contract'
+import { normalizePixKey } from '../shared/pix'
 import { clearFailures, clientId, readAttempt, recordFailure } from './attempts'
 import { tooManyAttempts } from './auth'
 import { equalBytes, hmacHex, randomDigits } from './crypto'
@@ -11,7 +12,7 @@ import { HttpError } from './errors'
 import { fetchGooglePhoto, verifyGoogleToken } from './google'
 import { parseAdminEmails } from './permissions'
 import { services } from './services'
-import { avatarSchema, googleSchema, otpRequestSchema, otpVerifySchema, profileSchema } from './schemas'
+import { avatarSchema, googleSchema, otpRequestSchema, otpVerifySchema, pixSchema, profileSchema } from './schemas'
 import { authOf, clearSessionCookie, requireAuth, sessionToken, writeSessionCookie } from './session'
 import type { AppEnv } from './session'
 import {
@@ -22,6 +23,7 @@ import {
   loginUser,
   nameFromEmail,
   setUserAvatar,
+  setUserPix,
   updateUserName,
   adoptGoogleAvatar,
 } from './users'
@@ -47,12 +49,13 @@ function pepperOf(c: Context<AppEnv>): string {
   return pepper
 }
 
-function accountFrom(c: Context<AppEnv>, user: { id: string; email: string; name: string; avatar: string | null; googlePhoto: boolean }): Account {
+function accountFrom(c: Context<AppEnv>, user: { id: string; email: string; name: string; avatar: string | null; pix_key?: string | null; googlePhoto: boolean }): Account {
   return {
     id: user.id,
     email: user.email,
     name: user.name,
     ...(user.avatar ? { avatar: user.avatar } : {}),
+    ...(user.pix_key ? { pixKey: user.pix_key } : {}),
     isAdmin: parseAdminEmails(c.env.ADMIN_EMAILS).has(user.email.toLowerCase()),
     googlePhoto: user.googlePhoto,
   }
@@ -78,7 +81,7 @@ export const authRoutes = new Hono<AppEnv>()
 
 authRoutes.get('/me', (c) => {
   const auth = c.get('auth')
-  const user: Account | null = auth ? accountFrom(c, { ...auth, id: auth.userId }) : null
+  const user: Account | null = auth ? accountFrom(c, { ...auth, id: auth.userId, pix_key: auth.pixKey }) : null
   const body: MeResponse = { user, googleClientId: googleClientId(c) }
   return c.json(body)
 })
@@ -203,6 +206,18 @@ meRoutes.put('/', json(profileSchema), async (c) => {
     throw new HttpError(409, 'duplicate_name', 'Já existe uma pessoa com esse nome')
   }
   return c.json({ name })
+})
+
+meRoutes.put('/pix', json(pixSchema), async (c) => {
+  const raw = c.req.valid('json').pixKey
+  if (raw === null || raw.trim() === '') {
+    await setUserPix(c.env.DB, authOf(c).userId, null)
+    return c.json({ pixKey: null })
+  }
+  const normalized = normalizePixKey(raw)
+  if (!normalized) throw new HttpError(422, 'invalid_pix', 'Chave Pix inválida. Use CPF, CNPJ, celular, e-mail ou chave aleatória')
+  await setUserPix(c.env.DB, authOf(c).userId, normalized.key)
+  return c.json({ pixKey: normalized.key })
 })
 
 meRoutes.put('/avatar', json(avatarSchema), async (c) => {

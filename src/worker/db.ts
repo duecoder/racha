@@ -4,7 +4,7 @@ import type { Entry, EntryItem, Member, Share } from '../shared/contract'
 import { canEditEntry, canEditMember } from './permissions'
 import type { EntryOwnership, MemberOwnership, Viewer } from './permissions'
 
-type MemberRow = { id: string; name: string; avatar: string | null; priority_receiver_id: string | null; user_id: string | null; role: string }
+type MemberRow = { id: string; name: string; avatar: string | null; pix_key?: string | null; priority_receiver_id: string | null; user_id: string | null; role: string }
 
 type EntryRow = {
   id: string
@@ -227,7 +227,7 @@ export async function deleteEntry(db: D1Database, groupId: string, id: string): 
 export async function loadAll(db: D1Database, groupId: string, viewer?: Viewer): Promise<{ members: Member[]; entries: Entry[] }> {
   const [membersResult, entriesResult, sharesResult, itemsResult, itemSharesResult] = await db.batch([
     db.prepare(
-      `SELECT m.id, m.name, COALESCE(u.avatar, m.avatar) AS avatar, m.priority_receiver_id, m.user_id, m.role
+      `SELECT m.id, m.name, COALESCE(u.avatar, m.avatar) AS avatar, u.pix_key, m.priority_receiver_id, m.user_id, m.role
        FROM members m LEFT JOIN users u ON u.id = m.user_id WHERE m.group_id = ? ORDER BY m.created_at, m.id`,
     ).bind(groupId),
     db.prepare(
@@ -251,6 +251,7 @@ export async function loadAll(db: D1Database, groupId: string, viewer?: Viewer):
       id: row.id,
       name: row.name,
       ...(row.avatar ? { avatar: row.avatar } : {}),
+      ...(viewer && row.pix_key ? { pix: row.pix_key } : {}),
       ...(row.priority_receiver_id ? { priorityReceiverId: row.priority_receiver_id } : {}),
       ...(row.user_id ? { claimed: true as const } : {}),
       ...(row.role === 'owner' ? { owner: true as const } : {}),

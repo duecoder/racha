@@ -8,6 +8,7 @@ export type UserRow = {
   email: string
   name: string
   avatar: string | null
+  pix_key?: string | null
 }
 
 export type SessionUser = UserRow & { expires_at: number; google_photo: number }
@@ -78,7 +79,7 @@ export async function findSessionUser(db: D1Database, token: string, now: number
   return db
     .prepare(
       `SELECT u.id, u.email, COALESCE((SELECT m.name FROM members m WHERE m.user_id = u.id ORDER BY m.created_at, m.id LIMIT 1), u.name) AS name,
-              u.avatar, s.expires_at, (u.google_sub IS NOT NULL AND u.avatar_google IS NOT NULL) AS google_photo
+              u.avatar, u.pix_key, s.expires_at, (u.google_sub IS NOT NULL AND u.avatar_google IS NOT NULL) AS google_photo
        FROM sessions s JOIN users u ON u.id = s.user_id
        WHERE s.id = ?1 AND s.expires_at > ?2`,
     )
@@ -110,6 +111,10 @@ export async function updateUserName(db: D1Database, userId: string, name: strin
     if (isUniqueViolation(error)) return false
     throw error
   }
+}
+
+export async function setUserPix(db: D1Database, userId: string, pixKey: string | null): Promise<void> {
+  await db.prepare('UPDATE users SET pix_key = ? WHERE id = ?').bind(pixKey, userId).run()
 }
 
 export async function setUserAvatar(db: D1Database, userId: string, avatar: string | null): Promise<void> {
@@ -144,7 +149,7 @@ export async function loadAccountRow(db: D1Database, userId: string): Promise<Ac
   return db
     .prepare(
       `SELECT u.id, u.email, COALESCE((SELECT m.name FROM members m WHERE m.user_id = u.id ORDER BY m.created_at, m.id LIMIT 1), u.name) AS name,
-              u.avatar, (u.google_sub IS NOT NULL AND u.avatar_google IS NOT NULL) AS google_photo
+              u.avatar, u.pix_key, (u.google_sub IS NOT NULL AND u.avatar_google IS NOT NULL) AS google_photo
        FROM users u WHERE u.id = ?`,
     )
     .bind(userId)
