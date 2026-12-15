@@ -1,4 +1,5 @@
 import type { D1Database, D1PreparedStatement } from '@cloudflare/workers-types'
+import { isCategory } from '../shared/categories'
 import { LEGACY_GROUP_ID } from '../shared/contract'
 import type { Entry, EntryItem, Member, Share } from '../shared/contract'
 import { canEditEntry, canEditMember } from './permissions'
@@ -17,6 +18,7 @@ type EntryRow = {
   split_mode: 'equal' | 'exact' | null
   service_fee: number | null
   discount: number | null
+  category: string | null
   date: string
   created_at: string
   updated_at: string
@@ -189,15 +191,15 @@ function storedMode(entry: Entry): 'equal' | 'exact' | null {
 
 function entryValues(entry: Entry) {
   return entry.kind === 'expense'
-    ? [entry.description, entry.amount, entry.paidBy, null, null, storedMode(entry), entry.date, entry.serviceFee ?? null, entry.discount ?? null]
-    : [null, entry.amount, null, entry.from, entry.to, null, entry.date, null, null]
+    ? [entry.description, entry.amount, entry.paidBy, null, null, storedMode(entry), entry.date, entry.serviceFee ?? null, entry.discount ?? null, entry.category ?? null]
+    : [null, entry.amount, null, entry.from, entry.to, null, entry.date, null, null, null]
 }
 
 export async function insertEntry(db: D1Database, groupId: string, entry: Entry, createdBy: string | null = null): Promise<void> {
   const insert = db
     .prepare(
-      `INSERT INTO entries (id, kind, description, amount, paid_by, from_id, to_id, split_mode, date, service_fee, discount, created_at, updated_at, created_by_user, group_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO entries (id, kind, description, amount, paid_by, from_id, to_id, split_mode, date, service_fee, discount, category, created_at, updated_at, created_by_user, group_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(entry.id, entry.kind, ...entryValues(entry), entry.createdAt, entry.updatedAt, createdBy, groupId)
   await db.batch([insert, ...shareStatements(db, entry), ...itemStatements(db, entry)])
@@ -207,7 +209,7 @@ export async function replaceEntry(db: D1Database, groupId: string, entry: Entry
   const update = db
     .prepare(
       `UPDATE entries SET kind = ?, description = ?, amount = ?, paid_by = ?, from_id = ?, to_id = ?,
-       split_mode = ?, date = ?, service_fee = ?, discount = ?, updated_at = ? WHERE id = ? AND group_id = ?`,
+       split_mode = ?, date = ?, service_fee = ?, discount = ?, category = ?, updated_at = ? WHERE id = ? AND group_id = ?`,
     )
     .bind(entry.kind, ...entryValues(entry), entry.updatedAt, entry.id, groupId)
   const clear = db.prepare('DELETE FROM entry_shares WHERE entry_id = ?').bind(entry.id)
@@ -303,6 +305,7 @@ export async function loadAll(db: D1Database, groupId: string, viewer?: Viewer):
       amount: row.amount,
       paidBy: row.paid_by ?? '',
       date: row.date,
+      ...(isCategory(row.category) ? { category: row.category } : {}),
       splitMode: resolveSplitMode(row.split_mode, shares, items !== undefined),
       shares,
       ...(items ? { items, serviceFee: row.service_fee ?? 0, discount: row.discount ?? 0 } : {}),

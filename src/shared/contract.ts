@@ -1,3 +1,5 @@
+import type { CategoryId } from './categories'
+
 export const LEGACY_GROUP_ID = 'praia'
 
 export type Member = { id: string; name: string; avatar?: string; pix?: string; priorityReceiverId?: string; claimed?: true; owner?: true; canEdit?: boolean }
@@ -22,6 +24,7 @@ export type ExpenseInput = {
   amount: number
   paidBy: string
   date: string
+  category?: CategoryId | null
   split: SplitInput
 }
 
@@ -43,6 +46,7 @@ export type ExpenseEntry = {
   paidBy: string
   date: string
   splitMode: 'equal' | 'exact' | 'weights' | 'items'
+  category?: CategoryId
   shares: Share[]
   items?: EntryItem[]
   serviceFee?: number

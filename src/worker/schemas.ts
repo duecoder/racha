@@ -1,3 +1,4 @@
+import { CATEGORY_IDS } from '../shared/categories'
 import { z } from 'zod'
 import { LIMITS } from '../shared/contract'
 
@@ -59,6 +60,7 @@ export const entrySchema = z.discriminatedUnion('kind', [
     amount: cents,
     paidBy: id,
     date,
+    category: z.enum(CATEGORY_IDS).nullable().optional(),
     split: splitSchema,
   }),
   z.object({

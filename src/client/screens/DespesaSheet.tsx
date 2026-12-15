@@ -1,6 +1,8 @@
 import { Minus, Plus, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
+import { CATEGORIES } from '../../shared/categories'
+import type { CategoryId } from '../../shared/categories'
 import { LIMITS } from '../../shared/contract'
 import type { EntryInput, ExpenseEntry } from '../../shared/contract'
 import { splitItems } from '../../shared/items'
@@ -59,6 +61,7 @@ export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fa
   const readOnly = existing?.canEdit === false
 
   const [description, setDescription] = useState(existing?.description ?? '')
+  const [category, setCategory] = useState<CategoryId | null>(existing?.category ?? null)
   const [amount, setAmount] = useState(existing?.amount ?? 0)
   const [paidBy, setPaidBy] = useState(existing?.paidBy ?? meId ?? members[0]?.id ?? '')
   const [date, setDate] = useState(existing?.date ?? todayIso())
@@ -162,6 +165,7 @@ export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fa
       amount: total,
       paidBy,
       date,
+      category,
       split:
         mode === 'items'
           ? {
@@ -314,6 +318,25 @@ export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fa
             placeholder="Ex.: Mercado"
             onChange={(event) => setDescription(event.target.value)}
           />
+        </div>
+        <div>
+          <span className="label">Categoria (opcional)</span>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Categoria">
+            {CATEGORIES.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={category === item.id}
+                disabled={readOnly}
+                className={`min-h-9 rounded-full px-3.5 text-sm font-semibold ${
+                  category === item.id ? 'bg-brand text-on-brand' : 'bg-raised text-muted hover:bg-overlay'
+                }`}
+                onClick={() => setCategory(category === item.id ? null : item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div className="min-w-0">
