@@ -65,10 +65,8 @@ export function Pessoas() {
   return (
     <div className="space-y-4">
       {state.archived ? null : (
-        <button type="button" className="card flex min-h-14 w-full items-center gap-3 px-5 text-left font-semibold hover:bg-ink/4" onClick={invite}>
-          <span className="inline-flex size-9 items-center justify-center rounded-full bg-brand/12 text-brand">
-            <UserPlus size={18} />
-          </span>
+        <button type="button" className="flex min-h-12 w-full items-center gap-3 rounded-full bg-raised px-5 text-left text-[15px] font-semibold hover:bg-overlay" onClick={invite}>
+          <UserPlus size={18} className="shrink-0 text-brand" />
           Convidar pessoas
         </button>
       )}
