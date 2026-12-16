@@ -1,7 +1,7 @@
 import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronDown, Cloud, Crown, Info, Lock, LogOut, RefreshCw, Search, ShieldCheck, UserX } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { AdminGroup, AdminLock, AdminUser, OverviewResponse } from '../../shared/contract'
+import type { AdminUser, OverviewResponse } from '../../shared/contract'
 import { RANGES, RANGE_IDS } from '../../shared/ops'
 import type { Anomaly, RangeId } from '../../shared/ops'
 import { ApiFailure, backoffice } from '../api'
@@ -10,8 +10,11 @@ import { Lines, SplitBar, TimeBars, fullTime } from '../components/opsCharts'
 import { navigate } from '../router'
 import { useApp } from '../store'
 import { useToast } from '../toast'
+import { invalidateCached, useCached } from '../useCached'
 
 type Tab = 'overview' | 'accounts' | 'groups' | 'security'
+
+const view: { tab: Tab; range: RangeId; query: string } = { tab: 'overview', range: '24h', query: '' }
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'overview', label: 'Visão geral' },
@@ -98,33 +101,14 @@ function Anomalies({ list }: { list: Anomaly[] }) {
 }
 
 function Overview() {
-  const [range, setRange] = useState<RangeId>('24h')
-  const [data, setData] = useState<OverviewResponse | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [updated, setUpdated] = useState<Date | null>(null)
-  const [busy, setBusy] = useState(false)
-
-  const load = useCallback(
-    async (id: RangeId) => {
-      setBusy(true)
-      try {
-        setData(await backoffice.overview(id))
-        setUpdated(new Date())
-        setError(null)
-      } catch (failure) {
-        setError(failure instanceof ApiFailure ? failure.message : 'Não consegui carregar os dados.')
-      } finally {
-        setBusy(false)
-      }
-    },
-    [],
-  )
-
-  useEffect(() => {
-    void load(range)
-    const timer = window.setInterval(() => void load(range), 60000)
-    return () => window.clearInterval(timer)
-  }, [range, load])
+  const [range, setRangeState] = useState<RangeId>(view.range)
+  const setRange = (id: RangeId) => {
+    view.range = id
+    setRangeState(id)
+  }
+  const { data, error, busy, updatedAt, reload } = useCached(`overview:${range}`, () => backoffice.overview(range), { poll: 60000 })
+  const updated = updatedAt === null ? null : new Date(updatedAt)
+  const load = () => reload()
 
   const own = data?.own
   const skip = data ? leadingEmpty(data) : 0
@@ -163,7 +147,7 @@ function Overview() {
             </button>
           ))}
         </div>
-        <button type="button" className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-raised hover:bg-overlay" aria-label="Atualizar dados" onClick={() => void load(range)}>
+        <button type="button" className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-raised hover:bg-overlay" aria-label="Atualizar dados" onClick={() => void load()}>
           <RefreshCw size={18} className={busy ? 'animate-spin text-brand' : ''} />
         </button>
       </div>
@@ -451,29 +435,25 @@ function AccountRow({ user, onChange }: { user: AdminUser; onChange: () => void 
 }
 
 function Accounts() {
-  const [query, setQuery] = useState('')
-  const [users, setUsers] = useState<AdminUser[] | null>(null)
-  const [total, setTotal] = useState(0)
-  const [error, setError] = useState<string | null>(null)
-  const seq = useRef(0)
-
-  const load = useCallback(async (q: string) => {
-    const mine = ++seq.current
-    try {
-      const body = await backoffice.users(q)
-      if (mine !== seq.current) return
-      setUsers(body.users)
-      setTotal(body.total)
-      setError(null)
-    } catch (failure) {
-      if (mine === seq.current) setError(failure instanceof ApiFailure ? failure.message : 'Não consegui carregar as contas.')
-    }
-  }, [])
+  const [query, setQueryState] = useState(view.query)
+  const [debounced, setDebounced] = useState(view.query)
+  const setQuery = (value: string) => {
+    view.query = value
+    setQueryState(value)
+  }
+  const { data, error, reload } = useCached(`users:${debounced}`, () => backoffice.users(debounced), { ttl: 30000 })
+  const users = data?.users ?? null
+  const total = data?.total ?? 0
+  const load = () => {
+    invalidateCached('users:')
+    invalidateCached('groups')
+    return reload()
+  }
 
   useEffect(() => {
-    const timer = window.setTimeout(() => void load(query), query === '' ? 0 : 250)
+    const timer = window.setTimeout(() => setDebounced(query), query === '' ? 0 : 250)
     return () => window.clearTimeout(timer)
-  }, [query, load])
+  }, [query])
 
   return (
     <div className="space-y-4">
@@ -494,7 +474,7 @@ function Accounts() {
         ) : (
           <ul>
             {users.map((user) => (
-              <AccountRow key={user.id} user={user} onChange={() => void load(query)} />
+              <AccountRow key={user.id} user={user} onChange={() => void load()} />
             ))}
           </ul>
         )}
@@ -505,15 +485,8 @@ function Accounts() {
 }
 
 function Groups() {
-  const [groups, setGroups] = useState<AdminGroup[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    backoffice.groups().then(
-      (body) => setGroups(body.groups),
-      (failure: unknown) => setError(failure instanceof ApiFailure ? failure.message : 'Não consegui carregar os grupos.'),
-    )
-  }, [])
+  const { data, error } = useCached('groups', () => backoffice.groups(), { ttl: 60000 })
+  const groups = data?.groups ?? null
 
   if (error) {
     return (
@@ -555,18 +528,14 @@ function Groups() {
   )
 }
 
-function Security({ onLocks }: { onLocks?: (count: number) => void }) {
+function Security() {
   const toast = useToast()
-  const [clients, setClients] = useState<AdminLock[] | null>(null)
-  const load = useCallback(async () => {
-    const body = await backoffice.locks()
-    setClients(body.clients)
-    onLocks?.(body.clients.filter((item) => item.lockedFor > 0).length)
-  }, [onLocks])
-
-  useEffect(() => {
-    void load().catch(() => setClients([]))
-  }, [load])
+  const { data, reload } = useCached('locks', () => backoffice.locks(), { ttl: 20000 })
+  const clients = data?.clients ?? null
+  const load = async () => {
+    invalidateCached('locks')
+    await reload()
+  }
 
   const release = async () => {
     try {
@@ -618,7 +587,11 @@ function Security({ onLocks }: { onLocks?: (count: number) => void }) {
 
 export function BackOffice() {
   const { account, phase } = useApp()
-  const [tab, setTab] = useState<Tab>('overview')
+  const [tab, setTabState] = useState<Tab>(view.tab)
+  const setTab = (id: Tab) => {
+    view.tab = id
+    setTabState(id)
+  }
 
   useEffect(() => {
     if (phase === 'ready' && account && !account.isAdmin) navigate('/')
