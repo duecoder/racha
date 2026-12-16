@@ -279,8 +279,17 @@ export async function loadAll(db: D1Database, groupId: string, viewer?: Viewer):
     itemsByEntry.set(row.entry_id, list)
   }
 
+  const memberByUser = new Map<string, string>()
+  for (const row of membersResult!.results as MemberRow[]) {
+    if (row.user_id) memberByUser.set(row.user_id, row.id)
+  }
+
   const entries = (entriesResult!.results as EntryRow[]).map((row): Entry => {
-    const permission = viewer ? { canEdit: canEditEntry(row, viewer) } : {}
+    const creator = row.created_by_user ? memberByUser.get(row.created_by_user) : undefined
+    const permission = {
+      ...(viewer ? { canEdit: canEditEntry(row, viewer) } : {}),
+      ...(creator ? { createdBy: creator } : {}),
+    }
     if (row.kind === 'payment') {
       return {
         id: row.id,

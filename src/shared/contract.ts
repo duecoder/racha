@@ -54,6 +54,7 @@ export type ExpenseEntry = {
   discount?: number
   hasReceipt?: true
   canEdit?: boolean
+  createdBy?: string
   createdAt: string
   updatedAt: string
 }
@@ -67,6 +68,7 @@ export type PaymentEntry = {
   date: string
   hasReceipt?: true
   canEdit?: boolean
+  createdBy?: string
   createdAt: string
   updatedAt: string
 }
