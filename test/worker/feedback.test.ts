@@ -80,10 +80,19 @@ describe('feedback', () => {
   })
 
   it('builds a plain text email with reply identity on one line', () => {
-    const mail = feedbackEmail({ name: 'Ana\nBcc: x', email: 'ana@example.com', message: 'Oi', userAgent: 'UA' })
+    const mail = feedbackEmail({ name: 'Ana\nBcc: x', email: 'ana@example.com', message: 'Oi', userAgent: 'UA' }, 'https://racha.example')
     expect(mail.subject).toBe('[Racha] Feedback de Ana Bcc: x')
     expect(mail.subject).not.toContain('\n')
     expect(mail.text).toContain('Oi')
-    expect(mail.text).toContain('De: Ana Bcc: x <ana@example.com>')
+    expect(mail.text).toContain('Feedback de Ana Bcc: x <ana@example.com>')
+  })
+
+  it('renders a branded html part and escapes the message', () => {
+    const mail = feedbackEmail({ name: 'Ana', email: 'ana@example.com', message: '<b>oi</b>\nlinha 2', userAgent: 'UA' }, 'https://racha.example')
+    expect(mail.html).toContain('src="https://racha.example/icon-192.png"')
+    expect(mail.html).toContain('Novo feedback')
+    expect(mail.html).toContain('&lt;b&gt;oi&lt;/b&gt;<br />linha 2')
+    expect(mail.html).not.toContain('<b>oi</b>')
+    expect(mail.html).toContain('mailto:ana@example.com')
   })
 })

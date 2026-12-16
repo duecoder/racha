@@ -13,14 +13,15 @@ export function createSmtpMailer(env: Env): Mailer {
   }
   const server = { host: 'smtp.gmail.com', port: 465, secure: true, startTls: false, authType: 'plain', credentials: { username: user, password: pass } } as const
   return {
-    async sendFeedback(to, feedback) {
-      const { subject, text } = feedbackEmail(feedback)
+    async sendFeedback(to, feedback, origin) {
+      const { subject, text, html } = feedbackEmail(feedback, origin)
       await WorkerMailer.send(server, {
         from: { name: 'Racha', email: user },
         to,
         reply: { name: feedback.name, email: feedback.email },
         subject,
         text,
+        html,
         headers: { 'Auto-Submitted': 'auto-generated', 'X-Auto-Response-Suppress': 'All' },
       })
     },

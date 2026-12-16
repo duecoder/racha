@@ -248,7 +248,7 @@ meRoutes.post('/feedback', json(feedbackSchema), async (c) => {
       email: auth.email,
       message,
       userAgent: c.req.header('User-Agent') ?? '',
-    })
+    }, new URL(c.req.url).origin)
   } catch (error) {
     if (error instanceof HttpError) throw error
     console.error('feedback email failed', error)
