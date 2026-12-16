@@ -32,7 +32,7 @@ export function PessoaSheet({ memberId, fallback }: { memberId: string; fallback
                 <RenameRow id={member.id} name={member.name} onDone={() => setEditing(false)} />
               </div>
               <p className="text-xs text-muted">
-                {mine ? 'Esse apelido vale só neste grupo. Para mudar o nome em todos os seus grupos, use Meu perfil.' : 'Esse nome vale só neste grupo.'}
+                {mine ? 'Esse apelido vale só neste grupo e não muda quando você edita o nome em Meu perfil.' : 'Esse nome vale só neste grupo.'}
               </p>
             </>
           ) : (
