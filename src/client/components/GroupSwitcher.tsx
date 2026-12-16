@@ -47,8 +47,8 @@ export function GroupSwitcher({ className = '' }: Props) {
           </IconBadge>
         )}
         <span className="flex min-w-0 flex-1 items-center gap-1.5">
-          {current?.archived ? <Archive size={15} className="shrink-0 text-muted" aria-hidden="true" /> : null}
           <span className="truncate">{label}</span>
+          {current?.archived ? <Archive size={15} className="shrink-0 text-muted" aria-label="Arquivado" /> : null}
         </span>
         <ChevronsUpDown size={16} className="shrink-0 text-muted" />
       </button>
@@ -75,8 +75,8 @@ export function GroupSwitcher({ className = '' }: Props) {
                   )}
                 </span>
                 <span className={`flex min-w-0 items-center gap-1.5 ${group.archived ? 'text-muted' : ''}`}>
-                  {group.archived ? <Archive size={14} className="shrink-0" aria-label="Arquivado" /> : null}
                   <span className="truncate">{group.name}</span>
+                  {group.archived ? <Archive size={14} className="shrink-0" aria-label="Arquivado" /> : null}
                 </span>
               </span>
               {group.id === groupId ? <Check size={18} className="shrink-0 text-brand-text" /> : null}
