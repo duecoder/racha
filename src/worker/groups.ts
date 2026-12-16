@@ -275,6 +275,25 @@ export async function listAllGroups(db: D1Database): Promise<{ id: string; name:
   return results.map((row) => ({ id: row.id, name: row.name, archived: row.archived_at !== null, members: row.members, entries: row.entries }))
 }
 
+export async function deleteGroup(db: D1Database, groupId: string): Promise<{ members: number; entries: number }> {
+  const [members, entries] = await Promise.all([
+    db.prepare('SELECT COUNT(*) AS n FROM members WHERE group_id = ?').bind(groupId).first<{ n: number }>(),
+    db.prepare('SELECT COUNT(*) AS n FROM entries WHERE group_id = ?').bind(groupId).first<{ n: number }>(),
+  ])
+  const scoped = '(SELECT id FROM entries WHERE group_id = ?)'
+  await db.batch([
+    db.prepare(`DELETE FROM entry_item_shares WHERE item_id IN (SELECT id FROM entry_items WHERE entry_id IN ${scoped})`).bind(groupId),
+    db.prepare(`DELETE FROM entry_items WHERE entry_id IN ${scoped}`).bind(groupId),
+    db.prepare(`DELETE FROM entry_receipts WHERE entry_id IN ${scoped}`).bind(groupId),
+    db.prepare(`DELETE FROM entry_shares WHERE entry_id IN ${scoped}`).bind(groupId),
+    db.prepare('DELETE FROM entries WHERE group_id = ?').bind(groupId),
+    db.prepare('DELETE FROM members WHERE group_id = ?').bind(groupId),
+    db.prepare('DELETE FROM group_invites WHERE group_id = ?').bind(groupId),
+    db.prepare('DELETE FROM groups WHERE id = ?').bind(groupId),
+  ])
+  return { members: members?.n ?? 0, entries: entries?.n ?? 0 }
+}
+
 export async function ensureGroup(db: D1Database, id: string, name: string, nowIso: string): Promise<void> {
   await db.prepare('INSERT OR IGNORE INTO groups (id, name, currency, created_at) VALUES (?, ?, ?, ?)').bind(id, name, 'BRL', nowIso).run()
 }

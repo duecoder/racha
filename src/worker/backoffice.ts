@@ -7,6 +7,7 @@ import type { RangeId } from '../shared/ops'
 import { listAttempts, releaseAttempts } from './attempts'
 import { cloudflareConfigured, fetchD1Series, fetchD1Size, fetchWorkerSeries } from './cloudflare'
 import { HttpError } from './errors'
+import { deleteGroup, findGroup } from './groups'
 import { parseAdminEmails } from './permissions'
 import { authOf } from './session'
 import type { AppEnv } from './session'
@@ -183,6 +184,12 @@ backoffice.get('/groups', async (c) => {
       .map((member) => ({ id: member.id, name: member.name, role: member.role, claimed: member.email !== null, entries: member.entries, ...(member.email ? { email: member.email } : {}) })),
   }))
   return c.json({ groups: out })
+})
+
+backoffice.delete('/groups/:id', async (c) => {
+  const id = c.req.param('id')
+  if (!(await findGroup(c.env.DB, id))) throw new HttpError(404, 'not_found', 'Grupo não encontrado')
+  return c.json(await deleteGroup(c.env.DB, id))
 })
 
 backoffice.get('/locks', async (c) => c.json({ clients: await listAttempts(c.env.DB, Math.floor(Date.now() / 1000)) }))

@@ -68,6 +68,9 @@ export const backoffice = {
     await send('DELETE', `/backoffice/users/${encodeURIComponent(id)}`)
   },
   groups: () => json<{ groups: AdminGroup[] }>('GET', '/backoffice/groups'),
+  deleteGroup: async (id: string) => {
+    await send('DELETE', `/backoffice/groups/${encodeURIComponent(id)}`)
+  },
   locks: () => json<{ clients: AdminLock[] }>('GET', '/backoffice/locks'),
   releaseLocks: () => json<{ released: number }>('DELETE', '/backoffice/locks'),
 }

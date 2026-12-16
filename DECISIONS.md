@@ -107,3 +107,8 @@
 - Entrada: item "Enviar feedback" no menu ⋮ (dentro de um grupo e na lista de grupos), que abre uma folha com uma caixa de texto. Sem categoria nem campo de e-mail: a conta já identifica a pessoa.
 - Envio: `POST /api/me/feedback {message}` (3 a 2000 caracteres) manda um e-mail de texto simples pelo mesmo SMTP do login, com `Reply-To` da pessoa, para todos os e-mails de `ADMIN_EMAILS` (o repositório é público, então os endereços não ficam em arquivo). Sem admins configurados responde 503 `not_configured`.
 - Abuso: 3 por hora por conta, contado em `feedback_log` (só id, usuário e hora; a mensagem não é guardada). Só conta o envio que deu certo; falha de SMTP responde 503 `mail_failed`. A exclusão de conta apaga o log.
+
+## Grupo arquivado e exclusão de grupo
+
+- Nova despesa: em grupo arquivado o botão central e o da barra lateral continuam visíveis, só desabilitados (opacidade reduzida, sem ação). Na lista de grupos o botão considera o grupo para o qual ele abriria (o último aberto) e também fica desabilitado se esse estiver arquivado.
+- Exclusão de grupo: só pelo back-office (`DELETE /api/backoffice/groups/:id`, admin do app). Apaga lançamentos, itens, partes, comprovantes, pessoas, convites e o grupo; as contas das pessoas ficam. Não há exclusão pelo dono no app por ora.
