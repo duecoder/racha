@@ -111,22 +111,6 @@ function Menu({ global }: { global: boolean }) {
               Meu perfil
             </button>
           ) : null}
-          {account?.isAdmin ? (
-            <button
-              type="button"
-              role="menuitem"
-              className={item}
-              onClick={() => {
-                setOpen(false)
-                navigate('/admin')
-              }}
-            >
-              <span className="inline-flex size-7 shrink-0 items-center justify-center">
-                <ShieldCheck size={20} />
-              </span>
-              Back-office
-            </button>
-          ) : null}
           {global ? null : (
             <>
               <button
@@ -190,6 +174,25 @@ function Menu({ global }: { global: boolean }) {
                 <MessageSquare size={20} />
               </span>
               Enviar feedback
+            </button>
+            </>
+          ) : null}
+          {account?.isAdmin ? (
+            <>
+              <div role="separator" className="my-1 h-px bg-ink/10" />
+            <button
+              type="button"
+              role="menuitem"
+              className={item}
+              onClick={() => {
+                setOpen(false)
+                navigate('/admin')
+              }}
+            >
+              <span className="inline-flex size-7 shrink-0 items-center justify-center">
+                <ShieldCheck size={20} />
+              </span>
+              Back-office
             </button>
             </>
           ) : null}
