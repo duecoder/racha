@@ -231,8 +231,8 @@ meRoutes.post('/feedback', json(feedbackSchema), async (c) => {
   if (message.length < LIMITS.feedbackMin || message.length > LIMITS.feedbackMax) {
     throw new HttpError(422, 'invalid_feedback', `A mensagem deve ter de ${LIMITS.feedbackMin} a ${LIMITS.feedbackMax} caracteres`)
   }
-  const to = c.env.FEEDBACK_EMAIL?.trim()
-  if (!to) throw new HttpError(503, 'not_configured', 'O envio de feedback ainda não foi configurado')
+  const to = [...parseAdminEmails(c.env.ADMIN_EMAILS)]
+  if (to.length === 0) throw new HttpError(503, 'not_configured', 'O envio de feedback ainda não foi configurado')
   const now = Math.floor(Date.now() / 1000)
   const recent = await c.env.DB.prepare('SELECT COUNT(*) AS n FROM feedback_log WHERE user_id = ? AND created_at > ?')
     .bind(auth.userId, now - 3600)

@@ -5,14 +5,14 @@ import type { Feedback } from '../../src/worker/mailer'
 import { services } from '../../src/worker/services'
 import { loginAs, post, resetDb } from './helpers'
 
-let sent: { to: string; feedback: Feedback }[] = []
+let sent: { to: string[]; feedback: Feedback }[] = []
 const realMailer = services.mailer
-const realTo = env.FEEDBACK_EMAIL
+const realAdmins = env.ADMIN_EMAILS
 
 beforeEach(async () => {
   await resetDb()
   sent = []
-  env.FEEDBACK_EMAIL = 'dono@example.com'
+  env.ADMIN_EMAILS = 'dono@example.com, Outro@Example.com'
   services.mailer = () => ({
     async sendLoginCode() {},
     async sendFeedback(to, feedback) {
@@ -23,7 +23,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   services.mailer = realMailer
-  env.FEEDBACK_EMAIL = realTo
+  env.ADMIN_EMAILS = realAdmins
 })
 
 describe('feedback', () => {
@@ -32,7 +32,7 @@ describe('feedback', () => {
     const res = await post('/me/feedback', { message: '  Adorei o app  ' }, session.cookie)
     expect(res.status).toBe(204)
     expect(sent).toHaveLength(1)
-    expect(sent[0]!.to).toBe('dono@example.com')
+    expect(sent[0]!.to).toEqual(['dono@example.com', 'outro@example.com'])
     expect(sent[0]!.feedback).toMatchObject({ name: 'Ana', email: 'ana@example.com', message: 'Adorei o app' })
   })
 
@@ -50,8 +50,8 @@ describe('feedback', () => {
     expect(sent).toHaveLength(0)
   })
 
-  it('answers 503 when the destination is not configured', async () => {
-    env.FEEDBACK_EMAIL = undefined
+  it('answers 503 when the no admin is configured', async () => {
+    env.ADMIN_EMAILS = ''
     const session = await loginAs('ana@example.com', 'Ana')
     expect((await post('/me/feedback', { message: 'sem destino' }, session.cookie)).status).toBe(503)
   })

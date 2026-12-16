@@ -7,7 +7,7 @@ export type Feedback = {
 
 export type Mailer = {
   sendLoginCode: (to: string, code: string, minutes: number, origin: string) => Promise<void>
-  sendFeedback: (to: string, feedback: Feedback) => Promise<void>
+  sendFeedback: (to: string[], feedback: Feedback) => Promise<void>
 }
 
 export type FeedbackEmail = { subject: string; text: string }

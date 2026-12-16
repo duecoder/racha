@@ -105,5 +105,5 @@
 ## Feedback
 
 - Entrada: item "Enviar feedback" no menu ⋮ (dentro de um grupo e na lista de grupos), que abre uma folha com uma caixa de texto. Sem categoria nem campo de e-mail: a conta já identifica a pessoa.
-- Envio: `POST /api/me/feedback {message}` (3 a 2000 caracteres) manda um e-mail de texto simples pelo mesmo SMTP do login, com `Reply-To` da pessoa, para o secret `FEEDBACK_EMAIL` (o repositório é público, então o endereço não fica em arquivo). Sem o secret responde 503 `not_configured`.
+- Envio: `POST /api/me/feedback {message}` (3 a 2000 caracteres) manda um e-mail de texto simples pelo mesmo SMTP do login, com `Reply-To` da pessoa, para todos os e-mails de `ADMIN_EMAILS` (o repositório é público, então os endereços não ficam em arquivo). Sem admins configurados responde 503 `not_configured`.
 - Abuso: 3 por hora por conta, contado em `feedback_log` (só id, usuário e hora; a mensagem não é guardada). Só conta o envio que deu certo; falha de SMTP responde 503 `mail_failed`. A exclusão de conta apaga o log.
