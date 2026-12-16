@@ -251,7 +251,7 @@ meRoutes.post('/feedback', json(feedbackSchema), async (c) => {
     }, new URL(c.req.url).origin)
   } catch (error) {
     if (error instanceof HttpError) throw error
-    console.error('feedback email failed', error)
+    console.error('feedback email failed:', error instanceof Error ? error.message : error)
     throw new HttpError(503, 'mail_failed', 'Não consegui enviar agora. Tente de novo em instantes.')
   }
   await c.env.DB.prepare('INSERT INTO feedback_log (id, user_id, created_at) VALUES (?, ?, ?)').bind(crypto.randomUUID(), auth.userId, now).run()
