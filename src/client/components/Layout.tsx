@@ -213,6 +213,7 @@ export function Layout({ activeTab, children, global = false }: Props) {
   const lastId = readLastGroup()
   const target = global ? (groups?.find((group) => group.id === lastId) ?? groups?.[0] ?? null) : null
   const tabHref = (path: string) => `#${target ? groupPath(target.id, path) : inGroup(path)}`
+  const noGroup = global && groups !== null && groups.length === 0
   const newExpense = () => (target ? navigate(groupPath(target.id, '/despesa')) : openSheet('/despesa'))
   const expenseBlocked = global ? target?.archived === true : state?.archived === true
   const invite = useInvite()
@@ -241,17 +242,19 @@ export function Layout({ activeTab, children, global = false }: Props) {
           <Wordmark height={20} />
         </div>
         {global ? null : <GroupSwitcher className="mb-4" />}
-        <button
-          type="button"
-          className="btn-primary mb-4 w-full disabled:cursor-not-allowed disabled:opacity-40"
-          disabled={expenseBlocked}
-          title={expenseBlocked ? 'Grupo arquivado: somente leitura' : undefined}
-          onClick={newExpense}
-        >
-          <Plus size={18} /> Nova despesa
-        </button>
+        {noGroup ? null : (
+          <button
+            type="button"
+            className="btn-primary mb-4 w-full disabled:cursor-not-allowed disabled:opacity-40"
+            disabled={expenseBlocked}
+            title={expenseBlocked ? 'Grupo arquivado: somente leitura' : undefined}
+            onClick={newExpense}
+          >
+            <Plus size={18} /> Nova despesa
+          </button>
+        )}
         <nav aria-label="Principal" className="flex flex-col gap-1">
-          {TABS.map(({ path, label, icon: Icon }) => {
+          {(noGroup ? [] : TABS).map(({ path, label, icon: Icon }) => {
             const active = activeTab === path
             return (
               <a
@@ -332,13 +335,14 @@ export function Layout({ activeTab, children, global = false }: Props) {
           </div>
         </header>
 
-        <main className="mx-auto max-w-[640px] px-4 pt-4 pb-36 md:pt-6 lg:max-w-[1100px] lg:px-8 lg:pb-12">
+        <main className={`mx-auto max-w-[640px] px-4 pt-4 md:pt-6 lg:max-w-[1100px] lg:px-8 lg:pb-12 ${noGroup ? 'pb-8' : 'pb-36'}`}>
           {global ? null : <GroupSwitcher className="mb-3 lg:hidden" />}
           {busy ? activeTab === '/' || global ? <SummarySkeleton /> : <ListSkeleton /> : null}
           <div className={busy ? 'hidden' : undefined}>{children}</div>
         </main>
       </div>
 
+      {noGroup ? null : (
       <nav
         aria-label="Principal"
         className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] lg:hidden"
@@ -362,6 +366,7 @@ export function Layout({ activeTab, children, global = false }: Props) {
           <GroupsTab active={global} />
         </div>
       </nav>
+      )}
     </div>
   )
 }

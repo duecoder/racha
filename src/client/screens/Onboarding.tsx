@@ -28,7 +28,9 @@ export function Onboarding() {
     setError(null)
     try {
       await api.completeOnboarding(clean, typedPix?.key ?? null)
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
       await reloadAccount()
+      window.scrollTo(0, 0)
     } catch (failure) {
       setError(failure instanceof ApiFailure ? failure.message : 'Algo deu errado. Tente de novo.')
       setBusy(false)
@@ -59,7 +61,6 @@ export function Onboarding() {
               value={name}
               maxLength={LIMITS.nameMax}
               autoComplete="name"
-              autoFocus
               enterKeyHint="next"
               placeholder="Como você quer ser chamado"
               onChange={(event) => setName(event.target.value)}
