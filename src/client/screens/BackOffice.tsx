@@ -128,14 +128,22 @@ function Overview() {
 
   const own = data?.own
   const skip = data ? leadingEmpty(data) : 0
+  const cfPoints = data?.cloudflare.configured && !data.cloudflare.error ? data.cloudflare.points : []
+  const useCf = cfPoints.some((point) => point.requests > 0) || (cfPoints.length > 0 && !own?.points.some((point) => point.requests > 0))
   const totals = useMemo(() => {
     if (!own) return null
+    if (useCf) {
+      const requests = cfPoints.reduce((sum, point) => sum + point.requests, 0)
+      const errors = cfPoints.reduce((sum, point) => sum + point.errors, 0)
+      const weighted = cfPoints.reduce((sum, point) => sum + point.wallP50 * point.requests, 0)
+      return { requests, server: errors, client: 0, avg: requests === 0 ? 0 : weighted / requests }
+    }
     const requests = own.points.reduce((sum, point) => sum + point.requests, 0)
     const server = own.points.reduce((sum, point) => sum + point.serverErrors, 0)
     const client = own.points.reduce((sum, point) => sum + point.clientErrors, 0)
     const weighted = own.points.reduce((sum, point) => sum + point.avgMs * point.requests, 0)
     return { requests, server, client, avg: requests === 0 ? 0 : weighted / requests }
-  }, [own])
+  }, [own, useCf, cfPoints])
 
   return (
     <div className="space-y-5">
@@ -174,16 +182,16 @@ function Overview() {
 
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label="Requisições" value={number(totals.requests)} hint={`em ${RANGES[range].label}`} />
-            <Stat label="Erros do servidor" value={number(totals.server)} hint={totals.requests ? `${Math.round((totals.server / totals.requests) * 1000) / 10}% do total` : undefined} tone={totals.server > 0 ? 'text-negative' : 'text-positive'} />
-            <Stat label="Resposta média" value={ms(totals.avg)} hint="medida no próprio app" />
+            <Stat label={useCf ? 'Invocações com erro' : 'Erros do servidor'} value={number(totals.server)} hint={totals.requests ? `${(Math.round((totals.server / totals.requests) * 1000) / 10).toString().replace(".", ",")}% do total` : undefined} tone={totals.server > 0 ? 'text-negative' : 'text-positive'} />
+            <Stat label={useCf ? 'Duração mediana' : 'Resposta média'} value={ms(totals.avg)} hint={useCf ? 'medida pela Cloudflare' : 'medida no próprio app'} />
             <Stat label="Contas ativas" value={number(data.totals.activeSessions)} hint={`${data.totals.logins24h} ${data.totals.logins24h === 1 ? 'entrada' : 'entradas'} em 24 h`} />
           </div>
 
-          <Section title="Requisições" aside={<span className="text-xs text-muted">a cada {data.step >= 86400 ? '1 dia' : data.step >= 3600 ? `${data.step / 3600} h` : `${data.step / 60} min`}</span>}>
-            <TimeBars points={own.points.slice(skip).map((point) => ({ t: point.t, total: point.requests, bad: point.serverErrors }))} step={data.step} unit="requisições" ariaLabel="Requisições ao longo do tempo" />
+          <Section title="Requisições" aside={<span className="text-xs text-muted">{useCf ? 'Cloudflare · ' : ''}a cada {data.step >= 86400 ? '1 dia' : data.step >= 3600 ? `${data.step / 3600} h` : `${data.step / 60} min`}</span>}>
+            <TimeBars points={(useCf ? cfPoints.map((point) => ({ t: point.t, total: point.requests, bad: point.errors })) : own.points.map((point) => ({ t: point.t, total: point.requests, bad: point.serverErrors }))).slice(skip)} step={data.step} unit="requisições" ariaLabel="Requisições ao longo do tempo" />
             {own.since === null ? (
               <p className="text-sm text-muted">A medição começa com o próximo acesso.</p>
-            ) : own.since > data.start ? (
+            ) : !useCf && own.since > data.start ? (
               <p className="text-sm text-muted">
                 A medição própria começou em {fullTime(own.since)}; antes disso não há registro aqui.
                 {data.cloudflare.configured ? ' O histórico anterior está nos gráficos da Cloudflare, abaixo.' : ' Conecte a Cloudflare (card mais abaixo) para ver o histórico anterior.'}
@@ -235,7 +243,7 @@ function Overview() {
             )}
           </Section>
 
-          <CloudflareSection data={data} skip={skip} />
+          <CloudflareSection data={data} skip={skip} chartAbove={useCf} />
 
           <Section title="O app em números">
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -273,7 +281,7 @@ function alignQueries(rows: { t: number; reads: number; writes: number }[], star
   return slots
 }
 
-function CloudflareSection({ data, skip }: { data: OverviewResponse; skip: number }) {
+function CloudflareSection({ data, skip, chartAbove }: { data: OverviewResponse; skip: number; chartAbove: boolean }) {
   const cf = data.cloudflare
   if (!cf.configured) {
     return (
@@ -314,7 +322,7 @@ function CloudflareSection({ data, skip }: { data: OverviewResponse; skip: numbe
           <Stat label="CPU típica" value={`${avgCpu.toFixed(1).replace('.', ',')} ms`} hint="mediana ponderada" />
           <Stat label="CPU pior caso" value={`${worstCpu.toFixed(1).replace('.', ',')} ms`} hint="p99 do período" />
         </div>
-        <TimeBars points={points.map((point) => ({ t: point.t, total: point.requests, bad: point.errors }))} step={data.step} unit="invocações" ariaLabel="Invocações do Worker" />
+        {chartAbove ? null : <TimeBars points={points.map((point) => ({ t: point.t, total: point.requests, bad: point.errors }))} step={data.step} unit="invocações" ariaLabel="Invocações do Worker" />}
         <Lines
           times={points.map((point) => point.t)}
           step={data.step}
