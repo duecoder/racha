@@ -152,7 +152,7 @@ dataRoutes.put('/entries/:id', json(entrySchema), async (c) => {
 
 dataRoutes.delete('/entries/:id', async (c) => {
   await loadEditableEntry(c, c.req.param('id'))
-  if (!(await deleteEntry(c.env.DB, gid(c), c.req.param('id')))) {
+  if (!(await deleteEntry(c.env.DB, gid(c), c.req.param('id'), new Date().toISOString()))) {
     throw new HttpError(404, 'not_found', 'Lançamento não encontrado')
   }
   return c.body(null, 204)

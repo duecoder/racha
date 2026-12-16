@@ -10,7 +10,7 @@ export type MembershipRow = { id: string; role: string }
 export type InviteTarget = GroupRow & { invite_id: string }
 
 export async function findGroup(db: D1Database, id: string): Promise<GroupRow | null> {
-  return db.prepare('SELECT id, name, currency, archived_at FROM groups WHERE id = ?').bind(id).first<GroupRow>()
+  return db.prepare('SELECT id, name, currency, archived_at FROM groups WHERE id = ? AND deleted_at IS NULL').bind(id).first<GroupRow>()
 }
 
 export async function findMembership(db: D1Database, groupId: string, userId: string): Promise<MembershipRow | null> {
@@ -18,7 +18,7 @@ export async function findMembership(db: D1Database, groupId: string, userId: st
 }
 
 export async function countUserGroups(db: D1Database, userId: string): Promise<number> {
-  const row = await db.prepare('SELECT COUNT(*) AS n FROM members WHERE user_id = ?').bind(userId).first<{ n: number }>()
+  const row = await db.prepare('SELECT COUNT(*) AS n FROM members m JOIN groups g ON g.id = m.group_id WHERE m.user_id = ? AND g.deleted_at IS NULL').bind(userId).first<{ n: number }>()
   return row?.n ?? 0
 }
 
@@ -35,11 +35,11 @@ export async function listGroups(db: D1Database, userId: string): Promise<GroupS
     .prepare(
       `SELECT g.id, g.name, g.avatar, m.role, g.archived_at,
         (SELECT COUNT(*) FROM members x WHERE x.group_id = g.id) AS members,
-        COALESCE((SELECT SUM(e.amount) FROM entries e WHERE e.group_id = g.id AND ((e.kind = 'expense' AND e.paid_by = m.id) OR (e.kind = 'payment' AND e.from_id = m.id))), 0)
-        - COALESCE((SELECT SUM(s.amount) FROM entry_shares s JOIN entries e ON e.id = s.entry_id WHERE e.group_id = g.id AND s.member_id = m.id), 0)
-        - COALESCE((SELECT SUM(e.amount) FROM entries e WHERE e.group_id = g.id AND e.kind = 'payment' AND e.to_id = m.id), 0) AS balance
+        COALESCE((SELECT SUM(e.amount) FROM entries e WHERE e.group_id = g.id AND e.deleted_at IS NULL AND ((e.kind = 'expense' AND e.paid_by = m.id) OR (e.kind = 'payment' AND e.from_id = m.id))), 0)
+        - COALESCE((SELECT SUM(s.amount) FROM entry_shares s JOIN entries e ON e.id = s.entry_id WHERE e.group_id = g.id AND e.deleted_at IS NULL AND s.member_id = m.id), 0)
+        - COALESCE((SELECT SUM(e.amount) FROM entries e WHERE e.group_id = g.id AND e.deleted_at IS NULL AND e.kind = 'payment' AND e.to_id = m.id), 0) AS balance
        FROM members m JOIN groups g ON g.id = m.group_id
-       WHERE m.user_id = ?
+       WHERE m.user_id = ? AND g.deleted_at IS NULL
        ORDER BY g.archived_at IS NOT NULL, g.created_at, g.id`,
     )
     .bind(userId)
@@ -137,7 +137,7 @@ export async function findInviteGroup(db: D1Database, tokenHash: string): Promis
   return db
     .prepare(
       `SELECT g.id, g.name, g.currency, g.archived_at, i.id AS invite_id
-       FROM group_invites i JOIN groups g ON g.id = i.group_id WHERE i.token_hash = ? AND i.revoked_at IS NULL`,
+       FROM group_invites i JOIN groups g ON g.id = i.group_id WHERE i.token_hash = ? AND i.revoked_at IS NULL AND g.deleted_at IS NULL`,
     )
     .bind(tokenHash)
     .first<InviteTarget>()
@@ -268,30 +268,21 @@ export async function listAllGroups(db: D1Database): Promise<{ id: string; name:
     .prepare(
       `SELECT g.id, g.name, g.archived_at,
         (SELECT COUNT(*) FROM members WHERE group_id = g.id) AS members,
-        (SELECT COUNT(*) FROM entries WHERE group_id = g.id) AS entries
-       FROM groups g ORDER BY g.created_at, g.id`,
+        (SELECT COUNT(*) FROM entries WHERE group_id = g.id AND deleted_at IS NULL) AS entries
+       FROM groups g WHERE g.deleted_at IS NULL ORDER BY g.created_at, g.id`,
     )
     .all<{ id: string; name: string; archived_at: string | null; members: number; entries: number }>()
   return results.map((row) => ({ id: row.id, name: row.name, archived: row.archived_at !== null, members: row.members, entries: row.entries }))
 }
 
-export async function deleteGroup(db: D1Database, groupId: string): Promise<{ members: number; entries: number }> {
-  const [members, entries] = await Promise.all([
-    db.prepare('SELECT COUNT(*) AS n FROM members WHERE group_id = ?').bind(groupId).first<{ n: number }>(),
-    db.prepare('SELECT COUNT(*) AS n FROM entries WHERE group_id = ?').bind(groupId).first<{ n: number }>(),
-  ])
-  const scoped = '(SELECT id FROM entries WHERE group_id = ?)'
-  await db.batch([
-    db.prepare(`DELETE FROM entry_item_shares WHERE item_id IN (SELECT id FROM entry_items WHERE entry_id IN ${scoped})`).bind(groupId),
-    db.prepare(`DELETE FROM entry_items WHERE entry_id IN ${scoped}`).bind(groupId),
-    db.prepare(`DELETE FROM entry_receipts WHERE entry_id IN ${scoped}`).bind(groupId),
-    db.prepare(`DELETE FROM entry_shares WHERE entry_id IN ${scoped}`).bind(groupId),
-    db.prepare('DELETE FROM entries WHERE group_id = ?').bind(groupId),
-    db.prepare('DELETE FROM members WHERE group_id = ?').bind(groupId),
-    db.prepare('DELETE FROM group_invites WHERE group_id = ?').bind(groupId),
-    db.prepare('DELETE FROM groups WHERE id = ?').bind(groupId),
-  ])
-  return { members: members?.n ?? 0, entries: entries?.n ?? 0 }
+export async function deleteGroup(db: D1Database, groupId: string, nowIso: string): Promise<boolean> {
+  const result = await db.prepare('UPDATE groups SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL').bind(nowIso, groupId).run()
+  return result.meta.changes > 0
+}
+
+export async function restoreGroup(db: D1Database, groupId: string): Promise<boolean> {
+  const result = await db.prepare('UPDATE groups SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL').bind(groupId).run()
+  return result.meta.changes > 0
 }
 
 export async function ensureGroup(db: D1Database, id: string, name: string, nowIso: string): Promise<void> {

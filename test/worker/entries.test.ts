@@ -224,14 +224,19 @@ describe('update and delete', () => {
     expect((await put(`/entries/${created.id}`, expense('ghost', 100, { mode: 'equal', memberIds: [a] }))).status).toBe(400)
   })
 
-  it('deletes an entry and its shares', async () => {
+  it('soft deletes an entry: hidden everywhere but kept in the database', async () => {
     const { a, b } = await trio()
     const created = (await (await post('/entries', expense(a, 1000, { mode: 'equal', memberIds: [a, b] }))).json()) as Entry
     expect((await api(`/entries/${created.id}`, { method: 'DELETE' })).status).toBe(204)
     expect((await api(`/entries/${created.id}`, { method: 'DELETE' })).status).toBe(404)
-    const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM entry_shares').first<{ n: number }>()
-    expect(count?.n).toBe(0)
-    expect((await state()).totalSpent).toBe(0)
+    const row = await env.DB.prepare('SELECT deleted_at FROM entries WHERE id = ?').bind(created.id).first<{ deleted_at: string | null }>()
+    expect(row?.deleted_at).not.toBeNull()
+    const shares = await env.DB.prepare('SELECT COUNT(*) AS n FROM entry_shares WHERE entry_id = ?').bind(created.id).first<{ n: number }>()
+    expect(shares?.n).toBe(2)
+    const after = await state()
+    expect(after.totalSpent).toBe(0)
+    expect(after.entries).toHaveLength(0)
+    expect((await put(`/entries/${created.id}`, expense(a, 500, { mode: 'equal', memberIds: [a] }))).status).toBe(404)
   })
 })
 

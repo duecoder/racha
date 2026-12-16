@@ -490,10 +490,10 @@ function Groups() {
   const groups = data?.groups ?? null
   const [asking, setAsking] = useState<string | null>(null)
 
-  const remove = async (id: string) => {
+  const remove = async (id: string, restore = false) => {
     try {
-      await backoffice.deleteGroup(id)
-      toast.show('Grupo excluído')
+      await (restore ? backoffice.restoreGroup(id) : backoffice.deleteGroup(id))
+      toast.show(restore ? 'Grupo restaurado' : 'Grupo excluído')
       setAsking(null)
       invalidateCached('groups')
       invalidateCached('users:')
@@ -514,10 +514,10 @@ function Groups() {
   return (
     <div className="space-y-4">
       {groups.map((group) => (
-        <section key={group.id} className="card space-y-3 p-5" aria-label={group.name}>
+        <section key={group.id} className={`card space-y-3 p-5 ${group.deleted ? 'opacity-60' : ''}`} aria-label={group.name}>
           <div className="flex items-center gap-2">
             <h2 className="min-w-0 flex-1 truncate text-lg font-bold">{group.name}</h2>
-            {group.archived ? <span className="pill">arquivado</span> : null}
+            {group.deleted ? <span className="pill">excluído</span> : group.archived ? <span className="pill">arquivado</span> : null}
           </div>
           <p className="text-sm text-muted">
             {group.members.length} {group.members.length === 1 ? 'pessoa' : 'pessoas'} · {group.entries} {group.entries === 1 ? 'lançamento' : 'lançamentos'} · criado em {date(group.createdAt)}
@@ -537,9 +537,13 @@ function Groups() {
               </li>
             ))}
           </ul>
-          {asking === group.id ? (
+          {group.deleted ? (
+            <button type="button" className="btn-soft h-9 px-4 text-[13px]" onClick={() => void remove(group.id, true)}>
+              Restaurar grupo
+            </button>
+          ) : asking === group.id ? (
             <Confirm
-              label={`Excluir "${group.name}" com ${group.members.length} ${group.members.length === 1 ? 'pessoa' : 'pessoas'} e ${group.entries} ${group.entries === 1 ? 'lançamento' : 'lançamentos'}? Não dá para desfazer.`}
+              label={`Excluir "${group.name}" com ${group.members.length} ${group.members.length === 1 ? 'pessoa' : 'pessoas'} e ${group.entries} ${group.entries === 1 ? 'lançamento' : 'lançamentos'}? O grupo some para todos, mas os dados ficam guardados e dá para restaurar aqui.`}
               onNo={() => setAsking(null)}
               onYes={() => void remove(group.id)}
             />

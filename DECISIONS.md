@@ -111,4 +111,6 @@
 ## Grupo arquivado e exclusão de grupo
 
 - Nova despesa: em grupo arquivado o botão central e o da barra lateral continuam visíveis, só desabilitados (opacidade reduzida, sem ação). Na lista de grupos o botão considera o grupo para o qual ele abriria (o último aberto) e também fica desabilitado se esse estiver arquivado.
-- Exclusão de grupo: só pelo back-office (`DELETE /api/backoffice/groups/:id`, admin do app). Apaga lançamentos, itens, partes, comprovantes, pessoas, convites e o grupo; as contas das pessoas ficam. Não há exclusão pelo dono no app por ora.
+- Exclusão de grupo: só pelo back-office (`DELETE /api/backoffice/groups/:id`, admin do app); o dono não exclui pelo app por ora. É exclusão lógica (migration `0016`, `groups.deleted_at`): o grupo some para todos (404 nas rotas, fora da lista, dos convites, do limite de 20 grupos, das contagens e do export), mas pessoas, lançamentos e comprovantes ficam no banco. `POST /api/backoffice/groups/:id/restore` desfaz, e o back-office mostra grupos excluídos com "Restaurar grupo".
+- Exclusão de lançamento também é lógica (`entries.deleted_at`): some de estado, saldos, atividade, edição e comprovante, mas a linha, as partes e os itens ficam. Pessoa com lançamento apagado continua sem poder ser removida do grupo.
+- Continuam exclusões de verdade: a conta (LGPD: e-mail, foto e nome precisam sair), sessões, códigos de login e as rotas de seed do dev.

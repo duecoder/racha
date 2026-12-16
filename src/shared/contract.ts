@@ -188,6 +188,7 @@ export type AdminGroup = {
   id: string
   name: string
   archived: boolean
+  deleted: boolean
   createdAt: string
   entries: number
   members: { id: string; name: string; role: 'owner' | 'member'; email?: string; claimed: boolean; entries: number }[]

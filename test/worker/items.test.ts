@@ -93,12 +93,12 @@ describe('items split', () => {
     expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM entry_items').first<{ n: number }>())?.n).toBe(1)
   })
 
-  it('deletes items with the entry', async () => {
+  it('keeps items of a soft deleted entry', async () => {
     const { a, b } = await trio()
     const created = (await (await post('/entries', body(a, itemsSplit([{ name: 'A', amount: 2000, memberIds: [a, b] }])))).json()) as ExpenseEntry
     expect((await api(`/entries/${created.id}`, { method: 'DELETE' })).status).toBe(204)
-    expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM entry_items').first<{ n: number }>())?.n).toBe(0)
-    expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM entry_item_shares').first<{ n: number }>())?.n).toBe(0)
+    expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM entry_items').first<{ n: number }>())?.n).toBe(1)
+    expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM entry_item_shares').first<{ n: number }>())?.n).toBe(2)
   })
 
   it('keeps old modes untouched', async () => {
