@@ -12,6 +12,7 @@ import { ConviteScreen } from './screens/Convite'
 import { GrupoSheet } from './screens/GrupoSheet'
 import { GruposHome } from './screens/GruposHome'
 import { NovoGrupoSheet } from './screens/NovoGrupoSheet'
+import { FeedbackSheet } from './screens/FeedbackSheet'
 import { PerfilSheet } from './screens/PerfilSheet'
 import { PessoaSheet } from './screens/PessoaSheet'
 import { Painel } from './screens/Painel'
@@ -56,7 +57,9 @@ function Main({ groupId, inner }: { groupId: string; inner: string }) {
         ? 'pessoa'
         : inner === '/perfil'
           ? 'perfil'
-          : inner === '/config'
+          : inner === '/feedback'
+            ? 'feedback'
+            : inner === '/config'
             ? 'config'
             : null
 
@@ -71,6 +74,7 @@ function Main({ groupId, inner }: { groupId: string; inner: string }) {
       {sheet === 'despesa' ? <DespesaSheet key={route.path} entryId={entryParam ?? null} fallback={fallback} /> : null}
       {sheet === 'pessoa' ? <PessoaSheet key={route.path} memberId={decodeURIComponent(inner.slice('/pessoa/'.length))} fallback={fallback} /> : null}
       {sheet === 'perfil' ? <PerfilSheet key={route.path} fallback={fallback} /> : null}
+      {sheet === 'feedback' ? <FeedbackSheet key={route.path} fallback={fallback} /> : null}
       {sheet === 'config' ? <GrupoSheet key={route.path} fallback={fallback} /> : null}
       {sheet === 'acerto' ? (
         <AcertoSheet key={route.path + route.query.toString()} entryId={entryParam ?? null} query={route.query} fallback={fallback} />
@@ -122,6 +126,7 @@ function Shell() {
       <GruposHome />
       {route.path === '/novo' ? <NovoGrupoSheet /> : null}
       {route.path === '/perfil' ? <PerfilSheet fallback="/" /> : null}
+      {route.path === '/feedback' ? <FeedbackSheet fallback="/" /> : null}
     </>
   )
 }

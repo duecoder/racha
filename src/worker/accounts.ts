@@ -12,7 +12,7 @@ import { HttpError } from './errors'
 import { fetchGooglePhoto, verifyGoogleToken } from './google'
 import { parseAdminEmails } from './permissions'
 import { services } from './services'
-import { avatarSchema, googleSchema, otpRequestSchema, otpVerifySchema, pixSchema, profileSchema } from './schemas'
+import { avatarSchema, feedbackSchema, googleSchema, otpRequestSchema, otpVerifySchema, pixSchema, profileSchema } from './schemas'
 import { authOf, clearSessionCookie, requireAuth, sessionToken, writeSessionCookie } from './session'
 import type { AppEnv } from './session'
 import {
@@ -222,6 +222,39 @@ meRoutes.put('/pix', json(pixSchema), async (c) => {
 
 meRoutes.put('/avatar', json(avatarSchema), async (c) => {
   await setUserAvatar(c.env.DB, authOf(c).userId, c.req.valid('json').image)
+  return c.body(null, 204)
+})
+
+meRoutes.post('/feedback', json(feedbackSchema), async (c) => {
+  const auth = authOf(c)
+  const message = c.req.valid('json').message.trim()
+  if (message.length < LIMITS.feedbackMin || message.length > LIMITS.feedbackMax) {
+    throw new HttpError(422, 'invalid_feedback', `A mensagem deve ter de ${LIMITS.feedbackMin} a ${LIMITS.feedbackMax} caracteres`)
+  }
+  const to = c.env.FEEDBACK_EMAIL?.trim()
+  if (!to) throw new HttpError(503, 'not_configured', 'O envio de feedback ainda não foi configurado')
+  const now = Math.floor(Date.now() / 1000)
+  const recent = await c.env.DB.prepare('SELECT COUNT(*) AS n FROM feedback_log WHERE user_id = ? AND created_at > ?')
+    .bind(auth.userId, now - 3600)
+    .first<{ n: number }>()
+  if ((recent?.n ?? 0) >= LIMITS.feedbackPerHour) {
+    throw new HttpError(429, 'too_many_requests', 'Você já enviou alguns feedbacks agora há pouco. Tente de novo mais tarde.', 3600)
+  }
+  const account = await loadAccountRow(c.env.DB, auth.userId)
+  const mailer = services.mailer(c.env)
+  try {
+    await mailer.sendFeedback(to, {
+      name: account?.name ?? auth.email,
+      email: auth.email,
+      message,
+      userAgent: c.req.header('User-Agent') ?? '',
+    })
+  } catch (error) {
+    if (error instanceof HttpError) throw error
+    console.error('feedback email failed', error)
+    throw new HttpError(503, 'mail_failed', 'Não consegui enviar agora. Tente de novo em instantes.')
+  }
+  await c.env.DB.prepare('INSERT INTO feedback_log (id, user_id, created_at) VALUES (?, ?, ?)').bind(crypto.randomUUID(), auth.userId, now).run()
   return c.body(null, 204)
 })
 

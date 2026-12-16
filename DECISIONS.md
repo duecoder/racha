@@ -101,3 +101,9 @@
 - Cloudflare (opcional): com os segredos `CF_API_TOKEN` (permissão Account Analytics: leitura) e `CF_ACCOUNT_ID`, mais as vars `WORKER_NAME` e `D1_DATABASE_ID` do `wrangler.jsonc`, o painel soma `workersInvocationsAdaptive` (invocações, erros, CPU e duração p50/p99) e `d1AnalyticsAdaptiveGroups` (consultas, linhas, latência) e o tamanho do banco. Sem os segredos o painel funciona só com a telemetria própria e explica como conectar. Falha na Cloudflare não derruba o painel.
 - Anomalias (`src/shared/ops.ts`): 5xx (perigo a partir de 5%), 429, 10 ou mais 401 em `/auth`, pico de 4× a mediana (mínimo 30), lentidão de 2× nos últimos terços e erros do Worker na Cloudflare.
 - Gestão de contas: busca por nome, e-mail ou nome de pessoa; deslogar de tudo; excluir conta (a pessoa vira ex-participante; não exclui a si mesmo); liberar bloqueios de login.
+
+## Feedback
+
+- Entrada: item "Enviar feedback" no menu ⋮ (dentro de um grupo e na lista de grupos), que abre uma folha com uma caixa de texto. Sem categoria nem campo de e-mail: a conta já identifica a pessoa.
+- Envio: `POST /api/me/feedback {message}` (3 a 2000 caracteres) manda um e-mail de texto simples pelo mesmo SMTP do login, com `Reply-To` da pessoa, para o secret `FEEDBACK_EMAIL` (o repositório é público, então o endereço não fica em arquivo). Sem o secret responde 503 `not_configured`.
+- Abuso: 3 por hora por conta, contado em `feedback_log` (só id, usuário e hora; a mensagem não é guardada). Só conta o envio que deu certo; falha de SMTP responde 503 `mail_failed`. A exclusão de conta apaga o log.

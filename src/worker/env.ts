@@ -9,6 +9,7 @@ export type Env = {
   GOOGLE_CLIENT_ID?: string
   SMTP_USER?: string
   SMTP_PASS?: string
+  FEEDBACK_EMAIL?: string
   SEED_ENABLED?: string
   CF_API_TOKEN?: string
   CF_ACCOUNT_ID?: string

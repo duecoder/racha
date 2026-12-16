@@ -131,6 +131,9 @@ export const LIMITS = {
   otpEmailPerHour: 5,
   otpClientPerHour: 10,
   emailMax: 254,
+  feedbackMin: 3,
+  feedbackMax: 2000,
+  feedbackPerHour: 3,
   sessionTtlSeconds: 90 * 24 * 60 * 60,
   sessionRenewSeconds: 30 * 24 * 60 * 60,
 } as const

@@ -1,5 +1,32 @@
+export type Feedback = {
+  name: string
+  email: string
+  message: string
+  userAgent: string
+}
+
 export type Mailer = {
   sendLoginCode: (to: string, code: string, minutes: number, origin: string) => Promise<void>
+  sendFeedback: (to: string, feedback: Feedback) => Promise<void>
+}
+
+export type FeedbackEmail = { subject: string; text: string }
+
+function oneLine(value: string, max: number): string {
+  return value.replace(/\s+/g, ' ').trim().slice(0, max)
+}
+
+export function feedbackEmail(feedback: Feedback): FeedbackEmail {
+  const name = oneLine(feedback.name, 40)
+  const text = [
+    feedback.message,
+    '',
+    '--',
+    `De: ${name} <${oneLine(feedback.email, 254)}>`,
+    `Navegador: ${oneLine(feedback.userAgent, 200) || 'desconhecido'}`,
+    '',
+  ].join('\n')
+  return { subject: `[Racha] Feedback de ${name}`, text }
 }
 
 export type LoginEmail = { subject: string; text: string; html: string }
