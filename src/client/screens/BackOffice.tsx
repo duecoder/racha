@@ -335,14 +335,21 @@ function CloudflareSection({ data, skip, chartAbove }: { data: OverviewResponse;
 
 function Confirm({ label, onYes, onNo }: { label: string; onYes: () => void; onNo: () => void }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-negative/10 p-3 text-sm">
-      <span className="min-w-0 flex-1 font-medium">{label}</span>
-      <button type="button" className="btn-ghost px-3" onClick={onNo}>
-        Cancelar
-      </button>
-      <button type="button" className="btn-danger px-3" onClick={onYes}>
-        Confirmar
-      </button>
+    <div role="alertdialog" aria-label={label} className="w-full space-y-3 rounded-2xl bg-negative/10 p-4 ring-1 ring-negative/25">
+      <div className="flex items-start gap-3">
+        <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-negative/15 text-negative">
+          <AlertTriangle size={18} aria-hidden="true" />
+        </span>
+        <p className="min-w-0 flex-1 text-[15px] leading-snug font-medium">{label}</p>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" className="btn-soft h-11" onClick={onNo}>
+          Cancelar
+        </button>
+        <button type="button" className="btn h-11 bg-negative-solid text-white hover:bg-negative-solid/90" onClick={onYes}>
+          Confirmar
+        </button>
+      </div>
     </div>
   )
 }
