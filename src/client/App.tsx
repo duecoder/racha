@@ -98,6 +98,12 @@ function Shell() {
   }, [phase, route.path, invite])
 
   useEffect(() => {
+    if (phase !== 'ready') return
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    window.scrollTo(0, 0)
+  }, [phase, account?.onboarded])
+
+  useEffect(() => {
     if (phase === 'ready') selectGroup(wantedGroup)
   }, [phase, wantedGroup, selectGroup])
 

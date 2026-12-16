@@ -23,8 +23,17 @@ const TABS: { path: string; label: string; icon: LucideIcon }[] = [
 
 type Tab = (typeof TABS)[number]
 
-function TabLink({ tab, active, href }: { tab: Tab; active: boolean; href: string }) {
+function TabLink({ tab, active, href, blocked, onBlocked }: { tab: Tab; active: boolean; href: string; blocked: boolean; onBlocked: () => void }) {
   const Icon = tab.icon
+  if (blocked) {
+    return (
+      <button type="button" aria-disabled="true" aria-label={tab.label} title={tab.label} className="flex size-[52px] items-center justify-center opacity-40" onClick={onBlocked}>
+        <span className="inline-flex size-[52px] items-center justify-center rounded-full text-muted">
+          <Icon size={24} strokeWidth={2} />
+        </span>
+      </button>
+    )
+  }
   return (
     <a
       href={href}
@@ -213,7 +222,20 @@ export function Layout({ activeTab, children, global = false }: Props) {
   const lastId = readLastGroup()
   const target = global ? (groups?.find((group) => group.id === lastId) ?? groups?.[0] ?? null) : null
   const tabHref = (path: string) => `#${target ? groupPath(target.id, path) : inGroup(path)}`
-  const newExpense = () => (target ? navigate(groupPath(target.id, '/despesa')) : openSheet('/despesa'))
+  const noGroup = global && groups !== null && groups.length === 0
+  const [hint, setHint] = useState(false)
+  const hintTimer = useRef<number | undefined>(undefined)
+  const showHint = () => {
+    setHint(true)
+    window.clearTimeout(hintTimer.current)
+    hintTimer.current = window.setTimeout(() => setHint(false), 3400)
+  }
+  useEffect(() => () => window.clearTimeout(hintTimer.current), [])
+  const newExpense = () => {
+    if (noGroup) showHint()
+    else if (target) navigate(groupPath(target.id, '/despesa'))
+    else openSheet('/despesa')
+  }
   const expenseBlocked = global ? target?.archived === true : state?.archived === true
   const invite = useInvite()
   const [busy, setBusy] = useState(false)
@@ -243,7 +265,8 @@ export function Layout({ activeTab, children, global = false }: Props) {
         {global ? null : <GroupSwitcher className="mb-4" />}
         <button
           type="button"
-          className="btn-primary mb-4 w-full disabled:cursor-not-allowed disabled:opacity-40"
+          className={`btn-primary mb-4 w-full disabled:cursor-not-allowed disabled:opacity-40 ${noGroup ? 'opacity-40' : ''}`}
+          aria-disabled={noGroup || undefined}
           disabled={expenseBlocked}
           title={expenseBlocked ? 'Grupo arquivado: somente leitura' : undefined}
           onClick={newExpense}
@@ -253,6 +276,19 @@ export function Layout({ activeTab, children, global = false }: Props) {
         <nav aria-label="Principal" className="flex flex-col gap-1">
           {TABS.map(({ path, label, icon: Icon }) => {
             const active = activeTab === path
+            if (noGroup) {
+              return (
+                <button
+                  key={path}
+                  type="button"
+                  aria-disabled="true"
+                  className="flex min-h-12 items-center gap-3 rounded-full px-4 text-left text-[15px] font-semibold text-muted opacity-40"
+                  onClick={showHint}
+                >
+                  <Icon size={20} /> {label}
+                </button>
+              )
+            }
             return (
               <a
                 key={path}
@@ -345,23 +381,32 @@ export function Layout({ activeTab, children, global = false }: Props) {
       >
         <div className="floating-bar pointer-events-auto mx-auto flex w-fit items-center gap-3 rounded-full bg-raised/92 p-2 ring-1 ring-white/10 backdrop-blur-xl">
           {TABS.slice(0, 2).map((tab) => (
-            <TabLink key={tab.path} tab={tab} href={tabHref(tab.path)} active={!global && activeTab === tab.path} />
+            <TabLink key={tab.path} tab={tab} href={tabHref(tab.path)} active={!global && activeTab === tab.path} blocked={noGroup} onBlocked={showHint} />
           ))}
           <div className="flex size-[52px] items-center justify-center">
             <button
               type="button"
               aria-label="Nova despesa"
+              aria-disabled={noGroup || undefined}
               disabled={expenseBlocked}
-              className="inline-flex size-[52px] items-center justify-center rounded-full bg-brand text-on-brand shadow-glow hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none disabled:hover:bg-brand"
+              className={`inline-flex size-[52px] items-center justify-center rounded-full bg-brand text-on-brand shadow-glow hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none disabled:hover:bg-brand ${noGroup ? 'opacity-40 shadow-none' : ''}`}
               onClick={newExpense}
             >
               <Plus size={26} strokeWidth={2.6} />
             </button>
           </div>
-          <TabLink tab={TABS[2]!} href={tabHref(TABS[2]!.path)} active={!global && activeTab === TABS[2]!.path} />
+          <TabLink tab={TABS[2]!} href={tabHref(TABS[2]!.path)} active={!global && activeTab === TABS[2]!.path} blocked={noGroup} onBlocked={showHint} />
           <GroupsTab active={global} />
         </div>
       </nav>
+      {hint ? (
+        <div role="status" className="hint-pop pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+96px)] z-30 flex justify-center px-6 lg:bottom-10 lg:left-64">
+          <div className="relative max-w-xs rounded-2xl bg-overlay px-4 py-3 text-center text-sm leading-snug text-ink ring-1 ring-white/12 shadow-[0_12px_40px_rgba(0,0,0,0.7)]">
+            Crie um grupo ou entre com um convite para usar esta área.
+            <span className="absolute -bottom-1.5 left-1/2 size-3 -translate-x-1/2 rotate-45 bg-overlay ring-1 ring-white/12 [clip-path:polygon(100%_0,100%_100%,0_100%)] lg:hidden" aria-hidden="true" />
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }

@@ -224,6 +224,9 @@
     transform: translateX(100%);
   }
 }
+.hint-pop {
+  animation: toast-in 180ms ease-out;
+}
 @keyframes toast-in {
   from {
     opacity: 0;
@@ -232,6 +235,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .hint-pop,
   .sheet-backdrop,
   .sheet-panel,
   [data-closing] .sheet-backdrop,
