@@ -144,6 +144,7 @@ export function PerfilSheet({ fallback }: { fallback: string }) {
               Salvar
             </button>
           </div>
+          <p className="px-1 text-xs text-muted">Muda o seu nome nos grupos em que você ainda usa o nome da conta. Apelidos que você definiu em um grupo ficam como estão.</p>
         </form>
         <form onSubmit={savePix} className="space-y-2">
           <label htmlFor="profile-pix" className="label">

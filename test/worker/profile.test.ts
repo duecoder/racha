@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { GroupState } from '../../src/shared/contract'
-import { addMember, api, claim, loginAs, memberFor, post, put, resetDb, sha256Hex } from './helpers'
+import { addGroup, addMember, api, claim, loginAs, memberFor, post, put, resetDb, sha256Hex } from './helpers'
 
 beforeEach(resetDb)
 
@@ -31,13 +31,29 @@ describe('profile', () => {
     expect((await put('/me', { name: 'x' }, null)).status).toBe(401)
   })
 
-  it('uses the member name as the account name and renames both together', async () => {
+  it('renames only the groups where the member still has the account name', async () => {
     const ana = await memberFor('ana@example.com', 'Ana')
-    await env.DB.prepare('UPDATE users SET name = ? WHERE id = ?').bind('Ana Google Completa', ana.userId).run()
+    await addGroup('g2')
+    await addGroup('g3')
+    const same = await memberFor('ana@example.com', 'Ana', 'g2')
+    const nick = await memberFor('ana@example.com', 'Aninha', 'g3')
     expect((await me(ana.cookie)).name).toBe('Ana')
+    expect((await put('/me', { name: 'Ana Maria' }, ana.cookie)).status).toBe(200)
+    expect((await me(ana.cookie)).name).toBe('Ana Maria')
+    const rows = await env.DB.prepare('SELECT id, name, name_key FROM members WHERE user_id = ?').bind(ana.userId).all<{ id: string; name: string; name_key: string }>()
+    const byId = new Map(rows.results.map((row) => [row.id, row]))
+    expect(byId.get(ana.id)).toMatchObject({ name: 'Ana Maria', name_key: 'g1:ana maria' })
+    expect(byId.get(same.id)).toMatchObject({ name: 'Ana Maria', name_key: 'g2:ana maria' })
+    expect(byId.get(nick.id)).toMatchObject({ name: 'Aninha', name_key: 'g3:aninha' })
+  })
+
+  it('keeps the account name independent from a member nickname', async () => {
+    const ana = await memberFor('ana@example.com', 'Ana')
+    await env.DB.prepare('UPDATE users SET name = ? WHERE id = ?').bind('Ana Google', ana.userId).run()
+    expect((await me(ana.cookie)).name).toBe('Ana Google')
     expect((await put('/me', { name: 'Aninha' }, ana.cookie)).status).toBe(200)
     expect((await me(ana.cookie)).name).toBe('Aninha')
-    expect((await members(ana.cookie)).find((member) => member.id === ana.id)?.name).toBe('Aninha')
+    expect((await members(ana.cookie)).find((member) => member.id === ana.id)?.name).toBe('Ana')
   })
 
   it('rejects renaming the account to a name already taken', async () => {

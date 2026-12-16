@@ -1,6 +1,6 @@
 import { Check, ChevronsUpDown, Plus, Users } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { groupPath, navigate, openGlobalSheet } from '../router'
+import { groupPath, isTab, navigate, openGlobalSheet, parseGroupRoute, useRoute } from '../router'
 import { useApp } from '../store'
 import { Avatar } from './Avatar'
 import { IconBadge } from './IconBadge'
@@ -12,6 +12,7 @@ type Props = {
 
 export function GroupSwitcher({ className = '' }: Props) {
   const { groups, groupId, state } = useApp()
+  const route = useRoute()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const current = groups?.find((group) => group.id === groupId)
@@ -20,7 +21,9 @@ export function GroupSwitcher({ className = '' }: Props) {
 
   const choose = (id: string) => {
     setOpen(false)
-    if (id !== groupId) navigate(groupPath(id))
+    if (id === groupId) return
+    const inner = parseGroupRoute(route.path)?.inner ?? '/'
+    navigate(groupPath(id, isTab(inner) || inner === '/painel' ? inner : '/'))
   }
 
   return (

@@ -78,7 +78,7 @@ export async function createSession(db: D1Database, userId: string, now: number,
 export async function findSessionUser(db: D1Database, token: string, now: number): Promise<SessionUser | null> {
   return db
     .prepare(
-      `SELECT u.id, u.email, COALESCE((SELECT m.name FROM members m WHERE m.user_id = u.id ORDER BY m.created_at, m.id LIMIT 1), u.name) AS name,
+      `SELECT u.id, u.email, u.name,
               u.avatar, u.pix_key, s.expires_at, (u.google_sub IS NOT NULL AND u.avatar_google IS NOT NULL) AS google_photo
        FROM sessions s JOIN users u ON u.id = s.user_id
        WHERE s.id = ?1 AND s.expires_at > ?2`,
@@ -103,8 +103,10 @@ export async function countUsers(db: D1Database): Promise<number> {
 export async function updateUserName(db: D1Database, userId: string, name: string): Promise<boolean> {
   try {
     await db.batch([
+      db
+        .prepare("UPDATE members SET name = ?1, name_key = CASE WHEN group_id = ?2 THEN ?3 ELSE group_id || ':' || ?3 END WHERE user_id = ?4 AND name = (SELECT name FROM users WHERE id = ?4)")
+        .bind(name, LEGACY_GROUP_ID, nameKey(name), userId),
       db.prepare('UPDATE users SET name = ? WHERE id = ?').bind(name, userId),
-      db.prepare("UPDATE members SET name = ?1, name_key = CASE WHEN group_id = ?2 THEN ?3 ELSE group_id || ':' || ?3 END WHERE user_id = ?4").bind(name, LEGACY_GROUP_ID, nameKey(name), userId),
     ])
     return true
   } catch (error) {
@@ -149,7 +151,7 @@ export type AccountRow = UserRow & { google_photo: number }
 export async function loadAccountRow(db: D1Database, userId: string): Promise<AccountRow | null> {
   return db
     .prepare(
-      `SELECT u.id, u.email, COALESCE((SELECT m.name FROM members m WHERE m.user_id = u.id ORDER BY m.created_at, m.id LIMIT 1), u.name) AS name,
+      `SELECT u.id, u.email, u.name,
               u.avatar, u.pix_key, (u.google_sub IS NOT NULL AND u.avatar_google IS NOT NULL) AS google_photo
        FROM users u WHERE u.id = ?`,
     )
