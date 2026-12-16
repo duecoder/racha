@@ -93,7 +93,7 @@ export function AcertoSheet({ entryId, query, fallback }: Props) {
         </button>
       ) : null}
       <button type="submit" form="payment-form" className="btn-primary flex-1" disabled={!valid || saving}>
-        {saving ? 'Salvando...' : 'Registrar acerto'}
+        {saving ? 'Salvando...' : existing ? 'Salvar' : 'Registrar acerto'}
       </button>
     </div>
   )
