@@ -144,6 +144,7 @@ export function PerfilSheet({ fallback }: { fallback: string }) {
               Salvar
             </button>
           </div>
+          <p className="px-1 text-xs text-muted">Ao salvar, esse nome passa a valer em todos os seus grupos.</p>
         </form>
         <form onSubmit={savePix} className="space-y-2">
           <label htmlFor="profile-pix" className="label">

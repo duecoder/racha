@@ -27,9 +27,14 @@ export function PessoaSheet({ memberId, fallback }: { memberId: string; fallback
         <div className="flex flex-col items-center gap-3 text-center">
           <Avatar name={member.name} src={member.avatar} size={96} online={online.includes(member.id)} />
           {editing ? (
-            <div className="flex w-full">
-              <RenameRow id={member.id} name={member.name} onDone={() => setEditing(false)} />
-            </div>
+            <>
+              <div className="flex w-full">
+                <RenameRow id={member.id} name={member.name} onDone={() => setEditing(false)} />
+              </div>
+              <p className="text-xs text-muted">
+                {mine ? 'Esse apelido vale só neste grupo. Para mudar o nome em todos os seus grupos, use Meu perfil.' : 'Esse nome vale só neste grupo.'}
+              </p>
+            </>
           ) : (
             <div className="flex min-w-0 max-w-full items-center justify-center gap-2">
               <h2 className="min-w-0 truncate text-2xl font-bold">{member.name}</h2>
