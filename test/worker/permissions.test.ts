@@ -50,6 +50,7 @@ describe('entry permissions', () => {
     const { id } = (await (await post('/entries', expense(ana.id, [ana.id, bia.id]), bia.cookie)).json()) as { id: string }
     expect((await put(`/entries/${id}`, expense(ana.id, [ana.id, bia.id], 5000), ana.cookie)).status).toBe(403)
     expect((await put(`/entries/${id}`, expense(ana.id, [ana.id, bia.id], 5000), bia.cookie)).status).toBe(200)
+    expect((await entryOf(ana.cookie, id))?.createdBy).toBe(bia.id)
   })
 
   it('lets admins edit and delete anything', async () => {
