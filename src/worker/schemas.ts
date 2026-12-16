@@ -98,4 +98,6 @@ export const profileSchema = z.object({ name: z.string() })
 
 export const feedbackSchema = z.object({ message: z.string().max(LIMITS.feedbackMax * 2) })
 
+export const onboardingSchema = z.object({ name: z.string(), pixKey: z.string().max(200).nullable().optional() })
+
 export const pixSchema = z.object({ pixKey: z.string().max(200).nullable() })

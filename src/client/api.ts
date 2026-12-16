@@ -90,6 +90,9 @@ export const api = {
   sendFeedback: async (message: string) => {
     await send('POST', '/me/feedback', { message })
   },
+  completeOnboarding: async (name: string, pixKey: string | null) => {
+    await send('POST', '/me/onboarding', { name, pixKey })
+  },
   setMyPix: (pixKey: string | null) => json<{ pixKey: string | null }>('PUT', '/me/pix', { pixKey }),
   setMyAvatar: async (image: string) => {
     await send('PUT', '/me/avatar', { image })

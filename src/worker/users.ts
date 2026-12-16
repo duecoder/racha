@@ -11,7 +11,7 @@ export type UserRow = {
   pix_key?: string | null
 }
 
-export type SessionUser = UserRow & { expires_at: number; google_photo: number }
+export type SessionUser = UserRow & { expires_at: number; google_photo: number; google_linked: number; onboarded_at: string | null }
 
 export type LoginProfile = { email: string; name: string; avatarGoogle: string | null; googleSub: string | null }
 
@@ -79,7 +79,8 @@ export async function findSessionUser(db: D1Database, token: string, now: number
   return db
     .prepare(
       `SELECT u.id, u.email, u.name,
-              u.avatar, u.pix_key, s.expires_at, (u.google_sub IS NOT NULL AND u.avatar_google IS NOT NULL) AS google_photo
+              u.avatar, u.pix_key, s.expires_at, (u.google_sub IS NOT NULL AND u.avatar_google IS NOT NULL) AS google_photo,
+              (u.google_sub IS NOT NULL) AS google_linked, u.onboarded_at
        FROM sessions s JOIN users u ON u.id = s.user_id
        WHERE s.id = ?1 AND s.expires_at > ?2`,
     )
@@ -115,6 +116,10 @@ export async function updateUserName(db: D1Database, userId: string, name: strin
   }
 }
 
+export async function completeOnboarding(db: D1Database, userId: string, pixKey: string | null, nowIso: string): Promise<void> {
+  await db.prepare('UPDATE users SET pix_key = ?, onboarded_at = COALESCE(onboarded_at, ?) WHERE id = ?').bind(pixKey, nowIso, userId).run()
+}
+
 export async function setUserPix(db: D1Database, userId: string, pixKey: string | null): Promise<void> {
   await db.prepare('UPDATE users SET pix_key = ? WHERE id = ?').bind(pixKey, userId).run()
 }
@@ -146,13 +151,14 @@ export async function deleteAccount(db: D1Database, userId: string, email: strin
   ])
 }
 
-export type AccountRow = UserRow & { google_photo: number }
+export type AccountRow = UserRow & { google_photo: number; google_linked: number; onboarded_at: string | null }
 
 export async function loadAccountRow(db: D1Database, userId: string): Promise<AccountRow | null> {
   return db
     .prepare(
       `SELECT u.id, u.email, u.name,
-              u.avatar, u.pix_key, (u.google_sub IS NOT NULL AND u.avatar_google IS NOT NULL) AS google_photo
+              u.avatar, u.pix_key, (u.google_sub IS NOT NULL AND u.avatar_google IS NOT NULL) AS google_photo,
+              (u.google_sub IS NOT NULL) AS google_linked, u.onboarded_at
        FROM users u WHERE u.id = ?`,
     )
     .bind(userId)

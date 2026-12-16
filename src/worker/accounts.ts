@@ -12,7 +12,8 @@ import { HttpError } from './errors'
 import { fetchGooglePhoto, verifyGoogleToken } from './google'
 import { parseAdminEmails } from './permissions'
 import { services } from './services'
-import { avatarSchema, feedbackSchema, googleSchema, otpRequestSchema, otpVerifySchema, pixSchema, profileSchema } from './schemas'
+import { avatarSchema, feedbackSchema, onboardingSchema, googleSchema, otpRequestSchema, otpVerifySchema, pixSchema, profileSchema } from './schemas'
+import { cleanName } from './validate'
 import { authOf, clearSessionCookie, requireAuth, sessionToken, writeSessionCookie } from './session'
 import type { AppEnv } from './session'
 import {
@@ -26,8 +27,9 @@ import {
   setUserPix,
   updateUserName,
   adoptGoogleAvatar,
+  completeOnboarding,
 } from './users'
-import type { UserRow } from './users'
+import type { AccountRow, UserRow } from './users'
 
 function json<T extends ZodType>(schema: T) {
   return zValidator('json', schema, (result) => {
@@ -49,7 +51,9 @@ function pepperOf(c: Context<AppEnv>): string {
   return pepper
 }
 
-function accountFrom(c: Context<AppEnv>, user: { id: string; email: string; name: string; avatar: string | null; pix_key?: string | null; googlePhoto: boolean }): Account {
+type AccountSource = { id: string; email: string; name: string; avatar: string | null; pix_key?: string | null; googlePhoto: boolean; googleLinked: boolean; onboarded: boolean }
+
+function accountFrom(c: Context<AppEnv>, user: AccountSource): Account {
   return {
     id: user.id,
     email: user.email,
@@ -58,7 +62,13 @@ function accountFrom(c: Context<AppEnv>, user: { id: string; email: string; name
     ...(user.pix_key ? { pixKey: user.pix_key } : {}),
     isAdmin: parseAdminEmails(c.env.ADMIN_EMAILS).has(user.email.toLowerCase()),
     googlePhoto: user.googlePhoto,
+    googleLinked: user.googleLinked,
+    onboarded: user.onboarded,
   }
+}
+
+function accountSource(row: AccountRow): AccountSource {
+  return { ...row, googlePhoto: row.google_photo === 1, googleLinked: row.google_linked === 1, onboarded: row.onboarded_at !== null }
 }
 
 function googleClientId(c: Context<AppEnv>): string | null {
@@ -71,7 +81,7 @@ async function startSession(c: Context<AppEnv>, user: UserRow) {
   writeSessionCookie(c, token)
   const row = await loadAccountRow(c.env.DB, user.id)
   const body: MeResponse = {
-    user: row ? accountFrom(c, { ...row, googlePhoto: row.google_photo === 1 }) : null,
+    user: row ? accountFrom(c, accountSource(row)) : null,
     googleClientId: googleClientId(c),
   }
   return c.json(body)
@@ -206,6 +216,20 @@ meRoutes.put('/', json(profileSchema), async (c) => {
     throw new HttpError(409, 'duplicate_name', 'Já existe uma pessoa com esse nome')
   }
   return c.json({ name })
+})
+
+meRoutes.post('/onboarding', json(onboardingSchema), async (c) => {
+  const auth = authOf(c)
+  const body = c.req.valid('json')
+  const name = cleanName(body.name)
+  const raw = body.pixKey?.trim() ?? ''
+  const pix = raw === '' ? null : normalizePixKey(raw)
+  if (raw !== '' && !pix) throw new HttpError(422, 'invalid_pix', 'Chave Pix inválida. Use CPF, CNPJ, celular, e-mail ou chave aleatória')
+  if (!(await updateUserName(c.env.DB, auth.userId, name))) {
+    throw new HttpError(409, 'duplicate_name', 'Já existe uma pessoa com esse nome')
+  }
+  await completeOnboarding(c.env.DB, auth.userId, pix?.key ?? null, new Date().toISOString())
+  return c.body(null, 204)
 })
 
 meRoutes.put('/pix', json(pixSchema), async (c) => {
