@@ -32,24 +32,25 @@ describe('search', () => {
     expect(normalizeText('  PÃO Açúcar ')).toBe('pao acucar')
   })
 
-  it.each(['pao', 'ACUCAR', 'ana', 'bruno', 'catia', 'mercado', 'cerveja', '45,90', '45.90', '4590', '12,00', 'pao ana'])('matches expense by %s', (query) => {
+  it.each(['pao', 'ACUCAR', 'bruno', '45,90', '45.90', '4590', 'pao bruno'])('matches expense by %s', (query) => {
     expect(matchesQuery(text(expense), query)).toBe(true)
   })
 
-  it.each(['pizza', '99,99', 'pao pizza'])('does not match %s', (query) => {
+  it.each(['ana', 'catia', 'mercado', 'cerveja', 'pizza', '99,99', 'pao pizza'])('does not match %s', (query) => {
     expect(matchesQuery(text(expense), query)).toBe(false)
   })
 
-  it('matches payments by parties and label', () => {
-    expect(matchesQuery(text(payment), 'acerto bruno')).toBe(true)
+  it('matches payments by amount and who added them', () => {
+    expect(matchesQuery(text({ ...payment, createdBy: 'c' }), 'catia')).toBe(true)
     expect(matchesQuery(text(payment), '10')).toBe(true)
+    expect(matchesQuery(text({ ...payment, createdBy: 'c' }), 'bruno')).toBe(false)
   })
 
   it('matches only at the start of words', () => {
-    expect(matchesQuery(text(expense), 'm')).toBe(true)
-    expect(matchesQuery(text(payment), 'm')).toBe(false)
+    expect(matchesQuery(text(expense), 'm')).toBe(false)
+    expect(matchesQuery(text(expense), 'p')).toBe(true)
+    expect(matchesQuery(text(expense), 'a')).toBe(true)
     expect(matchesQuery(text(expense), 'ucar')).toBe(false)
-    expect(matchesQuery(text(expense), 'ercado')).toBe(false)
   })
 
   it('treats an empty query as match all', () => {

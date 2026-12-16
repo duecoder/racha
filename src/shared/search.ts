@@ -1,4 +1,3 @@
-import { categoryLabel } from './categories'
 import type { Entry } from './contract'
 import { formatBRL } from './money'
 
@@ -21,16 +20,9 @@ function amountTerms(cents: number): string[] {
 }
 
 export function entrySearchText(entry: Entry, names: (id: string) => string): string {
-  const parts: string[] = [entry.date, ...amountTerms(entry.amount)]
+  const parts: string[] = [...amountTerms(entry.amount)]
   if (entry.createdBy) parts.push(names(entry.createdBy))
-  if (entry.kind === 'payment') {
-    parts.push('acerto', 'pagamento', names(entry.from), names(entry.to))
-  } else {
-    parts.push(entry.description, names(entry.paidBy))
-    if (entry.category) parts.push(categoryLabel(entry.category))
-    for (const share of entry.shares) parts.push(names(share.memberId))
-    for (const item of entry.items ?? []) parts.push(item.name, ...amountTerms(item.amount))
-  }
+  if (entry.kind === 'expense') parts.push(entry.description)
   return ` ${wordsOf(parts.filter(Boolean).join(' '))} `
 }
 
