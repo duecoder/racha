@@ -10,14 +10,18 @@ export function normalizeText(value: string): string {
     .trim()
 }
 
+function wordsOf(value: string): string {
+  return normalizeText(value).replace(/[^\p{L}\p{N},.]+/gu, ' ')
+}
+
 function amountTerms(cents: number): string[] {
   const reais = Math.floor(cents / 100)
   const rest = String(cents % 100).padStart(2, '0')
   return [formatBRL(cents).replace(/[^\d,.]/g, ''), `${reais},${rest}`, `${reais}.${rest}`, cents % 100 === 0 ? String(reais) : '', String(cents)]
 }
 
-export function entrySearchText(entry: Entry, names: (id: string) => string, dateLabel: string): string {
-  const parts: string[] = [dateLabel, entry.date, ...amountTerms(entry.amount)]
+export function entrySearchText(entry: Entry, names: (id: string) => string): string {
+  const parts: string[] = [entry.date, ...amountTerms(entry.amount)]
   if (entry.createdBy) parts.push(names(entry.createdBy))
   if (entry.kind === 'payment') {
     parts.push('acerto', 'pagamento', names(entry.from), names(entry.to))
@@ -27,10 +31,10 @@ export function entrySearchText(entry: Entry, names: (id: string) => string, dat
     for (const share of entry.shares) parts.push(names(share.memberId))
     for (const item of entry.items ?? []) parts.push(item.name, ...amountTerms(item.amount))
   }
-  return normalizeText(parts.filter(Boolean).join(' | '))
+  return ` ${wordsOf(parts.filter(Boolean).join(' '))} `
 }
 
 export function matchesQuery(haystack: string, query: string): boolean {
-  const tokens = normalizeText(query).split(/\s+/).filter(Boolean)
-  return tokens.every((token) => haystack.includes(token))
+  const tokens = wordsOf(query).split(' ').filter(Boolean)
+  return tokens.every((token) => haystack.includes(` ${token}`))
 }

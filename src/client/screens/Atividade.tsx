@@ -1,7 +1,7 @@
 import { Search, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { entrySearchText, matchesQuery } from '../../shared/search'
-import { dayLabel, monthLabel } from '../format'
+import { monthLabel } from '../format'
 import type { Entry } from '../../shared/contract'
 import { ActivityItem } from '../components/ActivityItem'
 import { ListSkeleton } from '../components/Skeleton'
@@ -16,7 +16,7 @@ export function Atividade() {
   const names = useMemo(() => (state ? makeNames(state) : null), [state])
   const index = useMemo(() => {
     if (!state || !names) return []
-    return state.entries.map((entry) => ({ entry, text: entrySearchText(entry, names, `${dayLabel(entry.date)} ${monthLabel(entry.date)}`) }))
+    return state.entries.map((entry) => ({ entry, text: entrySearchText(entry, names) }))
   }, [state, names])
 
   if (!state || !names) return <ListSkeleton />

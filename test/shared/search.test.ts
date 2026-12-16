@@ -25,7 +25,7 @@ const expense: Entry = {
 
 const payment: Entry = { id: 'p1', kind: 'payment', amount: 1000, from: 'b', to: 'a', date: '2026-12-11', createdAt: '', updatedAt: '' }
 
-const text = (entry: Entry) => entrySearchText(entry, names, 'dez')
+const text = (entry: Entry) => entrySearchText(entry, names)
 
 describe('search', () => {
   it('normalizes accents and case', () => {
@@ -43,6 +43,13 @@ describe('search', () => {
   it('matches payments by parties and label', () => {
     expect(matchesQuery(text(payment), 'acerto bruno')).toBe(true)
     expect(matchesQuery(text(payment), '10')).toBe(true)
+  })
+
+  it('matches only at the start of words', () => {
+    expect(matchesQuery(text(expense), 'm')).toBe(true)
+    expect(matchesQuery(text(payment), 'm')).toBe(false)
+    expect(matchesQuery(text(expense), 'ucar')).toBe(false)
+    expect(matchesQuery(text(expense), 'ercado')).toBe(false)
   })
 
   it('treats an empty query as match all', () => {
