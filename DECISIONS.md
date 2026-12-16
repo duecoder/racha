@@ -111,4 +111,12 @@
 ## Grupo arquivado e exclusão de grupo
 
 - Nova despesa: em grupo arquivado o botão central e o da barra lateral continuam visíveis, só desabilitados (opacidade reduzida, sem ação). Na lista de grupos o botão considera o grupo para o qual ele abriria (o último aberto) e também fica desabilitado se esse estiver arquivado.
-- Exclusão de grupo: só pelo back-office (`DELETE /api/backoffice/groups/:id`, admin do app). Apaga lançamentos, itens, partes, comprovantes, pessoas, convites e o grupo; as contas das pessoas ficam. Não há exclusão pelo dono no app por ora.
+- Exclusão de grupo: só pelo back-office (`DELETE /api/backoffice/groups/:id`, admin do app); o dono não exclui pelo app por ora. É exclusão lógica (migration `0016`, `groups.deleted_at`): o grupo some para todos (404 nas rotas, fora da lista, dos convites, do limite de 20 grupos, das contagens e do export), mas pessoas, lançamentos e comprovantes ficam no banco. `POST /api/backoffice/groups/:id/restore` desfaz, e o back-office mostra grupos excluídos com "Restaurar grupo".
+- Exclusão de lançamento também é lógica (`entries.deleted_at`): some de estado, saldos, atividade, edição e comprovante, mas a linha, as partes e os itens ficam. Pessoa com lançamento apagado continua sem poder ser removida do grupo.
+- Continuam exclusões de verdade: a conta (LGPD: e-mail, foto e nome precisam sair), sessões, códigos de login e as rotas de seed do dev.
+
+## Onboarding e cabeçalhos de segurança
+
+- Onboarding: toda conta nova passa por uma tela antes de qualquer outra (inclusive convite) pedindo o nome (obrigatório) e a chave Pix (opcional, pode ficar para Meu perfil). `POST /api/me/onboarding {name, pixKey?}` grava nome e Pix e marca `users.onboarded_at` (migration `0017`, que marca como já concluído quem existia). O nome vem preenchido só quando a conta é do Google; no login por e-mail o campo começa vazio, em vez de inferir do e-mail. A trava é só na interface: a API não bloqueia contas sem onboarding.
+- Cabeçalhos (`public/_headers`): `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, HSTS e um CSP completo em modo só-relatório (login do Google, OCR com wasm e workers). Promover o CSP para valer exige testar o login do Google e o OCR no dev com o console aberto.
+- `test/worker/security.test.ts` percorre todas as rotas registradas: sem sessão tudo protegido responde 401, quem não é membro recebe 404 em toda rota de grupo e no back-office, e mutação sem `X-Requested-With` ou com outra origem leva 403. Rota nova sem middleware reprova o teste.

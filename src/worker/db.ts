@@ -56,13 +56,13 @@ export async function countMembers(db: D1Database, groupId: string): Promise<num
 }
 
 export async function countEntries(db: D1Database, groupId: string): Promise<number> {
-  const row = await db.prepare('SELECT COUNT(*) AS n FROM entries WHERE group_id = ?').bind(groupId).first<{ n: number }>()
+  const row = await db.prepare('SELECT COUNT(*) AS n FROM entries WHERE group_id = ? AND deleted_at IS NULL').bind(groupId).first<{ n: number }>()
   return row?.n ?? 0
 }
 
 export async function countTotals(db: D1Database): Promise<{ groups: number; members: number; entries: number }> {
   const row = await db
-    .prepare('SELECT (SELECT COUNT(*) FROM groups) AS groups, (SELECT COUNT(*) FROM members) AS members, (SELECT COUNT(*) FROM entries) AS entries')
+    .prepare('SELECT (SELECT COUNT(*) FROM groups WHERE deleted_at IS NULL) AS groups, (SELECT COUNT(*) FROM members) AS members, (SELECT COUNT(*) FROM entries WHERE deleted_at IS NULL) AS entries')
     .first<{ groups: number; members: number; entries: number }>()
   return { groups: row?.groups ?? 0, members: row?.members ?? 0, entries: row?.entries ?? 0 }
 }
@@ -101,7 +101,7 @@ export async function touchPresence(db: D1Database, groupId: string, memberId: s
 
 export async function findEntryOwnership(db: D1Database, groupId: string, id: string): Promise<(EntryOwnership & { created_at: string }) | null> {
   return db
-    .prepare('SELECT kind, created_by_user, paid_by, from_id, created_at FROM entries WHERE id = ? AND group_id = ?')
+    .prepare('SELECT kind, created_by_user, paid_by, from_id, created_at FROM entries WHERE id = ? AND group_id = ? AND deleted_at IS NULL')
     .bind(id, groupId)
     .first<EntryOwnership & { created_at: string }>()
 }
@@ -122,7 +122,7 @@ export async function saveReceipt(db: D1Database, entryId: string, image: string
 
 export async function findReceipt(db: D1Database, groupId: string, entryId: string): Promise<string | null> {
   const row = await db
-    .prepare('SELECT r.image FROM entry_receipts r JOIN entries e ON e.id = r.entry_id WHERE r.entry_id = ? AND e.group_id = ?')
+    .prepare('SELECT r.image FROM entry_receipts r JOIN entries e ON e.id = r.entry_id WHERE r.entry_id = ? AND e.group_id = ? AND e.deleted_at IS NULL')
     .bind(entryId, groupId)
     .first<{ image: string }>()
   return row?.image ?? null
@@ -209,21 +209,19 @@ export async function replaceEntry(db: D1Database, groupId: string, entry: Entry
   const update = db
     .prepare(
       `UPDATE entries SET kind = ?, description = ?, amount = ?, paid_by = ?, from_id = ?, to_id = ?,
-       split_mode = ?, date = ?, service_fee = ?, discount = ?, category = ?, updated_at = ? WHERE id = ? AND group_id = ?`,
+       split_mode = ?, date = ?, service_fee = ?, discount = ?, category = ?, updated_at = ? WHERE id = ? AND group_id = ? AND deleted_at IS NULL`,
     )
     .bind(entry.kind, ...entryValues(entry), entry.updatedAt, entry.id, groupId)
   const clear = db.prepare('DELETE FROM entry_shares WHERE entry_id = ?').bind(entry.id)
   await db.batch([update, clear, ...clearItemStatements(db, entry.id), ...shareStatements(db, entry), ...itemStatements(db, entry)])
 }
 
-export async function deleteEntry(db: D1Database, groupId: string, id: string): Promise<boolean> {
-  const results = await db.batch([
-    ...clearItemStatements(db, id),
-    db.prepare('DELETE FROM entry_receipts WHERE entry_id = ?').bind(id),
-    db.prepare('DELETE FROM entry_shares WHERE entry_id = ?').bind(id),
-    db.prepare('DELETE FROM entries WHERE id = ? AND group_id = ?').bind(id, groupId),
-  ])
-  return (results[results.length - 1]?.meta.changes ?? 0) > 0
+export async function deleteEntry(db: D1Database, groupId: string, id: string, nowIso: string): Promise<boolean> {
+  const result = await db
+    .prepare('UPDATE entries SET deleted_at = ? WHERE id = ? AND group_id = ? AND deleted_at IS NULL')
+    .bind(nowIso, id, groupId)
+    .run()
+  return result.meta.changes > 0
 }
 
 export async function loadAll(db: D1Database, groupId: string, viewer?: Viewer): Promise<{ members: Member[]; entries: Entry[] }> {
@@ -234,17 +232,17 @@ export async function loadAll(db: D1Database, groupId: string, viewer?: Viewer):
     ).bind(groupId),
     db.prepare(
       `SELECT entries.*, EXISTS(SELECT 1 FROM entry_receipts r WHERE r.entry_id = entries.id) AS has_receipt
-       FROM entries WHERE group_id = ? ORDER BY date DESC, created_at DESC, id DESC`,
+       FROM entries WHERE group_id = ? AND deleted_at IS NULL ORDER BY date DESC, created_at DESC, id DESC`,
     ).bind(groupId),
     db.prepare(
-      'SELECT s.entry_id, s.member_id, s.amount, s.weight FROM entry_shares s JOIN entries e ON e.id = s.entry_id WHERE e.group_id = ? ORDER BY s.member_id',
+      'SELECT s.entry_id, s.member_id, s.amount, s.weight FROM entry_shares s JOIN entries e ON e.id = s.entry_id WHERE e.group_id = ? AND e.deleted_at IS NULL ORDER BY s.member_id',
     ).bind(groupId),
     db.prepare(
-      'SELECT i.id, i.entry_id, i.name, i.amount FROM entry_items i JOIN entries e ON e.id = i.entry_id WHERE e.group_id = ? ORDER BY i.entry_id, i.position',
+      'SELECT i.id, i.entry_id, i.name, i.amount FROM entry_items i JOIN entries e ON e.id = i.entry_id WHERE e.group_id = ? AND e.deleted_at IS NULL ORDER BY i.entry_id, i.position',
     ).bind(groupId),
     db.prepare(
       `SELECT s.item_id, s.member_id FROM entry_item_shares s JOIN entry_items i ON i.id = s.item_id JOIN entries e ON e.id = i.entry_id
-       WHERE e.group_id = ? ORDER BY s.member_id`,
+       WHERE e.group_id = ? AND e.deleted_at IS NULL ORDER BY s.member_id`,
     ).bind(groupId),
   ])
 

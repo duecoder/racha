@@ -71,6 +71,9 @@ export const backoffice = {
   deleteGroup: async (id: string) => {
     await send('DELETE', `/backoffice/groups/${encodeURIComponent(id)}`)
   },
+  restoreGroup: async (id: string) => {
+    await send('POST', `/backoffice/groups/${encodeURIComponent(id)}/restore`, {})
+  },
   locks: () => json<{ clients: AdminLock[] }>('GET', '/backoffice/locks'),
   releaseLocks: () => json<{ released: number }>('DELETE', '/backoffice/locks'),
 }
@@ -86,6 +89,9 @@ export const api = {
   updateProfile: (name: string) => json<{ name: string }>('PUT', '/me', { name }),
   sendFeedback: async (message: string) => {
     await send('POST', '/me/feedback', { message })
+  },
+  completeOnboarding: async (name: string, pixKey: string | null) => {
+    await send('POST', '/me/onboarding', { name, pixKey })
   },
   setMyPix: (pixKey: string | null) => json<{ pixKey: string | null }>('PUT', '/me/pix', { pixKey }),
   setMyAvatar: async (image: string) => {

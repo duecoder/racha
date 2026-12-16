@@ -7,7 +7,7 @@ import type { RangeId } from '../shared/ops'
 import { listAttempts, releaseAttempts } from './attempts'
 import { cloudflareConfigured, fetchD1Series, fetchD1Size, fetchWorkerSeries } from './cloudflare'
 import { HttpError } from './errors'
-import { deleteGroup, findGroup } from './groups'
+import { deleteGroup, restoreGroup } from './groups'
 import { parseAdminEmails } from './permissions'
 import { authOf } from './session'
 import type { AppEnv } from './session'
@@ -52,9 +52,9 @@ backoffice.get('/overview', async (c) => {
       : Promise.resolve(null),
     Promise.all([
       count(db, 'SELECT COUNT(*) AS n FROM users'),
-      count(db, 'SELECT COUNT(*) AS n FROM groups'),
+      count(db, 'SELECT COUNT(*) AS n FROM groups WHERE deleted_at IS NULL'),
       count(db, 'SELECT COUNT(*) AS n FROM members'),
-      count(db, 'SELECT COUNT(*) AS n FROM entries'),
+      count(db, 'SELECT COUNT(*) AS n FROM entries WHERE deleted_at IS NULL'),
       count(db, 'SELECT COUNT(DISTINCT user_id) AS n FROM sessions WHERE expires_at > ?', now),
       count(db, 'SELECT COUNT(DISTINCT user_id) AS n FROM sessions WHERE created_at > ?', now - 86400),
       listAttempts(db, now),
@@ -106,7 +106,7 @@ backoffice.get('/users', async (c) => {
       `SELECT u.id, u.email, u.name, u.created_at, (u.google_sub IS NOT NULL) AS google,
         (SELECT MAX(created_at) FROM sessions WHERE user_id = u.id) AS last,
         (SELECT COUNT(*) FROM sessions WHERE user_id = u.id AND expires_at > ?1) AS sessions,
-        (SELECT COUNT(*) FROM entries WHERE created_by_user = u.id) AS entries
+        (SELECT COUNT(*) FROM entries WHERE created_by_user = u.id AND deleted_at IS NULL) AS entries
        FROM users u
        WHERE ?2 = '' OR u.email LIKE ?3 ESCAPE '\\' OR u.name LIKE ?3 ESCAPE '\\'
           OR EXISTS (SELECT 1 FROM members m WHERE m.user_id = u.id AND m.name LIKE ?3 ESCAPE '\\')
@@ -120,7 +120,7 @@ backoffice.get('/users', async (c) => {
     const { results: rows } = await db
       .prepare(
         `SELECT m.user_id, g.id, g.name, m.role FROM members m JOIN groups g ON g.id = m.group_id
-         WHERE m.user_id IN (${ids.map(() => '?').join(',')}) ORDER BY g.created_at, g.id`,
+         WHERE g.deleted_at IS NULL AND m.user_id IN (${ids.map(() => '?').join(',')}) ORDER BY g.created_at, g.id`,
       )
       .bind(...ids)
       .all<{ user_id: string; id: string; name: string; role: 'owner' | 'member' }>()
@@ -161,14 +161,14 @@ backoffice.get('/groups', async (c) => {
   const [groups, members] = await Promise.all([
     db
       .prepare(
-        `SELECT g.id, g.name, g.created_at, g.archived_at, (SELECT COUNT(*) FROM entries WHERE group_id = g.id) AS entries
+        `SELECT g.id, g.name, g.created_at, g.archived_at, g.deleted_at, (SELECT COUNT(*) FROM entries WHERE group_id = g.id AND deleted_at IS NULL) AS entries
          FROM groups g ORDER BY g.created_at, g.id`,
       )
-      .all<{ id: string; name: string; created_at: string; archived_at: string | null; entries: number }>(),
+      .all<{ id: string; name: string; created_at: string; archived_at: string | null; deleted_at: string | null; entries: number }>(),
     db
       .prepare(
         `SELECT m.id, m.group_id, m.name, m.role, u.email,
-          (SELECT COUNT(*) FROM entries e WHERE e.group_id = m.group_id AND (e.paid_by = m.id OR e.from_id = m.id)) AS entries
+          (SELECT COUNT(*) FROM entries e WHERE e.group_id = m.group_id AND e.deleted_at IS NULL AND (e.paid_by = m.id OR e.from_id = m.id)) AS entries
          FROM members m LEFT JOIN users u ON u.id = m.user_id ORDER BY m.created_at, m.id`,
       )
       .all<{ id: string; group_id: string; name: string; role: 'owner' | 'member'; email: string | null; entries: number }>(),
@@ -177,6 +177,7 @@ backoffice.get('/groups', async (c) => {
     id: group.id,
     name: group.name,
     archived: group.archived_at !== null,
+    deleted: group.deleted_at !== null,
     createdAt: group.created_at,
     entries: group.entries,
     members: members.results
@@ -187,9 +188,13 @@ backoffice.get('/groups', async (c) => {
 })
 
 backoffice.delete('/groups/:id', async (c) => {
-  const id = c.req.param('id')
-  if (!(await findGroup(c.env.DB, id))) throw new HttpError(404, 'not_found', 'Grupo não encontrado')
-  return c.json(await deleteGroup(c.env.DB, id))
+  if (!(await deleteGroup(c.env.DB, c.req.param('id'), new Date().toISOString()))) throw new HttpError(404, 'not_found', 'Grupo não encontrado')
+  return c.body(null, 204)
+})
+
+backoffice.post('/groups/:id/restore', async (c) => {
+  if (!(await restoreGroup(c.env.DB, c.req.param('id')))) throw new HttpError(404, 'not_found', 'Grupo excluído não encontrado')
+  return c.body(null, 204)
 })
 
 backoffice.get('/locks', async (c) => c.json({ clients: await listAttempts(c.env.DB, Math.floor(Date.now() / 1000)) }))

@@ -11,7 +11,7 @@ Um Cloudflare Worker (Hono + zod) serve o front (Workers Static Assets) e a API 
 - `src/shared`: domínio puro (dinheiro, divisão igual/valores/pesos, saldos, simplificação de dívidas). Sem dependências de runtime.
 - `src/worker`: API (`index.ts`, `groupApi.ts`, `data.ts`, `groups.ts`, `accounts.ts`, `users.ts`, `session.ts`, `auth.ts`, `db.ts`, `entries.ts`, `schemas.ts`, `state.ts`, `errors.ts`). SQL direto via binding `env.DB`, sem ORM.
 - `src/client`: React 19 + Tailwind v4 + lucide-react. Roteamento por hash. Sem biblioteca de componentes (Select, DatePicker, Sheet, Popover são próprios).
-- `migrations/`: SQL do D1 (`0001_init` a `0015_feedback`). Só mudanças aditivas.
+- `migrations/`: SQL do D1 (`0001_init` a `0017_onboarding`). Só mudanças aditivas.
 - `test/shared` (vitest, node) e `test/worker` (`@cloudflare/vitest-pool-workers` com D1 local).
 - `DECISIONS.md`: decisões tomadas. Leia antes de mudar comportamento.
 

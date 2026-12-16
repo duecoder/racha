@@ -12,6 +12,7 @@ import { ConviteScreen } from './screens/Convite'
 import { GrupoSheet } from './screens/GrupoSheet'
 import { GruposHome } from './screens/GruposHome'
 import { NovoGrupoSheet } from './screens/NovoGrupoSheet'
+import { Onboarding } from './screens/Onboarding'
 import { FeedbackSheet } from './screens/FeedbackSheet'
 import { PerfilSheet } from './screens/PerfilSheet'
 import { PessoaSheet } from './screens/PessoaSheet'
@@ -84,7 +85,7 @@ function Main({ groupId, inner }: { groupId: string; inner: string }) {
 }
 
 function Shell() {
-  const { phase, state, groups, groupId, selectGroup } = useApp()
+  const { phase, state, groups, groupId, selectGroup, account } = useApp()
   const route = useRoute()
   const entered = useRef(false)
   const groupRoute = parseGroupRoute(route.path)
@@ -115,6 +116,7 @@ function Shell() {
   if (phase === 'boot') return <Splash />
   if (phase === 'offline') return <Offline />
   if (phase === 'anonymous') return <Entrar invite={invite !== null} />
+  if (account && !account.onboarded) return <Onboarding />
   if (invite) return <ConviteScreen key={invite} token={invite} />
   if (route.path === '/admin') return <BackOffice />
   if (groupRoute) {

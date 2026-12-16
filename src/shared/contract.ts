@@ -146,6 +146,8 @@ export type Account = {
   pixKey?: string
   isAdmin: boolean
   googlePhoto: boolean
+  googleLinked: boolean
+  onboarded: boolean
 }
 
 export type OpsTotals = { users: number; groups: number; people: number; entries: number; activeSessions: number; logins24h: number; lockedClients: number }
@@ -188,6 +190,7 @@ export type AdminGroup = {
   id: string
   name: string
   archived: boolean
+  deleted: boolean
   createdAt: string
   entries: number
   members: { id: string; name: string; role: 'owner' | 'member'; email?: string; claimed: boolean; entries: number }[]

@@ -147,29 +147,33 @@ describe('accounts and groups', () => {
     expect(group.members.find((member) => member.name === 'Sem Conta')).toMatchObject({ claimed: false })
   })
 
-  it('deletes a whole group with its people and entries, admin only', async () => {
+  it('soft deletes a group, hides it everywhere and restores it, admin only', async () => {
     const admin = await loginAs(ADMIN_EMAIL, 'Admin')
     const plain = await loginAs('plain@example.com', 'Plain')
     const ana = await memberFor('ana@example.com', 'Ana', 'g1', 'owner')
     await addGroup('g2')
-    const other = await memberFor('bia@example.com', 'Bia', 'g2', 'owner')
+    await memberFor('bia@example.com', 'Bia', 'g2', 'owner')
     await env.DB.prepare("INSERT INTO entries (id, kind, description, amount, paid_by, date, created_at, updated_at, group_id, split_mode) VALUES ('e1', 'expense', 'Pizza', 1000, ?, '2026-01-01', 'x', 'x', 'g1', 'equal')").bind(ana.id).run()
     await env.DB.prepare("INSERT INTO entry_shares (entry_id, member_id, amount) VALUES ('e1', ?, 1000)").bind(ana.id).run()
-    await env.DB.prepare("INSERT INTO group_invites (id, group_id, token_hash, created_at) VALUES ('i1', 'g1', 'h', 'x')").run()
     expect((await api('/backoffice/groups/g1', { method: 'DELETE' }, plain.cookie)).status).toBe(404)
     expect((await api('/backoffice/groups/nao-existe', { method: 'DELETE' }, admin.cookie)).status).toBe(404)
-    const res = await api('/backoffice/groups/g1', { method: 'DELETE' }, admin.cookie)
-    expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ members: 1, entries: 1 })
+    expect((await api('/backoffice/groups/g1', { method: 'DELETE' }, admin.cookie)).status).toBe(204)
+    expect((await api('/backoffice/groups/g1', { method: 'DELETE' }, admin.cookie)).status).toBe(404)
     const count = async (table: string, where: string) => (await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ${where}`).first<{ n: number }>())!.n
-    expect(await count('groups', "id = 'g1'")).toBe(0)
-    expect(await count('members', "group_id = 'g1'")).toBe(0)
-    expect(await count('entries', "group_id = 'g1'")).toBe(0)
-    expect(await count('entry_shares', "entry_id = 'e1'")).toBe(0)
-    expect(await count('group_invites', "group_id = 'g1'")).toBe(0)
-    expect(await count('groups', "id = 'g2'")).toBe(1)
-    expect(await count('members', `id = '${other.id}'`)).toBe(1)
-    expect(await count('users', `id = '${ana.userId}'`)).toBe(1)
+    expect(await count('groups', "id = 'g1' AND deleted_at IS NOT NULL")).toBe(1)
+    expect(await count('members', "group_id = 'g1'")).toBe(1)
+    expect(await count('entries', "group_id = 'g1'")).toBe(1)
+    expect(await count('entry_shares', "entry_id = 'e1'")).toBe(1)
+    expect((await api('/state', {}, ana.cookie)).status).toBe(404)
+    const mine = (await (await api('/groups', {}, ana.cookie)).json()) as { groups: { id: string }[] }
+    expect(mine.groups.find((group) => group.id === 'g1')).toBeUndefined()
+    const listed = (await (await api('/backoffice/groups', {}, admin.cookie)).json()) as { groups: AdminGroup[] }
+    expect(listed.groups.find((group) => group.id === 'g1')).toMatchObject({ deleted: true, entries: 1 })
+    expect((await post('/backoffice/groups/g1/restore', {}, plain.cookie)).status).toBe(404)
+    expect((await post('/backoffice/groups/g2/restore', {}, admin.cookie)).status).toBe(404)
+    expect((await post('/backoffice/groups/g1/restore', {}, admin.cookie)).status).toBe(204)
+    expect((await api('/state', {}, ana.cookie)).status).toBe(200)
+    expect(await count('groups', "id = 'g2' AND deleted_at IS NULL")).toBe(1)
   })
 
   it('lists and clears login locks', async () => {

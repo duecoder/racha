@@ -8,7 +8,7 @@ beforeEach(resetDb)
 const PIXEL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBD'
 const OTHER = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBE'
 
-type Me = { user: { name: string; avatar?: string; pixKey?: string; googlePhoto: boolean } }
+type Me = { user: { name: string; avatar?: string; pixKey?: string; googlePhoto: boolean; googleLinked: boolean; onboarded: boolean } }
 
 async function me(cookie: string): Promise<Me['user']> {
   return ((await (await api('/auth/me', {}, cookie)).json()) as Me).user
@@ -54,6 +54,27 @@ describe('profile', () => {
     expect((await put('/me', { name: 'Aninha' }, ana.cookie)).status).toBe(200)
     expect((await me(ana.cookie)).name).toBe('Aninha')
     expect((await members(ana.cookie)).find((member) => member.id === ana.id)?.name).toBe('Ana')
+  })
+
+  it('flags new accounts as not onboarded until they send name and optional pix', async () => {
+    const ana = await loginAs('ana@example.com', 'Anaemail')
+    expect((await me(ana.cookie)).onboarded).toBe(false)
+    expect((await me(ana.cookie)).googleLinked).toBe(false)
+    expect((await post('/me/onboarding', { name: '   ' }, ana.cookie)).status).toBe(422)
+    expect((await post('/me/onboarding', { name: 'Ana Souza', pixKey: 'lixo' }, ana.cookie)).status).toBe(422)
+    expect((await post('/me/onboarding', { name: 'Ana Souza' }, null)).status).toBe(401)
+    expect((await me(ana.cookie)).onboarded).toBe(false)
+    expect((await post('/me/onboarding', { name: '  Ana   Souza ', pixKey: '529.982.247-25' }, ana.cookie)).status).toBe(204)
+    const after = await me(ana.cookie)
+    expect(after).toMatchObject({ name: 'Ana Souza', onboarded: true, pixKey: '52998224725' })
+  })
+
+  it('accepts onboarding without a pix key and is safe to repeat', async () => {
+    const bia = await loginAs('bia@example.com', 'Biaemail')
+    expect((await post('/me/onboarding', { name: 'Bia', pixKey: null }, bia.cookie)).status).toBe(204)
+    expect((await post('/me/onboarding', { name: 'Bia Lima', pixKey: '' }, bia.cookie)).status).toBe(204)
+    expect(await me(bia.cookie)).toMatchObject({ name: 'Bia Lima', onboarded: true })
+    expect((await me(bia.cookie)).pixKey).toBeUndefined()
   })
 
   it('rejects renaming the account to a name already taken', async () => {
