@@ -1,4 +1,4 @@
-import { ChevronRight, Link2, Plus, Users } from 'lucide-react'
+import { Archive, ChevronRight, Link2, Plus, Users } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { formatBRL } from '../../shared/money'
@@ -88,15 +88,20 @@ export function GruposHome() {
                   className="card flex min-h-[84px] w-full items-center gap-3.5 px-5 py-4 text-left hover:bg-ink/4"
                   onClick={() => navigate(groupPath(group.id))}
                 >
-                  {group.avatar ? (
-                    <Avatar name={group.name} src={group.avatar} size={48} />
-                  ) : (
-                    <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-raised text-lg font-bold text-brand">
-                      {group.name.trim().charAt(0).toUpperCase() || '?'}
-                    </span>
-                  )}
+                  <span className={`inline-flex shrink-0 ${group.archived ? 'opacity-45 grayscale' : ''}`}>
+                    {group.avatar ? (
+                      <Avatar name={group.name} src={group.avatar} size={48} />
+                    ) : (
+                      <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-raised text-lg font-bold text-brand">
+                        {group.name.trim().charAt(0).toUpperCase() || '?'}
+                      </span>
+                    )}
+                  </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[17px] font-semibold">{group.name}</span>
+                    <span className={`flex items-center gap-1.5 text-[17px] font-semibold ${group.archived ? 'text-muted' : ''}`}>
+                      <span className="truncate">{group.name}</span>
+                      {group.archived ? <Archive size={16} className="shrink-0" aria-label="Arquivado" /> : null}
+                    </span>
                     <span className="block text-[13px] text-muted">
                       {group.members} {group.members === 1 ? 'pessoa' : 'pessoas'}
                       {group.role === 'owner' ? ' · dono' : ''}
@@ -104,7 +109,7 @@ export function GruposHome() {
                     </span>
                   </span>
                   <span className="shrink-0 text-right">
-                    <span className={`block text-[15px] font-semibold ${tone}`}>
+                    <span className={`block text-[15px] font-semibold ${tone} ${group.archived ? 'opacity-60' : ''}`}>
                       {group.balance > 0 ? '+' : group.balance < 0 ? '−' : ''}
                       {formatBRL(Math.abs(group.balance))}
                     </span>

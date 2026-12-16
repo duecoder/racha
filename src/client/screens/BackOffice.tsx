@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronDown, Cloud, Crown, Info, Lock, LogOut, RefreshCw, Search, ShieldCheck, UserX } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronDown, Cloud, Crown, Info, Lock, LogOut, RefreshCw, Search, ShieldCheck, Trash2, UserX } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { AdminUser, OverviewResponse } from '../../shared/contract'
@@ -485,8 +485,23 @@ function Accounts() {
 }
 
 function Groups() {
-  const { data, error } = useCached('groups', () => backoffice.groups(), { ttl: 60000 })
+  const toast = useToast()
+  const { data, error, reload } = useCached('groups', () => backoffice.groups(), { ttl: 60000 })
   const groups = data?.groups ?? null
+  const [asking, setAsking] = useState<string | null>(null)
+
+  const remove = async (id: string) => {
+    try {
+      await backoffice.deleteGroup(id)
+      toast.show('Grupo excluído')
+      setAsking(null)
+      invalidateCached('groups')
+      invalidateCached('users:')
+      await reload()
+    } catch (failure) {
+      toast.show(failure instanceof ApiFailure ? failure.message : 'Algo deu errado.', { tone: 'error' })
+    }
+  }
 
   if (error) {
     return (
@@ -522,6 +537,17 @@ function Groups() {
               </li>
             ))}
           </ul>
+          {asking === group.id ? (
+            <Confirm
+              label={`Excluir "${group.name}" com ${group.members.length} ${group.members.length === 1 ? 'pessoa' : 'pessoas'} e ${group.entries} ${group.entries === 1 ? 'lançamento' : 'lançamentos'}? Não dá para desfazer.`}
+              onNo={() => setAsking(null)}
+              onYes={() => void remove(group.id)}
+            />
+          ) : (
+            <button type="button" className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-negative/10 px-4 text-[13px] font-semibold whitespace-nowrap text-negative hover:bg-negative/16" onClick={() => setAsking(group.id)}>
+              <Trash2 size={14} className="shrink-0" /> Excluir grupo
+            </button>
+          )}
         </section>
       ))}
     </div>

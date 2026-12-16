@@ -1,4 +1,4 @@
-import { Check, ChevronsUpDown, Plus, Users } from 'lucide-react'
+import { Archive, Check, ChevronsUpDown, Plus, Users } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { groupPath, isTab, navigate, openGlobalSheet, parseGroupRoute, useRoute } from '../router'
 import { useApp } from '../store'
@@ -46,7 +46,10 @@ export function GroupSwitcher({ className = '' }: Props) {
             <Users size={16} />
           </IconBadge>
         )}
-        <span className="min-w-0 flex-1 truncate">{label}</span>
+        <span className="flex min-w-0 flex-1 items-center gap-1.5">
+          <span className="truncate">{label}</span>
+          {current?.archived ? <Archive size={15} className="shrink-0 text-muted" aria-label="Arquivado" /> : null}
+        </span>
         <ChevronsUpDown size={16} className="shrink-0 text-muted" />
       </button>
       <Popover anchorRef={triggerRef} open={open} onClose={() => setOpen(false)} label="Grupos" minWidth={240}>
@@ -60,16 +63,21 @@ export function GroupSwitcher({ className = '' }: Props) {
               onClick={() => choose(group.id)}
             >
               <span className="flex min-w-0 items-center gap-2.5">
-                {group.avatar ? (
-                  <span className="inline-flex shrink-0 rounded-full ring-1 ring-brand/30">
-                    <Avatar name={group.name} src={group.avatar} size={28} />
-                  </span>
-                ) : (
-                  <IconBadge>
-                    <Users size={16} />
-                  </IconBadge>
-                )}
-                <span className="min-w-0 truncate">{group.name}</span>
+                <span className={`inline-flex shrink-0 ${group.archived ? 'opacity-45 grayscale' : ''}`}>
+                  {group.avatar ? (
+                    <span className="inline-flex shrink-0 rounded-full ring-1 ring-brand/30">
+                      <Avatar name={group.name} src={group.avatar} size={28} />
+                    </span>
+                  ) : (
+                    <IconBadge>
+                      <Users size={16} />
+                    </IconBadge>
+                  )}
+                </span>
+                <span className={`flex min-w-0 items-center gap-1.5 ${group.archived ? 'text-muted' : ''}`}>
+                  <span className="truncate">{group.name}</span>
+                  {group.archived ? <Archive size={14} className="shrink-0" aria-label="Arquivado" /> : null}
+                </span>
               </span>
               {group.id === groupId ? <Check size={18} className="shrink-0 text-brand-text" /> : null}
             </div>

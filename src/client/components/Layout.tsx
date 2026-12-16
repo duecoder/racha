@@ -214,6 +214,7 @@ export function Layout({ activeTab, children, global = false }: Props) {
   const target = global ? (groups?.find((group) => group.id === lastId) ?? groups?.[0] ?? null) : null
   const tabHref = (path: string) => `#${target ? groupPath(target.id, path) : inGroup(path)}`
   const newExpense = () => (target ? navigate(groupPath(target.id, '/despesa')) : openSheet('/despesa'))
+  const expenseBlocked = global ? target?.archived === true : state?.archived === true
   const invite = useInvite()
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
@@ -240,11 +241,15 @@ export function Layout({ activeTab, children, global = false }: Props) {
           <Wordmark height={20} />
         </div>
         {global ? null : <GroupSwitcher className="mb-4" />}
-        {archived ? null : (
-          <button type="button" className="btn-primary mb-4 w-full" onClick={newExpense}>
-            <Plus size={18} /> Nova despesa
-          </button>
-        )}
+        <button
+          type="button"
+          className="btn-primary mb-4 w-full disabled:cursor-not-allowed disabled:opacity-40"
+          disabled={expenseBlocked}
+          title={expenseBlocked ? 'Grupo arquivado: somente leitura' : undefined}
+          onClick={newExpense}
+        >
+          <Plus size={18} /> Nova despesa
+        </button>
         <nav aria-label="Principal" className="flex flex-col gap-1">
           {TABS.map(({ path, label, icon: Icon }) => {
             const active = activeTab === path
@@ -343,16 +348,15 @@ export function Layout({ activeTab, children, global = false }: Props) {
             <TabLink key={tab.path} tab={tab} href={tabHref(tab.path)} active={!global && activeTab === tab.path} />
           ))}
           <div className="flex size-[52px] items-center justify-center">
-            {archived ? null : (
-              <button
-                type="button"
-                aria-label="Nova despesa"
-                className="inline-flex size-[52px] items-center justify-center rounded-full bg-brand text-on-brand shadow-glow hover:bg-brand-dark"
-                onClick={newExpense}
-              >
-                <Plus size={26} strokeWidth={2.6} />
-              </button>
-            )}
+            <button
+              type="button"
+              aria-label="Nova despesa"
+              disabled={expenseBlocked}
+              className="inline-flex size-[52px] items-center justify-center rounded-full bg-brand text-on-brand shadow-glow hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none disabled:hover:bg-brand"
+              onClick={newExpense}
+            >
+              <Plus size={26} strokeWidth={2.6} />
+            </button>
           </div>
           <TabLink tab={TABS[2]!} href={tabHref(TABS[2]!.path)} active={!global && activeTab === TABS[2]!.path} />
           <GroupsTab active={global} />
