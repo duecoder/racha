@@ -41,6 +41,7 @@ beforeEach(async () => {
     async sendLoginCode(to, code, minutes) {
       sent.push({ to, code, minutes })
     },
+    async sendFeedback() {},
   })
 })
 
@@ -123,6 +124,7 @@ describe('otp request', () => {
       async sendLoginCode() {
         throw new Error('smtp fora do ar')
       },
+      async sendFeedback() {},
     })
     const res = await requestCode('ana@example.com')
     expect(res.status).toBe(503)

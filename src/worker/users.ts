@@ -135,6 +135,7 @@ export async function deleteAccount(db: D1Database, userId: string, email: strin
   await db.batch([
     db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM login_codes WHERE email = ?').bind(email),
+    db.prepare('DELETE FROM feedback_log WHERE user_id = ?').bind(userId),
     db.prepare("UPDATE members SET name = 'Ex-participante ' || substr(id, 1, 4), name_key = 'ex-participante ' || substr(id, 1, 4), avatar = NULL, user_id = NULL, role = 'member' WHERE user_id = ?").bind(userId),
     db.prepare('UPDATE groups SET created_by_user = NULL WHERE created_by_user = ?').bind(userId),
     db.prepare('UPDATE group_invites SET created_by_user = NULL WHERE created_by_user = ?').bind(userId),
