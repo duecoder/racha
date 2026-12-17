@@ -1,4 +1,4 @@
-import { BarChart3, ShieldCheck, Download, Home, ListChecks, MessageSquare, MoreVertical, Plus, RefreshCw, Settings, Share2, Users, LayoutGrid } from 'lucide-react'
+import { BarChart3, LayoutDashboard, Download, Home, ListChecks, MessageSquare, MoreVertical, Plus, RefreshCw, Settings, Share2, Users, LayoutGrid } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -190,9 +190,9 @@ function Menu({ global }: { global: boolean }) {
               }}
             >
               <span className="inline-flex size-7 shrink-0 items-center justify-center">
-                <ShieldCheck size={20} />
+                <LayoutDashboard size={20} />
               </span>
-              Back-office
+              Back Office
             </button>
             </>
           ) : null}

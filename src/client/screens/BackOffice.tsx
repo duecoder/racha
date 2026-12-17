@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronDown, Cloud, Crown, Info, Lock, LogOut, RefreshCw, Search, ShieldCheck, Trash2, UserX } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronDown, Cloud, Crown, Info, LayoutDashboard, Lock, LogOut, RefreshCw, Search, Trash2, UserX } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { AdminUser, OverviewResponse } from '../../shared/contract'
@@ -11,6 +11,8 @@ import { navigate } from '../router'
 import { useApp } from '../store'
 import { useToast } from '../toast'
 import { invalidateCached, useCached } from '../useCached'
+import { RefreshIndicator } from '../components/RefreshIndicator'
+import { usePullToRefresh } from '../components/usePullToRefresh'
 
 type Tab = 'overview' | 'accounts' | 'groups' | 'security'
 
@@ -212,8 +214,8 @@ function Overview() {
                   <tbody>
                     {own.routes.map((row) => (
                       <tr key={row.route} className="border-t border-line">
-                        <td className="max-w-[150px] truncate py-2 font-mono sm:max-w-[220px] text-xs" title={row.route}>
-                          {row.route.replace('/api', '')}
+                        <td className="max-w-[150px] py-2 sm:max-w-[220px]" title={row.route}>
+                          <div className="overflow-x-auto whitespace-nowrap font-mono text-xs [scrollbar-width:thin]">{row.route.replace('/api', '')}</div>
                         </td>
                         <td className="whitespace-nowrap py-2 pl-4 text-right tabular-nums">{number(row.requests)}</td>
                         <td className="whitespace-nowrap py-2 pl-4 text-right tabular-nums">{ms(row.avgMs)}</td>
@@ -629,6 +631,18 @@ export function BackOffice() {
     view.tab = id
     setTabState(id)
   }
+  const [refreshKey, setRefreshKey] = useState(0)
+  const [refreshing, setRefreshing] = useState(false)
+  const runRefresh = () => {
+    if (refreshing) return
+    setRefreshing(true)
+    invalidateCached('')
+    setRefreshKey((value) => value + 1)
+    window.setTimeout(() => setRefreshing(false), 800)
+  }
+  const { pull, pulling } = usePullToRefresh(runRefresh, !refreshing)
+  const shift = refreshing ? 56 : pull
+  const shiftStyle = shift > 0 ? { transform: `translateY(${shift}px)`, transition: pulling ? 'none' : 'transform 220ms ease-out' } : undefined
 
   useEffect(() => {
     if (phase === 'ready' && account && !account.isAdmin) navigate('/')
@@ -638,16 +652,18 @@ export function BackOffice() {
 
   return (
     <div className="min-h-dvh">
+      <RefreshIndicator pull={pull} busy={refreshing} />
+      <div style={shiftStyle}>
       <header className="app-header text-ink">
         <div className="mx-auto flex max-w-[1100px] items-center gap-3 px-4 py-3 lg:px-8 lg:py-5">
           <button type="button" className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-raised hover:bg-overlay" aria-label="Voltar" onClick={() => navigate('/')}>
             <ArrowLeft size={20} />
           </button>
           <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-brand/14 text-brand">
-            <ShieldCheck size={22} />
+            <LayoutDashboard size={22} />
           </span>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-xl font-bold">Back-office</h1>
+            <h1 className="truncate text-xl font-bold">Back Office</h1>
             <p className="truncate text-xs text-muted">Só você vê esta área</p>
           </div>
         </div>
@@ -667,11 +683,12 @@ export function BackOffice() {
             </button>
           ))}
         </div>
-        {tab === 'overview' ? <Overview /> : null}
-        {tab === 'accounts' ? <Accounts /> : null}
-        {tab === 'groups' ? <Groups /> : null}
-        {tab === 'security' ? <Security /> : null}
+        {tab === 'overview' ? <Overview key={refreshKey} /> : null}
+        {tab === 'accounts' ? <Accounts key={refreshKey} /> : null}
+        {tab === 'groups' ? <Groups key={refreshKey} /> : null}
+        {tab === 'security' ? <Security key={refreshKey} /> : null}
       </main>
+      </div>
     </div>
   )
 }
