@@ -86,7 +86,7 @@ export function GrupoSheet({ fallback }: { fallback: string }) {
     try {
       image = await toAvatar(file)
     } catch (error) {
-      toast.show(error instanceof ImageError ? error.message : 'Não consegui ler a imagem.', { tone: 'error' })
+      toast.show(error instanceof ImageError ? error.message : 'Não foi possível ler a imagem.', { tone: 'error' })
       return
     }
     if (await run(() => api.setGroupAvatar(image), 'Foto do grupo atualizada')) await refresh()

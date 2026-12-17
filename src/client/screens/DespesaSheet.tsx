@@ -189,7 +189,7 @@ export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fa
             if (receipt === null) await api.removeReceipt(entry.id)
             else await api.setReceipt(entry.id, receipt)
           } catch {
-            toast.show('Despesa salva, mas não consegui enviar a foto da nota.', { tone: 'error' })
+            toast.show('Despesa salva, mas não foi possível enviar a foto da nota.', { tone: 'error' })
           }
         }
         return entry

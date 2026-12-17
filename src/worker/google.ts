@@ -20,7 +20,7 @@ export function resetGoogleKeys(): void {
 }
 
 function invalidToken(): HttpError {
-  return new HttpError(401, 'invalid_google_token', 'Não consegui validar o login do Google. Tente de novo.')
+  return new HttpError(401, 'invalid_google_token', 'Não foi possível validar o login do Google. Tente de novo.')
 }
 
 function ttlFrom(response: Response): number {
@@ -33,9 +33,9 @@ async function loadKeys(now: number): Promise<KeyCache> {
   try {
     response = await fetch(JWKS_URL)
   } catch {
-    throw new HttpError(503, 'google_unavailable', 'Não consegui falar com o Google agora. Tente de novo.')
+    throw new HttpError(503, 'google_unavailable', 'Não foi possível falar com o Google agora. Tente de novo.')
   }
-  if (!response.ok) throw new HttpError(503, 'google_unavailable', 'Não consegui falar com o Google agora. Tente de novo.')
+  if (!response.ok) throw new HttpError(503, 'google_unavailable', 'Não foi possível falar com o Google agora. Tente de novo.')
   const body = (await response.json()) as { keys?: Jwk[] }
   const keys = new Map<string, CryptoKey>()
   for (const jwk of body.keys ?? []) {

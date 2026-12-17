@@ -21,10 +21,10 @@ export function FeedbackSheet({ fallback }: { fallback: string }) {
     setBusy(true)
     try {
       await api.sendFeedback(clean)
-      toast.show('Obrigado! Recebi sua mensagem.')
+      toast.show('Valeu! Recebemos sua mensagem.')
       close()
     } catch (error) {
-      toast.show(error instanceof ApiFailure ? error.message : 'Não consegui enviar agora.', { tone: 'error' })
+      toast.show(error instanceof ApiFailure ? error.message : 'Não foi possível enviar agora.', { tone: 'error' })
       setBusy(false)
     }
   }
@@ -50,7 +50,7 @@ export function FeedbackSheet({ fallback }: { fallback: string }) {
           onChange={(event) => setMessage(event.target.value)}
         />
         <p className="px-1 text-xs text-muted">
-          {account ? `Vai junto o e-mail da sua conta (${account.email}) para eu poder te responder.` : 'Vai junto o e-mail da sua conta.'}
+          {account ? `Vai junto o e-mail da sua conta (${account.email}) para a gente poder te responder.` : 'Vai junto o e-mail da sua conta.'}
         </p>
       </form>
     </Sheet>

@@ -9,7 +9,7 @@ async function decode(file: File): Promise<ImageBitmap> {
   try {
     return await createImageBitmap(file, { imageOrientation: 'from-image' })
   } catch {
-    throw new ImageError('Não consegui ler essa imagem. Tente outra foto.')
+    throw new ImageError('Não foi possível ler essa imagem. Tente outra foto.')
   }
 }
 

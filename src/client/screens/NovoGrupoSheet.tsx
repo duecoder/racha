@@ -25,7 +25,7 @@ export function NovoGrupoSheet() {
       const group = await createGroup(clean, mine)
       replaceRoute(groupPath(group.id))
     } catch (error) {
-      toast.show(error instanceof ApiFailure ? error.message : 'Não consegui criar o grupo.', { tone: 'error' })
+      toast.show(error instanceof ApiFailure ? error.message : 'Não foi possível criar o grupo.', { tone: 'error' })
       setBusy(false)
     }
   }

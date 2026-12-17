@@ -140,7 +140,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           toast.show('Grupo não encontrado.', { tone: 'error' })
           navigate('/')
         } else if (!(error instanceof ApiFailure && error.status === 401)) {
-          toast.show('Não consegui atualizar agora.', { tone: 'error' })
+          toast.show('Não foi possível atualizar agora.', { tone: 'error' })
         }
       } finally {
         if (ticket === requestCounter.current) setRefreshing(false)
@@ -239,7 +239,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       await api.logout()
     } catch {
-      toast.show('Não consegui sair agora. Tente de novo.', { tone: 'error' })
+      toast.show('Não foi possível sair agora. Tente de novo.', { tone: 'error' })
       return
     }
     leave(null)

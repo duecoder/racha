@@ -148,7 +148,7 @@ export function ReceiptTools({ entryId, hasReceipt, receipt, onReceipt, amount, 
       onReceipt(dataUrl)
       void read(dataUrl)
     } catch (error) {
-      toast.show(error instanceof ImageError ? error.message : 'Não consegui usar essa foto.', { tone: 'error' })
+      toast.show(error instanceof ImageError ? error.message : 'Não foi possível usar essa foto.', { tone: 'error' })
     }
   }
 
@@ -220,7 +220,7 @@ export function ReceiptTools({ entryId, hasReceipt, receipt, onReceipt, amount, 
             ) : scan.status === 'done' ? (
               <p className="text-muted">Não achei o total. Toque nos valores que quer somar.</p>
             ) : scan.status === 'failed' ? (
-              <p className="text-muted">{itemsMode ? 'Não consegui ler os itens. Adicione à mão.' : 'Não consegui ler a nota. Some os valores à mão.'}</p>
+              <p className="text-muted">{itemsMode ? 'Não foi possível ler os itens. Adicione à mão.' : 'Não foi possível ler a nota. Some os valores à mão.'}</p>
             ) : (
               <p className="text-muted">Nota anexada</p>
             )}

@@ -24,7 +24,7 @@ export function CopyPixButton({ text, label, done, withLabel = false }: Props) {
       window.clearTimeout(timer.current)
       timer.current = window.setTimeout(() => setCopied(false), 1600)
     } else {
-      toast.show('Não consegui copiar. Copie manualmente.', { tone: 'error' })
+      toast.show('Não foi possível copiar. Copie manualmente.', { tone: 'error' })
     }
   }
 
@@ -32,9 +32,9 @@ export function CopyPixButton({ text, label, done, withLabel = false }: Props) {
   return (
     <button
       type="button"
-      className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-raised text-sm font-semibold hover:bg-overlay ${
-        withLabel ? 'h-10 px-4' : 'size-10'
-      } ${copied ? 'text-positive' : 'text-brand'}`}
+      className={`inline-flex shrink-0 items-center gap-2 text-sm font-semibold ${
+        withLabel ? 'h-10 justify-start' : 'size-10 justify-center rounded-full bg-raised hover:bg-overlay'
+      } ${copied ? 'text-positive' : withLabel ? 'text-brand hover:text-brand-dark' : 'text-brand'}`}
       aria-label={label}
       title={label}
       onClick={() => void copy()}
