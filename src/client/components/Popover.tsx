@@ -2,6 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { ReactNode, RefObject } from 'react'
 import { createPortal } from 'react-dom'
 
+const SWALLOW_MS = 800
+
 type Props = {
   anchorRef: RefObject<HTMLElement | null>
   open: boolean
@@ -60,6 +62,19 @@ export function Popover({ anchorRef, open, onClose, children, minWidth = 0, maxH
       const target = event.target as Node
       if (ref.current?.contains(target) || anchorRef.current?.contains(target)) return
       onCloseRef.current()
+      const swallow = (click: MouseEvent) => {
+        click.stopPropagation()
+        click.preventDefault()
+        release()
+      }
+      const timer = window.setTimeout(() => release(), SWALLOW_MS)
+      const release = () => {
+        window.clearTimeout(timer)
+        document.removeEventListener('click', swallow, true)
+        document.removeEventListener('pointercancel', release, true)
+      }
+      document.addEventListener('click', swallow, true)
+      document.addEventListener('pointercancel', release, true)
     }
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
