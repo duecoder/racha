@@ -7,7 +7,7 @@ import type { Anomaly, RangeId } from '../../shared/ops'
 import { ApiFailure, backoffice } from '../api'
 import { Avatar } from '../components/Avatar'
 import { Lines, SplitBar, TimeBars, fullTime } from '../components/opsCharts'
-import { navigate } from '../router'
+import { closeAdmin, navigate } from '../router'
 import { useApp } from '../store'
 import { useToast } from '../toast'
 import { invalidateCached, useCached } from '../useCached'
@@ -656,7 +656,7 @@ export function BackOffice() {
       <div style={shiftStyle}>
       <header className="app-header text-ink">
         <div className="mx-auto flex max-w-[1100px] items-center gap-3 px-4 py-3 lg:px-8 lg:py-5">
-          <button type="button" className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-raised hover:bg-overlay" aria-label="Voltar" onClick={() => navigate('/')}>
+          <button type="button" className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-raised hover:bg-overlay" aria-label="Voltar" onClick={closeAdmin}>
             <ArrowLeft size={20} />
           </button>
           <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-brand/14 text-brand">

@@ -3,7 +3,7 @@ import type { LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useExport, useInvite } from '../actions'
-import { groupPath, inGroup, navigate, openGlobalSheet, openSheet } from '../router'
+import { groupPath, inGroup, navigate, openAdmin, openGlobalSheet, openSheet } from '../router'
 import { readLastGroup } from '../storage'
 import { useApp } from '../store'
 import { Avatar } from './Avatar'
@@ -186,7 +186,7 @@ function Menu({ global }: { global: boolean }) {
               className={item}
               onClick={() => {
                 setOpen(false)
-                navigate('/admin')
+                openAdmin()
               }}
             >
               <span className="inline-flex size-7 shrink-0 items-center justify-center">
