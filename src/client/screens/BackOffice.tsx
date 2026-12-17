@@ -203,22 +203,22 @@ function Overview() {
                   <thead className="text-xs text-muted">
                     <tr>
                       <th className="pb-2 font-medium">Rota</th>
-                      <th className="pb-2 text-right font-medium">Req.</th>
-                      <th className="pb-2 text-right font-medium">Média</th>
-                      <th className="hidden pb-2 text-right font-medium sm:table-cell">Máx.</th>
-                      <th className="pb-2 text-right font-medium">5xx</th>
+                      <th className="pb-2 pl-4 text-right font-medium">Req.</th>
+                      <th className="pb-2 pl-4 text-right font-medium">Média</th>
+                      <th className="hidden pb-2 pl-4 text-right font-medium sm:table-cell">Máx.</th>
+                      <th className="pb-2 pl-4 text-right font-medium">5xx</th>
                     </tr>
                   </thead>
                   <tbody>
                     {own.routes.map((row) => (
                       <tr key={row.route} className="border-t border-line">
-                        <td className="max-w-[220px] truncate py-2 font-mono text-xs" title={row.route}>
+                        <td className="max-w-[150px] truncate py-2 font-mono sm:max-w-[220px] text-xs" title={row.route}>
                           {row.route.replace('/api', '')}
                         </td>
-                        <td className="py-2 text-right">{number(row.requests)}</td>
-                        <td className="py-2 text-right">{ms(row.avgMs)}</td>
-                        <td className="hidden py-2 text-right text-muted sm:table-cell">{ms(row.maxMs)}</td>
-                        <td className={`py-2 text-right ${row.errors ? 'font-semibold text-negative' : 'text-muted'}`}>{row.errors}</td>
+                        <td className="whitespace-nowrap py-2 pl-4 text-right tabular-nums">{number(row.requests)}</td>
+                        <td className="whitespace-nowrap py-2 pl-4 text-right tabular-nums">{ms(row.avgMs)}</td>
+                        <td className="hidden whitespace-nowrap py-2 pl-4 text-right tabular-nums text-muted sm:table-cell">{ms(row.maxMs)}</td>
+                        <td className={`py-2 pl-4 text-right tabular-nums ${row.errors ? 'font-semibold text-negative' : 'text-muted'}`}>{row.errors}</td>
                       </tr>
                     ))}
                   </tbody>
