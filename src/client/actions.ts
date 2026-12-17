@@ -47,7 +47,7 @@ export function useExport(groupName: string): () => Promise<void> {
       link.remove()
       window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
     } catch (error) {
-      toast.show(error instanceof ApiFailure ? error.message : 'Não consegui baixar os dados', { tone: 'error' })
+      toast.show(error instanceof ApiFailure ? error.message : 'Não foi possível baixar os dados', { tone: 'error' })
     }
   }, [toast, groupName])
 }

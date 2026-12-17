@@ -26,7 +26,7 @@ export function ConviteScreen({ token }: { token: string }) {
         if (active) setLoad({ status: 'ready', preview })
       })
       .catch((failure: unknown) => {
-        if (active) setLoad({ status: 'error', message: failure instanceof ApiFailure ? failure.message : 'Não consegui abrir o convite.' })
+        if (active) setLoad({ status: 'error', message: failure instanceof ApiFailure ? failure.message : 'Não foi possível abrir o convite.' })
       })
     return () => {
       active = false

@@ -150,7 +150,7 @@ authRoutes.post('/otp/request', json(otpRequestSchema), async (c) => {
   } catch (error) {
     await db.prepare('DELETE FROM login_codes WHERE id = ?').bind(id).run()
     console.error('Falha ao enviar o código por e-mail:', error instanceof Error ? error.message : String(error))
-    throw new HttpError(503, 'mail_failed', 'Não consegui enviar o e-mail agora. Tente de novo.')
+    throw new HttpError(503, 'mail_failed', 'Não foi possível enviar o e-mail agora. Tente de novo.')
   }
   return c.json({ ok: true, resendIn: LIMITS.otpResendSeconds, expiresIn: LIMITS.otpTtlSeconds })
 })
@@ -276,7 +276,7 @@ meRoutes.post('/feedback', json(feedbackSchema), async (c) => {
   } catch (error) {
     if (error instanceof HttpError) throw error
     console.error('feedback email failed:', error instanceof Error ? error.message : error)
-    throw new HttpError(503, 'mail_failed', 'Não consegui enviar agora. Tente de novo em instantes.')
+    throw new HttpError(503, 'mail_failed', 'Não foi possível enviar agora. Tente de novo em instantes.')
   }
   await c.env.DB.prepare('INSERT INTO feedback_log (id, user_id, created_at) VALUES (?, ?, ?)').bind(crypto.randomUUID(), auth.userId, now).run()
   return c.body(null, 204)

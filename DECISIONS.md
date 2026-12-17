@@ -120,3 +120,8 @@
 - Onboarding: toda conta nova passa por uma tela antes de qualquer outra (inclusive convite) pedindo o nome (obrigatório) e a chave Pix (opcional, pode ficar para Meu perfil). `POST /api/me/onboarding {name, pixKey?}` grava nome e Pix e marca `users.onboarded_at` (migration `0017`, que marca como já concluído quem existia). O nome vem preenchido só quando a conta é do Google; no login por e-mail o campo começa vazio, em vez de inferir do e-mail. A trava é só na interface: a API não bloqueia contas sem onboarding.
 - Cabeçalhos (`public/_headers`): `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, HSTS e um CSP completo em modo só-relatório (login do Google, OCR com wasm e workers). Promover o CSP para valer exige testar o login do Google e o OCR no dev com o console aberto.
 - `test/worker/security.test.ts` percorre todas as rotas registradas: sem sessão tudo protegido responde 401, quem não é membro recebe 404 em toda rota de grupo e no back-office, e mutação sem `X-Requested-With` ou com outra origem leva 403. Rota nova sem middleware reprova o teste.
+
+## Tom de voz
+- O Racha fala como "nós"/"a gente" quando se dirige à pessoa de forma calorosa (feedback: "Conta pra gente...", "Valeu! Recebemos sua mensagem.", "para a gente poder te responder"). Nunca "eu": o feedback chega a todos os admins e o dono pode mudar.
+- Erros, avisos e confirmações do sistema ficam neutros, sem sujeito ("Não foi possível copiar", "Salvo"), nunca "Não consegui".
+- Primeira pessoa só em mensagem explicitamente assinada por uma pessoa.

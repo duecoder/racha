@@ -50,7 +50,7 @@ export function AcertoSheet({ entryId, query, fallback }: Props) {
             if (proof === null) await api.removeReceipt(entry.id)
             else await api.setReceipt(entry.id, proof)
           } catch {
-            toast.show('Acerto salvo, mas não consegui enviar o comprovante.', { tone: 'error' })
+            toast.show('Acerto salvo, mas não foi possível enviar o comprovante.', { tone: 'error' })
           }
         }
         return entry

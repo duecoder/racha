@@ -40,7 +40,7 @@ export function ProofField({ entryId, hasProof, proof, onProof, disabled = false
     try {
       onProof(await toReceipt(file))
     } catch (error) {
-      toast.show(error instanceof ImageError ? error.message : 'Não consegui anexar o comprovante.', { tone: 'error' })
+      toast.show(error instanceof ImageError ? error.message : 'Não foi possível anexar o comprovante.', { tone: 'error' })
     } finally {
       setBusy(false)
     }

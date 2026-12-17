@@ -32,7 +32,7 @@ function Offline() {
     <div className="flex min-h-dvh items-center justify-center px-4">
       <div className="card w-full max-w-sm space-y-3 p-6 text-center">
         <h1 className="text-xl font-bold">Sem conexão</h1>
-        <p className="text-sm text-muted">Não consegui falar com o servidor. Confira a internet e tente de novo.</p>
+        <p className="text-sm text-muted">Não foi possível falar com o servidor. Confira a internet e tente de novo.</p>
         <button type="button" className="btn-primary w-full" onClick={retryBoot}>
           Tentar de novo
         </button>

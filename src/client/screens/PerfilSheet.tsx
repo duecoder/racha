@@ -66,7 +66,7 @@ export function PerfilSheet({ fallback }: { fallback: string }) {
     try {
       await deleteAccount()
     } catch (error) {
-      toast.show(error instanceof ApiFailure ? error.message : 'Não consegui excluir a conta.', { tone: 'error' })
+      toast.show(error instanceof ApiFailure ? error.message : 'Não foi possível excluir a conta.', { tone: 'error' })
       setBusy(false)
     }
   }

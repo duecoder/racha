@@ -24,7 +24,7 @@ export function CopyPixButton({ text, label, done, withLabel = false }: Props) {
       window.clearTimeout(timer.current)
       timer.current = window.setTimeout(() => setCopied(false), 1600)
     } else {
-      toast.show('Não consegui copiar. Copie manualmente.', { tone: 'error' })
+      toast.show('Não foi possível copiar. Copie manualmente.', { tone: 'error' })
     }
   }
 

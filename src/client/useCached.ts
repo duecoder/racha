@@ -34,7 +34,7 @@ export function useCached<T>(key: string, fetcher: () => Promise<T>, options: { 
         setError(null)
       }
     } catch (failure) {
-      if (alive.current && current.current === requested) setError(failure instanceof ApiFailure ? failure.message : 'Não consegui carregar os dados.')
+      if (alive.current && current.current === requested) setError(failure instanceof ApiFailure ? failure.message : 'Não foi possível carregar os dados.')
     } finally {
       if (alive.current) setBusy(false)
     }
