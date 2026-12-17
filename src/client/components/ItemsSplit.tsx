@@ -39,7 +39,7 @@ function PersonChip({ member, active, onToggle, size = 36 }: { member: Member; a
       onClick={onToggle}
       className={`relative flex w-14 flex-col items-center gap-0.5 rounded-xl py-1 ${active ? '' : 'opacity-40 grayscale'}`}
     >
-      <span className={`rounded-full ${active ? 'ring-2 ring-brand' : ''}`}>
+      <span className={`flex shrink-0 rounded-full leading-none ${active ? 'ring-2 ring-brand' : ''}`}>
         <Avatar name={member.name} src={member.avatar} size={size} />
       </span>
       {active ? (
