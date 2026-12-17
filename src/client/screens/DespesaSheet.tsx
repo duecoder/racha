@@ -238,6 +238,11 @@ export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fa
     footerNote = `${weightTotal} ${weightTotal === 1 ? 'peso' : 'pesos'} no total`
   }
 
+  if (!readOnly && footerNote === null && !valid) {
+    if (description.trim().length === 0) footerNote = 'Falta o nome da despesa'
+    else if (mode === 'items' && items.some((item) => item.name.trim().length === 0)) footerNote = 'Há itens sem nome'
+  }
+
   const editFooter = confirmingDelete ? (
     <div className="flex items-center gap-2">
       <p className="flex-1 text-sm font-medium">Excluir esta despesa?</p>
