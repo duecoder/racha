@@ -82,3 +82,19 @@ export function closeSheet(fallback: string): void {
   }
   replaceRoute(fallback)
 }
+
+let adminOpenedFromApp = false
+
+export function openAdmin(): void {
+  adminOpenedFromApp = true
+  navigate('/admin')
+}
+
+export function closeAdmin(): void {
+  if (adminOpenedFromApp) {
+    adminOpenedFromApp = false
+    window.history.back()
+    return
+  }
+  replaceRoute('/')
+}
