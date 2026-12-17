@@ -93,7 +93,7 @@ export function AcertoSheet({ entryId, query, fallback }: Props) {
         </button>
       ) : null}
       <button type="submit" form="payment-form" className="btn-primary flex-1" disabled={!valid || saving}>
-        {saving ? 'Salvando...' : 'Registrar acerto'}
+        {saving ? 'Salvando...' : existing ? 'Salvar' : 'Registrar acerto'}
       </button>
     </div>
   )
@@ -107,7 +107,7 @@ export function AcertoSheet({ entryId, query, fallback }: Props) {
   )
 
   return (
-    <Sheet title={existing ? 'Editar acerto' : 'Registrar acerto'} onClose={close} closing={closing} onClosed={onClosed} footer={footer}>
+    <Sheet title={existing ? 'Editar acerto' : 'Novo acerto'} onClose={close} closing={closing} onClosed={onClosed} footer={footer}>
       {payee?.pix && payee.id !== meId ? (
         <div className="mb-4">
           <PixCard name={payee.name} pix={payee.pix} amount={amount} />

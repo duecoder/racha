@@ -262,7 +262,7 @@ export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fa
           </button>
         ) : null}
         <button type="submit" form="expense-form" className="btn-primary flex-1" disabled={!valid || saving}>
-          {saving ? 'Salvando...' : 'Salvar'}
+          {saving ? 'Salvando...' : existing ? 'Salvar' : 'Adicionar despesa'}
         </button>
       </div>
     </div>
