@@ -43,7 +43,7 @@ export function Atividade() {
         <input
           type="text"
           className="field w-full pl-10 pr-10"
-          placeholder="Buscar por nome, valor ou quem adicionou"
+          placeholder="Buscar nome, valor ou autor"
           aria-label="Buscar nas atividades"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
