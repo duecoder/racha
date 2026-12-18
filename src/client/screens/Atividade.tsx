@@ -22,7 +22,7 @@ export function Atividade() {
   if (!state || !names) return <ListSkeleton />
 
   if (state.entries.length === 0) {
-    return <p className="card p-6 text-center text-muted">Nenhuma despesa ainda. Bora lançar a primeira?</p>
+    return <p className="card p-6 text-center text-muted">{state.archived ? 'Nenhuma despesa foi lançada neste grupo.' : 'Nenhuma despesa ainda. Bora lançar a primeira?'}</p>
   }
 
   const searching = query.trim() !== ''
