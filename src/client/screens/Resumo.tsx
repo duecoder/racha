@@ -146,7 +146,7 @@ export function Resumo() {
           ) : null}
         </div>
         {recent.length === 0 ? (
-          <p className="px-5 pb-6 text-sm text-muted">Nenhuma despesa ainda. Bora lançar a primeira?</p>
+          <p className="px-5 pb-6 text-sm text-muted">{state.archived ? 'Nenhuma despesa foi lançada neste grupo.' : 'Nenhuma despesa ainda. Bora lançar a primeira?'}</p>
         ) : (
           <div>
             {recent.map((entry) => (
