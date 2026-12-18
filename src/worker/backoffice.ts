@@ -1,18 +1,22 @@
 import type { D1Database } from '@cloudflare/workers-types'
 import { Hono } from 'hono'
 import { createMiddleware } from 'hono/factory'
+import { LIMITS } from '../shared/contract'
 import type { AdminGroup, AdminUser, OverviewResponse } from '../shared/contract'
 import { RANGES, RANGE_IDS, alignedStart, bucketCf, bucketRows, detectAnomalies } from '../shared/ops'
 import type { RangeId } from '../shared/ops'
 import { listAttempts, releaseAttempts } from './attempts'
 import { cloudflareConfigured, fetchD1Series, fetchD1Size, fetchWorkerSeries } from './cloudflare'
+import { countMembers, isUniqueViolation } from './db'
 import { HttpError } from './errors'
-import { deleteGroup, restoreGroup } from './groups'
+import { countUserGroups, createJoinedMember, deleteGroup, findGroup, findMembership, restoreGroup, uniqueMemberName } from './groups'
 import { parseAdminEmails } from './permissions'
+import { adminJoinSchema } from './schemas'
 import { authOf } from './session'
 import type { AppEnv } from './session'
 import { firstRecorded, loadOwnRows, loadRouteStats, loadStatusSplit } from './telemetry'
 import { deleteAccount } from './users'
+import { cleanName, json } from './validate'
 
 export const backoffice = new Hono<AppEnv>()
 
@@ -145,6 +149,33 @@ backoffice.get('/users', async (c) => {
 backoffice.post('/users/:id/signout', async (c) => {
   const result = await c.env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(c.req.param('id')).run()
   return c.json({ revoked: result.meta.changes })
+})
+
+backoffice.post('/users/:id/groups', json(adminJoinSchema), async (c) => {
+  const db = c.env.DB
+  const userId = c.req.param('id')
+  const user = await db.prepare('SELECT name, email FROM users WHERE id = ?').bind(userId).first<{ name: string; email: string }>()
+  if (!user) throw new HttpError(404, 'not_found', 'Conta não encontrada')
+  const group = await findGroup(db, c.req.valid('json').groupId)
+  if (!group) throw new HttpError(404, 'not_found', 'Grupo não encontrado')
+  if (group.archived_at !== null) throw new HttpError(409, 'group_archived', 'Este grupo está arquivado e não aceita novas pessoas')
+  if (await findMembership(db, group.id, userId)) throw new HttpError(409, 'already_member', 'Esta conta já faz parte do grupo')
+  if ((await countUserGroups(db, userId)) >= LIMITS.maxGroupsPerUser) {
+    throw new HttpError(422, 'too_many_groups', `Cada conta pode estar em até ${LIMITS.maxGroupsPerUser} grupos`)
+  }
+  if ((await countMembers(db, group.id)) >= LIMITS.maxMembers) throw new HttpError(422, 'too_many_members', `O grupo aceita até ${LIMITS.maxMembers} pessoas`)
+  const base = cleanName((user.name.trim() || user.email.split('@')[0] || 'Pessoa').slice(0, LIMITS.nameMax))
+  const name = await uniqueMemberName(db, group.id, base)
+  let memberId: string | 'has_member' | 'full'
+  try {
+    memberId = await createJoinedMember(db, group.id, userId, name, new Date().toISOString())
+  } catch (error) {
+    if (isUniqueViolation(error)) throw new HttpError(409, 'duplicate_name', 'Já existe uma pessoa com esse nome. Tente de novo.')
+    throw error
+  }
+  if (memberId === 'has_member') throw new HttpError(409, 'already_member', 'Esta conta já faz parte do grupo')
+  if (memberId === 'full') throw new HttpError(422, 'too_many_members', `O grupo aceita até ${LIMITS.maxMembers} pessoas`)
+  return c.json({ groupId: group.id, memberId, name }, 201)
 })
 
 backoffice.delete('/users/:id', async (c) => {
