@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronDown, Cloud, Crown, Info, LayoutDashboard, Lock, LogOut, RefreshCw, Search, Trash2, UserX } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronDown, Cloud, Crown, Info, LayoutDashboard, Lock, LogOut, RefreshCw, Search, Trash2, UserPlus, UserX } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { AdminUser, OverviewResponse } from '../../shared/contract'
@@ -6,6 +6,7 @@ import { RANGES, RANGE_IDS } from '../../shared/ops'
 import type { Anomaly, RangeId } from '../../shared/ops'
 import { ApiFailure, backoffice } from '../api'
 import { Avatar } from '../components/Avatar'
+import { Select } from '../components/Select'
 import { Lines, SplitBar, TimeBars, fullTime } from '../components/opsCharts'
 import { closeAdmin, navigate } from '../router'
 import { useApp } from '../store'
@@ -356,11 +357,54 @@ function Confirm({ label, onYes, onNo }: { label: string; onYes: () => void; onN
   )
 }
 
+function AddToGroup({ user, onDone, onCancel }: { user: AdminUser; onDone: () => void; onCancel: () => void }) {
+  const toast = useToast()
+  const { data, error } = useCached('groups', () => backoffice.groups(), { ttl: 60000 })
+  const [groupId, setGroupId] = useState('')
+  const [busy, setBusy] = useState(false)
+  const taken = new Set(user.groups.map((group) => group.id))
+  const options = [
+    { value: '', label: 'Escolher grupo' },
+    ...(data?.groups ?? []).filter((group) => !group.deleted && !group.archived && !taken.has(group.id)).map((group) => ({ value: group.id, label: group.name })),
+  ]
+
+  const add = async () => {
+    if (!groupId || busy) return
+    setBusy(true)
+    try {
+      const added = await backoffice.addToGroup(user.id, groupId)
+      invalidateCached('groups')
+      toast.show(`${user.name} entrou como ${added.name}`)
+      onDone()
+    } catch (failure) {
+      toast.show(failure instanceof ApiFailure ? failure.message : 'Algo deu errado.', { tone: 'error' })
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div role="group" aria-label={`Adicionar ${user.name} a um grupo`} className="w-full space-y-3 rounded-2xl bg-raised p-4">
+      <p className="text-[15px] leading-snug font-medium">Adicionar {user.name} a um grupo</p>
+      {error ? <p className="text-sm text-negative">Não foi possível carregar os grupos.</p> : null}
+      <Select id={`add-group-${user.id}`} label="Grupo" value={groupId} options={options} onChange={setGroupId} />
+      {data && options.length === 1 ? <p className="text-sm text-muted">Não há grupos ativos disponíveis para esta conta.</p> : null}
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" className="btn-soft h-11" onClick={onCancel}>
+          Cancelar
+        </button>
+        <button type="button" className="btn-primary min-h-11" disabled={!groupId || busy} onClick={() => void add()}>
+          Adicionar
+        </button>
+      </div>
+    </div>
+  )
+}
+
 function AccountRow({ user, onChange }: { user: AdminUser; onChange: () => void }) {
   const { account } = useApp()
   const toast = useToast()
   const [open, setOpen] = useState(false)
-  const [ask, setAsk] = useState<'signout' | 'delete' | null>(null)
+  const [ask, setAsk] = useState<'signout' | 'delete' | 'group' | null>(null)
   const self = account?.id === user.id
 
   const run = async (action: () => Promise<unknown>, done: string) => {
@@ -427,8 +471,21 @@ function AccountRow({ user, onChange }: { user: AdminUser; onChange: () => void 
           {ask === 'delete' ? (
             <Confirm label={`Excluir a conta de ${user.name}? Os lançamentos ficam como "Ex-participante".`} onNo={() => setAsk(null)} onYes={() => void run(() => backoffice.deleteUser(user.id), 'Conta excluída')} />
           ) : null}
+          {ask === 'group' ? (
+            <AddToGroup
+              user={user}
+              onCancel={() => setAsk(null)}
+              onDone={() => {
+                setAsk(null)
+                onChange()
+              }}
+            />
+          ) : null}
           {ask === null ? (
             <div className="flex flex-wrap gap-2">
+              <button type="button" className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-brand/12 px-4 text-[13px] font-semibold whitespace-nowrap text-brand hover:bg-brand/20" onClick={() => setAsk('group')}>
+                <UserPlus size={14} className="shrink-0" /> Adicionar a grupo
+              </button>
               <button type="button" className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-brand/12 px-4 text-[13px] font-semibold whitespace-nowrap text-brand hover:bg-brand/20 disabled:cursor-not-allowed disabled:opacity-50" disabled={user.sessions === 0} onClick={() => setAsk('signout')}>
                 <LogOut size={14} className="shrink-0" /> Deslogar
               </button>

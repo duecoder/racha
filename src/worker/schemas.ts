@@ -92,6 +92,8 @@ export const otpVerifySchema = z.object({
 
 export const joinSchema = z.union([z.object({ memberId: id }), z.object({ newName: z.string() })])
 
+export const adminJoinSchema = z.object({ groupId: id })
+
 export const groupSchema = z.object({ name: z.string(), memberName: z.string().optional() })
 
 export const profileSchema = z.object({ name: z.string() })

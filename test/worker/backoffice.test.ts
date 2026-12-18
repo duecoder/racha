@@ -188,3 +188,76 @@ describe('accounts and groups', () => {
     expect(((await (await api('/backoffice/locks', { method: 'DELETE' }, admin.cookie)).json()) as { released: number }).released).toBe(1)
   })
 })
+
+describe('adding an account to a group', () => {
+  const add = (userId: string, groupId: string, cookie: string) => post(`/backoffice/users/${userId}/groups`, { groupId }, cookie)
+
+  it('hides the route from non-admins', async () => {
+    const plain = await loginAs('comum@example.com', 'Comum')
+    const other = await loginAs('outra@example.com', 'Outra')
+    expect((await add(other.userId, 'g1', plain.cookie)).status).toBe(404)
+  })
+
+  it('links the account to the group as a member and lists the group on the account', async () => {
+    const admin = await loginAs(ADMIN_EMAIL, 'Admin')
+    const daniel = await loginAs('daniel@example.com', 'Daniel Gianetti')
+    const res = await add(daniel.userId, 'g1', admin.cookie)
+    expect(res.status).toBe(201)
+    const body = (await res.json()) as { groupId: string; memberId: string; name: string }
+    expect(body).toMatchObject({ groupId: 'g1', name: 'Daniel Gianetti' })
+    expect(await env.DB.prepare('SELECT role, user_id FROM members WHERE id = ?').bind(body.memberId).first()).toEqual({ role: 'member', user_id: daniel.userId })
+    expect((await api('/state', {}, daniel.cookie)).status).toBe(200)
+    const users = (await (await api('/backoffice/users?q=daniel', {}, admin.cookie)).json()) as { users: AdminUser[] }
+    expect(users.users[0]!.groups).toEqual([{ id: 'g1', name: expect.any(String), role: 'member' }])
+  })
+
+  it('refuses a second link, unknown accounts, unknown, deleted and archived groups', async () => {
+    const admin = await loginAs(ADMIN_EMAIL, 'Admin')
+    const daniel = await loginAs('daniel@example.com', 'Daniel')
+    await addGroup('g2', 'Segundo')
+    await addGroup('g3', 'Terceiro')
+    await addGroup('g4', 'Quarto')
+    await env.DB.prepare("UPDATE groups SET archived_at = '2026-01-01T00:00:00.000Z' WHERE id = 'g3'").run()
+    await env.DB.prepare("UPDATE groups SET deleted_at = '2026-01-01T00:00:00.000Z' WHERE id = 'g4'").run()
+    expect((await add(daniel.userId, 'g2', admin.cookie)).status).toBe(201)
+    expect((await add(daniel.userId, 'g2', admin.cookie)).status).toBe(409)
+    expect((await add('nao-existe', 'g2', admin.cookie)).status).toBe(404)
+    expect((await add(daniel.userId, 'nao-existe', admin.cookie)).status).toBe(404)
+    expect((await add(daniel.userId, 'g4', admin.cookie)).status).toBe(404)
+    const archived = await add(daniel.userId, 'g3', admin.cookie)
+    expect(archived.status).toBe(409)
+    expect(((await archived.json()) as { error: { code: string } }).error.code).toBe('group_archived')
+    expect((await post(`/backoffice/users/${daniel.userId}/groups`, {}, admin.cookie)).status).toBe(400)
+  })
+
+  it('uses the e-mail name when the account has none and suffixes a taken name', async () => {
+    const admin = await loginAs(ADMIN_EMAIL, 'Admin')
+    await memberFor('ana1@example.com', 'Ana')
+    const ana = await loginAs('ana2@example.com', 'Ana')
+    const semNome = await loginAs('sem.nome@example.com', '   ')
+    const first = (await (await add(ana.userId, 'g1', admin.cookie)).json()) as { name: string }
+    expect(first.name).toBe('Ana 2')
+    const second = (await (await add(semNome.userId, 'g1', admin.cookie)).json()) as { name: string }
+    expect(second.name).toBe('sem.nome')
+  })
+
+  it('respects the member and per-account group limits', async () => {
+    const admin = await loginAs(ADMIN_EMAIL, 'Admin')
+    await addGroup('cheio', 'Cheio')
+    for (let n = 0; n < 30; n++) await memberFor(`p${n}@example.com`, `Pessoa ${n}`, 'cheio')
+    const late = await loginAs('late@example.com', 'Late')
+    const full = await add(late.userId, 'cheio', admin.cookie)
+    expect(full.status).toBe(422)
+    expect(((await full.json()) as { error: { code: string } }).error.code).toBe('too_many_members')
+    for (let n = 0; n < 20; n++) {
+      await addGroup(`gx${n}`, `Grupo ${n}`)
+      await env.DB.prepare('INSERT INTO members (id, name, name_key, created_at, user_id, group_id) VALUES (?, ?, ?, ?, ?, ?)')
+        .bind(crypto.randomUUID(), 'Late', `gx${n}:late`, new Date().toISOString(), late.userId, `gx${n}`)
+        .run()
+    }
+    await addGroup('extra', 'Extra')
+    const many = await add(late.userId, 'extra', admin.cookie)
+    expect(many.status).toBe(422)
+    expect(((await many.json()) as { error: { code: string } }).error.code).toBe('too_many_groups')
+  })
+})
