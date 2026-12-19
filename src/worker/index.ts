@@ -13,6 +13,7 @@ import { dataRoutes } from './data'
 import { countTotals } from './db'
 import type { Env } from './env'
 import { HttpError, errorBody } from './errors'
+import { shoppingRoutes } from './shoppingApi'
 import { groupAccess, groupsRoutes, invitesRoutes, manageRoutes } from './groupApi'
 import { SEED_GROUP_ID, ensureGroup, findGroup, listAllGroups } from './groups'
 import { clearAll, clearSeed, seedScenario } from './seed'
@@ -127,6 +128,8 @@ scoped.use('*', groupAccess)
 scoped.route('/', manageRoutes)
 
 scoped.route('/', dataRoutes)
+
+scoped.route('/shopping', shoppingRoutes)
 
 app.route('/groups/:gid', scoped)
 
