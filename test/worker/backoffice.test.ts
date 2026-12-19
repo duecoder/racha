@@ -189,6 +189,28 @@ describe('accounts and groups', () => {
   })
 })
 
+describe('photos', () => {
+  const PHOTO = 'data:image/jpeg;base64,/9j/4AAQ'
+
+  it('returns the account photo in accounts and the person photo in groups', async () => {
+    const admin = await loginAs(ADMIN_EMAIL, 'Admin')
+    const ana = await memberFor('ana@example.com', 'Ana')
+    const semConta = await addMember('Borinho')
+    await env.DB.prepare('UPDATE users SET avatar = ? WHERE id = ?').bind(PHOTO, ana.userId).run()
+    await env.DB.prepare('UPDATE members SET avatar = ? WHERE id = ?').bind(`${PHOTO}2`, semConta).run()
+    const users = (await (await api('/backoffice/users?q=ana', {}, admin.cookie)).json()) as { users: AdminUser[] }
+    expect(users.users[0]!.avatar).toBe(PHOTO)
+    const bruno = await loginAs('bruno@example.com', 'Bruno')
+    const none = (await (await api('/backoffice/users?q=bruno', {}, admin.cookie)).json()) as { users: AdminUser[] }
+    expect(none.users[0]!.id).toBe(bruno.userId)
+    expect(none.users[0]).not.toHaveProperty('avatar')
+    const groups = (await (await api('/backoffice/groups', {}, admin.cookie)).json()) as { groups: AdminGroup[] }
+    const members = groups.groups.find((group) => group.id === 'g1')!.members
+    expect(members.find((member) => member.id === ana.id)!.avatar).toBe(PHOTO)
+    expect(members.find((member) => member.id === semConta)!.avatar).toBe(`${PHOTO}2`)
+  })
+})
+
 describe('adding an account to a group', () => {
   const add = (userId: string, groupId: string, cookie: string) => post(`/backoffice/users/${userId}/groups`, { groupId }, cookie)
 

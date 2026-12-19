@@ -94,7 +94,7 @@ backoffice.get('/overview', async (c) => {
   return c.json(body)
 })
 
-type UserRow = { id: string; email: string; name: string; created_at: string; google: number; last: number | null; sessions: number; entries: number }
+type UserRow = { id: string; email: string; name: string; avatar: string | null; created_at: string; google: number; last: number | null; sessions: number; entries: number }
 
 function like(text: string): string {
   return `%${text.replace(/[\\%_]/g, (char) => `\\${char}`)}%`
@@ -107,7 +107,7 @@ backoffice.get('/users', async (c) => {
   const pattern = like(q)
   const { results } = await db
     .prepare(
-      `SELECT u.id, u.email, u.name, u.created_at, (u.google_sub IS NOT NULL) AS google,
+      `SELECT u.id, u.email, u.name, u.avatar, u.created_at, (u.google_sub IS NOT NULL) AS google,
         (SELECT MAX(created_at) FROM sessions WHERE user_id = u.id) AS last,
         (SELECT COUNT(*) FROM sessions WHERE user_id = u.id AND expires_at > ?1) AS sessions,
         (SELECT COUNT(*) FROM entries WHERE created_by_user = u.id AND deleted_at IS NULL) AS entries
@@ -135,6 +135,7 @@ backoffice.get('/users', async (c) => {
     id: row.id,
     email: row.email,
     name: row.name,
+    ...(row.avatar ? { avatar: row.avatar } : {}),
     createdAt: row.created_at,
     google: row.google === 1,
     admin: admins.has(row.email.toLowerCase()),
@@ -207,11 +208,11 @@ backoffice.get('/groups', async (c) => {
       .all<{ id: string; name: string; created_at: string; archived_at: string | null; deleted_at: string | null; entries: number }>(),
     db
       .prepare(
-        `SELECT m.id, m.group_id, m.name, m.role, u.email,
+        `SELECT m.id, m.group_id, m.name, m.role, u.email, COALESCE(u.avatar, m.avatar) AS avatar,
           (SELECT COUNT(*) FROM entries e WHERE e.group_id = m.group_id AND e.deleted_at IS NULL AND (e.paid_by = m.id OR e.from_id = m.id)) AS entries
          FROM members m LEFT JOIN users u ON u.id = m.user_id ORDER BY m.created_at, m.id`,
       )
-      .all<{ id: string; group_id: string; name: string; role: 'owner' | 'member'; email: string | null; entries: number }>(),
+      .all<{ id: string; group_id: string; name: string; role: 'owner' | 'member'; email: string | null; avatar: string | null; entries: number }>(),
   ])
   const out: AdminGroup[] = groups.results.map((group) => ({
     id: group.id,
@@ -222,7 +223,7 @@ backoffice.get('/groups', async (c) => {
     entries: group.entries,
     members: members.results
       .filter((member) => member.group_id === group.id)
-      .map((member) => ({ id: member.id, name: member.name, role: member.role, claimed: member.email !== null, entries: member.entries, ...(member.email ? { email: member.email } : {}) })),
+      .map((member) => ({ id: member.id, name: member.name, role: member.role, claimed: member.email !== null, entries: member.entries, ...(member.email ? { email: member.email } : {}), ...(member.avatar ? { avatar: member.avatar } : {}) })),
   }))
   return c.json({ groups: out })
 })

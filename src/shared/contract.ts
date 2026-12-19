@@ -183,6 +183,7 @@ export type AdminUser = {
   google: boolean
   admin: boolean
   lastLoginAt: number | null
+  avatar?: string
   sessions: number
   entries: number
   groups: { id: string; name: string; role: 'owner' | 'member' }[]
@@ -195,7 +196,7 @@ export type AdminGroup = {
   deleted: boolean
   createdAt: string
   entries: number
-  members: { id: string; name: string; role: 'owner' | 'member'; email?: string; claimed: boolean; entries: number }[]
+  members: { id: string; name: string; role: 'owner' | 'member'; email?: string; avatar?: string; claimed: boolean; entries: number }[]
 }
 
 export type AdminLock = { client: string; failures: number; lockedFor: number }
