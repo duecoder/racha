@@ -99,7 +99,7 @@ function Row({ item, list, purchases, readOnly, market }: { item: ShoppingItem; 
           </span>
         </span>
         <span className="flex shrink-0 flex-col items-end gap-1">
-          {status === 'pending' && !market ? null : <StatusPill status={status} />}
+          {status === 'pending' ? null : <StatusPill status={status} />}
           {assignees.length > 0 ? (
             <span className="flex -space-x-2" style={{ ['--avatar-ring' as string]: 'var(--color-surface)' }}>
               {assignees.slice(0, 3).map((member) => (
@@ -149,8 +149,8 @@ export function Lista({ id }: { id: string }) {
   const event = list ? data.events.find((candidate) => candidate.id === list.eventId) : undefined
   const backHref = `#${inGroup(event ? `/listas/e/${encodeURIComponent(event.id)}` : '/listas')}`
   const back = (
-    <a href={backHref} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-muted hover:text-ink">
-      <ChevronLeft size={18} /> {event ? event.name : 'Listas'}
+    <a href={backHref} className="inline-flex min-h-11 min-w-0 max-w-[48%] items-center gap-1 text-sm font-semibold text-muted hover:text-ink">
+      <ChevronLeft size={18} className="shrink-0" /> <span className="truncate">{event ? event.name : 'Listas'}</span>
     </a>
   )
   if (!list) {

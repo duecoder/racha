@@ -29,7 +29,7 @@ function Missing({ title, fallback }: { title: string; fallback: string }) {
   )
 }
 
-export function ListaSheet({ listId, eventId, fallback }: SheetProps & { listId: string | null; eventId: string | null }) {
+function ListaSheetForm({ listId, eventId, fallback }: SheetProps & { listId: string | null; eventId: string | null }) {
   const { data, mutate } = useShopping()
   const { closing, close, onClosed } = useSheetClose(fallback)
   const existing = listId ? data?.lists.find((list) => list.id === listId) : undefined
@@ -110,7 +110,7 @@ export function ListaSheet({ listId, eventId, fallback }: SheetProps & { listId:
   )
 }
 
-export function EventoSheet({ eventId, fallback }: SheetProps & { eventId: string | null }) {
+function EventoSheetForm({ eventId, fallback }: SheetProps & { eventId: string | null }) {
   const { data, mutate } = useShopping()
   const { closing, close, onClosed } = useSheetClose(fallback)
   const existing = eventId ? data?.events.find((event) => event.id === eventId) : undefined
@@ -189,7 +189,7 @@ export function EventoSheet({ eventId, fallback }: SheetProps & { eventId: strin
   )
 }
 
-export function ItemSheet({ listId, itemId, fallback }: SheetProps & { listId: string; itemId: string | null }) {
+function ItemSheetForm({ listId, itemId, fallback }: SheetProps & { listId: string; itemId: string | null }) {
   const { data, mutate } = useShopping()
   const { state, meId } = useApp()
   const { closing, close, onClosed } = useSheetClose(fallback)
@@ -365,7 +365,7 @@ export function ItemSheet({ listId, itemId, fallback }: SheetProps & { listId: s
   )
 }
 
-export function CompraSheet({ itemId, purchaseId, fallback }: SheetProps & { itemId: string; purchaseId: string | null }) {
+function CompraSheetForm({ itemId, purchaseId, fallback }: SheetProps & { itemId: string; purchaseId: string | null }) {
   const { data, mutate } = useShopping()
   const { state, meId } = useApp()
   const { closing, close, onClosed } = useSheetClose(fallback)
@@ -434,7 +434,7 @@ export function CompraSheet({ itemId, purchaseId, fallback }: SheetProps & { ite
   )
 }
 
-export function ModeloSheet({ fallback }: SheetProps) {
+function ModeloForm({ fallback }: SheetProps) {
   const { data, mutate } = useShopping()
   const { closing, close, onClosed } = useSheetClose(fallback)
   const toast = useToast()
@@ -492,4 +492,41 @@ export function ModeloSheet({ fallback }: SheetProps) {
       </div>
     </Sheet>
   )
+}
+
+function Loading({ fallback }: SheetProps) {
+  const { closing, close, onClosed } = useSheetClose(fallback)
+  return (
+    <Sheet title="Carregando" onClose={close} closing={closing} onClosed={onClosed}>
+      <div className="space-y-3 py-2" aria-busy="true">
+        <div className="skeleton h-12 rounded-control" />
+        <div className="skeleton h-12 rounded-control" />
+        <div className="skeleton h-12 rounded-control" />
+      </div>
+    </Sheet>
+  )
+}
+
+function useReady(): boolean {
+  return useShopping().data !== null
+}
+
+export function ListaSheet(props: Parameters<typeof ListaSheetForm>[0]) {
+  return useReady() ? <ListaSheetForm {...props} /> : <Loading fallback={props.fallback} />
+}
+
+export function EventoSheet(props: Parameters<typeof EventoSheetForm>[0]) {
+  return useReady() ? <EventoSheetForm {...props} /> : <Loading fallback={props.fallback} />
+}
+
+export function ItemSheet(props: Parameters<typeof ItemSheetForm>[0]) {
+  return useReady() ? <ItemSheetForm {...props} /> : <Loading fallback={props.fallback} />
+}
+
+export function CompraSheet(props: Parameters<typeof CompraSheetForm>[0]) {
+  return useReady() ? <CompraSheetForm {...props} /> : <Loading fallback={props.fallback} />
+}
+
+export function ModeloSheet(props: Parameters<typeof ModeloForm>[0]) {
+  return useReady() ? <ModeloForm {...props} /> : <Loading fallback={props.fallback} />
 }
