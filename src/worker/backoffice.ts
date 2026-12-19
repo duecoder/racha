@@ -9,7 +9,7 @@ import { listAttempts, releaseAttempts } from './attempts'
 import { cloudflareConfigured, fetchD1Series, fetchD1Size, fetchWorkerSeries } from './cloudflare'
 import { countMembers, isUniqueViolation } from './db'
 import { HttpError } from './errors'
-import { countUserGroups, createJoinedMember, deleteGroup, findGroup, findMembership, restoreGroup, uniqueMemberName } from './groups'
+import { claimMember, countUserGroups, createJoinedMember, deleteGroup, findGroup, findMembership, restoreGroup, uniqueMemberName } from './groups'
 import { parseAdminEmails } from './permissions'
 import { adminJoinSchema } from './schemas'
 import { authOf } from './session'
@@ -156,12 +156,21 @@ backoffice.post('/users/:id/groups', json(adminJoinSchema), async (c) => {
   const userId = c.req.param('id')
   const user = await db.prepare('SELECT name, email FROM users WHERE id = ?').bind(userId).first<{ name: string; email: string }>()
   if (!user) throw new HttpError(404, 'not_found', 'Conta não encontrada')
-  const group = await findGroup(db, c.req.valid('json').groupId)
+  const input = c.req.valid('json')
+  const group = await findGroup(db, input.groupId)
   if (!group) throw new HttpError(404, 'not_found', 'Grupo não encontrado')
   if (group.archived_at !== null) throw new HttpError(409, 'group_archived', 'Este grupo está arquivado e não aceita novas pessoas')
   if (await findMembership(db, group.id, userId)) throw new HttpError(409, 'already_member', 'Esta conta já faz parte do grupo')
   if ((await countUserGroups(db, userId)) >= LIMITS.maxGroupsPerUser) {
     throw new HttpError(422, 'too_many_groups', `Cada conta pode estar em até ${LIMITS.maxGroupsPerUser} grupos`)
+  }
+  if (input.memberId) {
+    const result = await claimMember(db, group.id, userId, input.memberId)
+    if (result === 'missing') throw new HttpError(404, 'not_found', 'Pessoa não encontrada')
+    if (result === 'taken') throw new HttpError(409, 'member_taken', 'Essa pessoa já pertence a outra conta')
+    if (result === 'has_member') throw new HttpError(409, 'already_member', 'Esta conta já faz parte do grupo')
+    const claimed = await db.prepare('SELECT name FROM members WHERE id = ?').bind(input.memberId).first<{ name: string }>()
+    return c.json({ groupId: group.id, memberId: input.memberId, name: claimed?.name ?? '' })
   }
   if ((await countMembers(db, group.id)) >= LIMITS.maxMembers) throw new HttpError(422, 'too_many_members', `O grupo aceita até ${LIMITS.maxMembers} pessoas`)
   const base = cleanName((user.name.trim() || user.email.split('@')[0] || 'Pessoa').slice(0, LIMITS.nameMax))

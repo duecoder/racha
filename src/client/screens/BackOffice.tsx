@@ -361,6 +361,7 @@ function AddToGroup({ user, onDone, onCancel }: { user: AdminUser; onDone: () =>
   const toast = useToast()
   const { data, error } = useCached('groups', () => backoffice.groups(), { ttl: 60000 })
   const [groupId, setGroupId] = useState('')
+  const [memberId, setMemberId] = useState('')
   const [busy, setBusy] = useState(false)
   const taken = new Set(user.groups.map((group) => group.id))
   const options = [
@@ -368,11 +369,17 @@ function AddToGroup({ user, onDone, onCancel }: { user: AdminUser; onDone: () =>
     ...(data?.groups ?? []).filter((group) => !group.deleted && !group.archived && !taken.has(group.id)).map((group) => ({ value: group.id, label: group.name })),
   ]
 
+  const unclaimed = (data?.groups.find((group) => group.id === groupId)?.members ?? []).filter((member) => !member.claimed)
+  const memberOptions = [
+    { value: '', label: 'Pessoa nova, com o nome da conta' },
+    ...unclaimed.map((member) => ({ value: member.id, label: member.entries > 0 ? `${member.name} (${member.entries} ${member.entries === 1 ? 'lançamento' : 'lançamentos'})` : member.name })),
+  ]
+
   const add = async () => {
     if (!groupId || busy) return
     setBusy(true)
     try {
-      const added = await backoffice.addToGroup(user.id, groupId)
+      const added = await backoffice.addToGroup(user.id, groupId, memberId || undefined)
       invalidateCached('groups')
       toast.show(`${user.name} entrou como ${added.name}`)
       onDone()
@@ -386,7 +393,24 @@ function AddToGroup({ user, onDone, onCancel }: { user: AdminUser; onDone: () =>
     <div role="group" aria-label={`Adicionar ${user.name} a um grupo`} className="w-full space-y-3 rounded-2xl bg-raised p-4">
       <p className="text-[15px] leading-snug font-medium">Adicionar {user.name} a um grupo</p>
       {error ? <p className="text-sm text-negative">Não foi possível carregar os grupos.</p> : null}
-      <Select id={`add-group-${user.id}`} label="Grupo" value={groupId} options={options} onChange={setGroupId} />
+      <Select
+        id={`add-group-${user.id}`}
+        label="Grupo"
+        value={groupId}
+        options={options}
+        onChange={(value) => {
+          setGroupId(value)
+          setMemberId('')
+        }}
+      />
+      {groupId ? (
+        <div>
+          <label htmlFor={`add-member-${user.id}`} className="label">
+            Quem é esta conta no grupo?
+          </label>
+          <Select id={`add-member-${user.id}`} label="Pessoa no grupo" value={memberId} options={memberOptions} onChange={setMemberId} />
+        </div>
+      ) : null}
       {data && options.length === 1 ? <p className="text-sm text-muted">Não há grupos ativos disponíveis para esta conta.</p> : null}
       <div className="grid grid-cols-2 gap-2">
         <button type="button" className="btn-soft h-11" onClick={onCancel}>
