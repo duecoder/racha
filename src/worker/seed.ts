@@ -41,6 +41,10 @@ export async function clearSeed(db: D1Database, groupId: string): Promise<{ memb
       db.prepare(`DELETE FROM entries WHERE id IN (${entryMarks})`).bind(...entryIds),
     )
   }
+  statements.push(
+    db.prepare(`DELETE FROM shopping_purchases WHERE member_id IN (${marks})`).bind(...memberIds),
+    db.prepare(`DELETE FROM shopping_item_assignees WHERE member_id IN (${marks})`).bind(...memberIds),
+  )
   statements.push(db.prepare(`DELETE FROM members WHERE id IN (${marks})`).bind(...memberIds))
   await db.batch(statements)
   return { members: memberIds.length, entries: entryIds.length }
@@ -50,6 +54,11 @@ export async function clearAll(db: D1Database, groupId: string): Promise<{ membe
   const [members, entries] = await Promise.all([countMembers(db, groupId), countEntries(db, groupId)])
   const scoped = '(SELECT id FROM entries WHERE group_id = ?)'
   await db.batch([
+    db.prepare('DELETE FROM shopping_purchases WHERE group_id = ?').bind(groupId),
+    db.prepare('DELETE FROM shopping_item_assignees WHERE item_id IN (SELECT id FROM shopping_items WHERE group_id = ?)').bind(groupId),
+    db.prepare('DELETE FROM shopping_items WHERE group_id = ?').bind(groupId),
+    db.prepare('DELETE FROM shopping_lists WHERE group_id = ?').bind(groupId),
+    db.prepare('DELETE FROM shopping_events WHERE group_id = ?').bind(groupId),
     db.prepare(`DELETE FROM entry_item_shares WHERE item_id IN (SELECT id FROM entry_items WHERE entry_id IN ${scoped})`).bind(groupId),
     db.prepare(`DELETE FROM entry_items WHERE entry_id IN ${scoped}`).bind(groupId),
     db.prepare(`DELETE FROM entry_receipts WHERE entry_id IN ${scoped}`).bind(groupId),

@@ -4,7 +4,7 @@ export const DEFAULT_EMAIL = 'padrao-admin@example.com'
 export const ADMIN_EMAIL = 'admin@example.com'
 export const GROUP = 'g1'
 
-const DATA_PATH = /^\/(?:state|export|presence|members|entries)(?:[/?]|$)/
+const DATA_PATH = /^\/(?:state|export|presence|members|entries|shopping)(?:[/?]|$)/
 
 let defaultCookie = ''
 
@@ -31,6 +31,11 @@ export async function loginAs(email: string, name = 'Pessoa', ttlSeconds = 90 * 
 
 export async function resetDb(): Promise<void> {
   await env.DB.batch([
+    env.DB.prepare('DELETE FROM shopping_purchases'),
+    env.DB.prepare('DELETE FROM shopping_item_assignees'),
+    env.DB.prepare('DELETE FROM shopping_items'),
+    env.DB.prepare('DELETE FROM shopping_lists'),
+    env.DB.prepare('DELETE FROM shopping_events'),
     env.DB.prepare('DELETE FROM entry_item_shares'),
     env.DB.prepare('DELETE FROM entry_items'),
     env.DB.prepare('DELETE FROM entry_receipts'),

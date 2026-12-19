@@ -147,6 +147,10 @@ export async function deleteAccount(db: D1Database, userId: string, email: strin
     db.prepare('UPDATE groups SET created_by_user = NULL WHERE created_by_user = ?').bind(userId),
     db.prepare('UPDATE group_invites SET created_by_user = NULL WHERE created_by_user = ?').bind(userId),
     db.prepare('UPDATE entries SET created_by_user = NULL WHERE created_by_user = ?').bind(userId),
+    db.prepare('UPDATE shopping_events SET created_by_user = NULL WHERE created_by_user = ?').bind(userId),
+    db.prepare('UPDATE shopping_lists SET created_by_user = NULL WHERE created_by_user = ?').bind(userId),
+    db.prepare('UPDATE shopping_items SET created_by_user = NULL WHERE created_by_user = ?').bind(userId),
+    db.prepare('UPDATE shopping_purchases SET created_by_user = NULL WHERE created_by_user = ?').bind(userId),
     db.prepare('DELETE FROM users WHERE id = ?').bind(userId),
   ])
 }

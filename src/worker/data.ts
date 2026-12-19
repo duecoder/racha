@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import type { Context } from 'hono'
+import { loadShoppingState } from './shopping'
 import { LIMITS } from '../shared/contract'
 import type { Entry, EntryInput, Member } from '../shared/contract'
 import {
@@ -73,7 +74,8 @@ dataRoutes.get('/export', async (c) => {
   const state = await buildState(c.env.DB, group.name, undefined, group.id)
   const day = new Date().toISOString().slice(0, 10)
   c.header('Content-Disposition', `attachment; filename="racha-${day}.json"`)
-  return c.json(state)
+  const shopping = await loadShoppingState(c.env.DB, group.id, undefined, false)
+  return c.json({ ...state, shopping })
 })
 
 dataRoutes.patch('/members/:id', json(memberSchema), async (c) => {

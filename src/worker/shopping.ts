@@ -320,7 +320,7 @@ export async function deleteList(db: D1Database, groupId: string, id: string, no
 export async function deleteEvent(db: D1Database, groupId: string, id: string, nowIso: string): Promise<void> {
   await db.batch([
     db.prepare('UPDATE shopping_events SET deleted_at = ? WHERE id = ? AND group_id = ? AND deleted_at IS NULL').bind(nowIso, id, groupId),
-    db.prepare('UPDATE shopping_lists SET event_id = NULL WHERE event_id = ? AND group_id = ?').bind(id, groupId),
+    db.prepare('UPDATE shopping_lists SET event_id = NULL, template_key = NULL WHERE event_id = ? AND group_id = ?').bind(id, groupId),
   ])
 }
 
