@@ -1,4 +1,4 @@
-import type { AdminGroup, AdminLock, AdminUser, Entry, EntryInput, GroupState, GroupSummary, InviteCreated, InviteInfo, InvitePreview, JoinInput, MeResponse, Member, OverviewResponse } from '../shared/contract'
+import type { ShoppingEvent, ShoppingEventInput, ShoppingItem, ShoppingItemInput, ShoppingList, ShoppingListInput, ShoppingPurchase, ShoppingPurchaseInput, ShoppingState, AdminGroup, AdminLock, AdminUser, Entry, EntryInput, GroupState, GroupSummary, InviteCreated, InviteInfo, InvitePreview, JoinInput, MeResponse, Member, OverviewResponse } from '../shared/contract'
 
 export class ApiFailure extends Error {
   readonly status: number
@@ -143,6 +143,41 @@ export const api = {
     await send('POST', g('/leave'), {})
   },
   state: () => json<GroupState>('GET', g('/state')),
+  shopping: () => json<ShoppingState>('GET', g('/shopping')),
+  createShoppingEvent: (input: ShoppingEventInput) => json<ShoppingEvent>('POST', g('/shopping/events'), input),
+  updateShoppingEvent: (id: string, input: ShoppingEventInput) => json<ShoppingEvent>('PATCH', g(`/shopping/events/${id}`), input),
+  archiveShoppingEvent: async (id: string, archive: boolean) => {
+    await send('POST', g(`/shopping/events/${id}/${archive ? 'archive' : 'unarchive'}`), {})
+  },
+  deleteShoppingEvent: async (id: string) => {
+    await send('DELETE', g(`/shopping/events/${id}`))
+  },
+  createShoppingList: (input: ShoppingListInput) => json<ShoppingList>('POST', g('/shopping/lists'), input),
+  updateShoppingList: (id: string, input: ShoppingListInput) => json<ShoppingList>('PATCH', g(`/shopping/lists/${id}`), input),
+  archiveShoppingList: async (id: string, archive: boolean) => {
+    await send('POST', g(`/shopping/lists/${id}/${archive ? 'archive' : 'unarchive'}`), {})
+  },
+  deleteShoppingList: async (id: string) => {
+    await send('DELETE', g(`/shopping/lists/${id}`))
+  },
+  duplicateShoppingList: (id: string, name?: string) => json<ShoppingList>('POST', g(`/shopping/lists/${id}/duplicate`), name ? { name } : {}),
+  createShoppingItem: (listId: string, input: ShoppingItemInput) => json<ShoppingItem>('POST', g(`/shopping/lists/${listId}/items`), input),
+  updateShoppingItem: (id: string, input: Partial<ShoppingItemInput> & { listId?: string }) => json<ShoppingItem>('PATCH', g(`/shopping/items/${id}`), input),
+  deleteShoppingItem: async (id: string) => {
+    await send('DELETE', g(`/shopping/items/${id}`))
+  },
+  assumeShoppingItem: async (id: string) => {
+    await send('PUT', g(`/shopping/items/${id}/assignees/me`), {})
+  },
+  leaveShoppingItem: async (id: string) => {
+    await send('DELETE', g(`/shopping/items/${id}/assignees/me`))
+  },
+  createShoppingPurchase: (itemId: string, input: ShoppingPurchaseInput) => json<ShoppingPurchase>('POST', g(`/shopping/items/${itemId}/purchases`), input),
+  updateShoppingPurchase: (id: string, input: ShoppingPurchaseInput) => json<ShoppingPurchase>('PATCH', g(`/shopping/purchases/${id}`), input),
+  deleteShoppingPurchase: async (id: string) => {
+    await send('DELETE', g(`/shopping/purchases/${id}`))
+  },
+  applyShoppingTemplate: (key: string) => json<{ eventId: string }>('POST', g(`/shopping/templates/${key}`), {}),
   renameMember: (id: string, name: string) => json<Member>('PATCH', g(`/members/${id}`), { name }),
   setAvatar: async (id: string, image: string) => {
     await send('PUT', g(`/members/${id}/avatar`), { image })

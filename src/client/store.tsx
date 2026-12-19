@@ -32,6 +32,7 @@ type AppValue = {
   deleteAccount: () => Promise<void>
   reloadAccount: () => Promise<void>
   retryBoot: () => void
+  setExtraRefresh: (action: (() => Promise<void>) | null) => void
   refresh: () => Promise<void>
   mutate: <T>(action: () => Promise<T>, retry?: () => void) => Promise<T | undefined>
 }
@@ -59,6 +60,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [online, setOnline] = useState<string[]>([])
   const requestCounter = useRef(0)
   const phaseRef = useRef<Phase>('boot')
+  const extraRefresh = useRef<(() => Promise<void>) | null>(null)
+  const setExtraRefresh = useCallback((action: (() => Promise<void>) | null) => {
+    extraRefresh.current = action
+  }, [])
 
   const updatePhase = useCallback((next: Phase) => {
     phaseRef.current = next
@@ -173,7 +178,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     if (phaseRef.current !== 'ready') return
     const id = groupRef.current
-    if (id) await Promise.all([loadState(id), refreshGroups()])
+    const extra = extraRefresh.current
+    if (id) await Promise.all([loadState(id), refreshGroups(), extra ? extra() : Promise.resolve()])
     else await refreshGroups()
   }, [loadState, refreshGroups])
 
@@ -300,10 +306,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       deleteAccount,
       reloadAccount,
       retryBoot: () => void boot(),
+      setExtraRefresh,
       refresh,
       mutate,
     }),
-    [phase, notice, account, googleClientId, state, groups, groupId, selectGroup, refreshGroups, createGroup, join, refreshing, online, googleLogin, requestCode, verifyCode, logout, deleteAccount, reloadAccount, boot, refresh, mutate],
+    [phase, notice, account, googleClientId, state, groups, groupId, selectGroup, refreshGroups, createGroup, join, refreshing, online, googleLogin, requestCode, verifyCode, logout, deleteAccount, reloadAccount, boot, refresh, mutate, setExtraRefresh],
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
