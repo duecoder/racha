@@ -177,7 +177,7 @@ export function Lista({ id }: { id: string }) {
   const itemPath = `/listas/l/${encodeURIComponent(list.id)}`
 
   return (
-    <div className={`space-y-4 ${market ? 'pb-20' : ''}`}>
+    <div className={`space-y-4 ${market ? 'pb-32' : ''}`}>
       <div className="flex items-center justify-between gap-2">
         {back}
         <div className="flex items-center gap-2">
@@ -270,7 +270,7 @@ export function Lista({ id }: { id: string }) {
       )}
 
       {market ? (
-        <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+84px)] z-10 px-4 lg:bottom-4 lg:left-64">
+        <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+104px)] z-10 px-4 lg:bottom-4 lg:left-64">
           <div className="mx-auto flex max-w-[640px] items-center justify-between gap-3 rounded-full bg-raised px-5 py-3 ring-1 ring-white/10 shadow-lg">
             <span className="text-sm text-muted">Gasto até agora</span>
             <span className="text-lg font-bold">{formatBRL(stats.spending.spent)}</span>
