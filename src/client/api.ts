@@ -64,7 +64,7 @@ export const backoffice = {
   overview: (range: string) => json<OverviewResponse>('GET', `/backoffice/overview?range=${encodeURIComponent(range)}`),
   users: (q: string) => json<{ users: AdminUser[]; total: number }>('GET', `/backoffice/users?q=${encodeURIComponent(q)}`),
   signOut: (id: string) => json<{ revoked: number }>('POST', `/backoffice/users/${encodeURIComponent(id)}/signout`, {}),
-  addToGroup: (id: string, groupId: string) => json<{ groupId: string; memberId: string; name: string }>('POST', `/backoffice/users/${encodeURIComponent(id)}/groups`, { groupId }),
+  addToGroup: (id: string, groupId: string, memberId?: string) => json<{ groupId: string; memberId: string; name: string }>('POST', `/backoffice/users/${encodeURIComponent(id)}/groups`, memberId ? { groupId, memberId } : { groupId }),
   deleteUser: async (id: string) => {
     await send('DELETE', `/backoffice/users/${encodeURIComponent(id)}`)
   },
