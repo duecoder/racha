@@ -445,7 +445,7 @@ function AccountRow({ user, onChange }: { user: AdminUser; onChange: () => void 
   return (
     <li className="border-t border-line first:border-t-0">
       <button type="button" className="flex min-h-16 w-full items-center gap-3 py-2 text-left" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-        <Avatar name={user.name} size={40} />
+        <Avatar name={user.name} src={user.avatar} size={40} />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
             <span className="truncate font-semibold">{user.name}</span>
@@ -615,7 +615,7 @@ function Groups() {
           <ul>
             {group.members.map((member) => (
               <li key={member.id} className="flex items-center gap-3 border-t border-line py-2 first:border-t-0">
-                <Avatar name={member.name} size={32} />
+                <Avatar name={member.name} src={member.avatar} size={32} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">
                     <span className="truncate text-[15px] font-medium">{member.name}</span>
