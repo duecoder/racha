@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { Layout } from './components/Layout'
 import { AppSkeleton } from './components/Skeleton'
-import { groupPath, isTab, parseGroupRoute, replaceRoute, useRoute } from './router'
+import { groupPath, isTab, parseGroupRoute, parseListas, replaceRoute, useRoute } from './router'
+import type { ListasRoute } from './router'
 import { readLastGroup } from './storage'
 import { BackOffice } from './screens/BackOffice'
 import { AcertoSheet } from './screens/AcertoSheet'
@@ -17,8 +18,13 @@ import { FeedbackSheet } from './screens/FeedbackSheet'
 import { PerfilSheet } from './screens/PerfilSheet'
 import { PessoaSheet } from './screens/PessoaSheet'
 import { Painel } from './screens/Painel'
+import { Evento } from './screens/Evento'
+import { Lista } from './screens/Lista'
+import { Listas } from './screens/Listas'
+import { CompraSheet, EventoSheet, ItemSheet, ListaSheet, ModeloSheet } from './screens/ListasSheets'
 import { Pessoas } from './screens/Pessoas'
 import { Resumo } from './screens/Resumo'
+import { ShoppingProvider } from './shopping'
 import { AppProvider, useApp } from './store'
 import { ToastProvider } from './toast'
 
@@ -43,11 +49,17 @@ function Offline() {
 
 function Main({ groupId, inner }: { groupId: string; inner: string }) {
   const lastTab = useRef('/')
+  const lastListas = useRef<ListasRoute>({ view: { screen: 'home' }, sheet: null, parent: '/listas' })
 
   if (isTab(inner)) lastTab.current = inner
-  const activeTab = inner === '/painel' ? '/painel' : lastTab.current
+  const listas = parseListas(inner)
+  if (listas) {
+    lastTab.current = '/listas'
+    lastListas.current = { ...listas, sheet: null }
+  }
+  const activeTab = inner === '/painel' || inner === '/atividade' ? inner : lastTab.current
   const route = useRoute()
-  const fallback = groupPath(groupId, activeTab === '/painel' ? '/painel' : activeTab)
+  const fallback = groupPath(groupId, listas ? listas.parent : activeTab === '/listas' ? lastListas.current.parent : activeTab)
 
   const [, entryParam] = /^\/(?:despesa|acerto)\/(.+)$/.exec(inner) ?? []
   const sheet = inner.startsWith('/despesa')
@@ -64,14 +76,29 @@ function Main({ groupId, inner }: { groupId: string; inner: string }) {
             ? 'config'
             : null
 
+  const purchaseParam = route.query.get('c')
   let screen = <Resumo />
-  if (activeTab === '/atividade') screen = <Atividade />
+  if (activeTab === '/listas') {
+    const { view } = lastListas.current
+    screen = view.screen === 'evento' ? <Evento id={view.id} /> : view.screen === 'lista' ? <Lista id={view.id} /> : <Listas />
+  } else if (activeTab === '/atividade') screen = <Atividade />
   else if (activeTab === '/pessoas') screen = <Pessoas />
   else if (activeTab === '/painel') screen = <Painel />
 
+  const listaSheet = listas?.sheet ?? null
+  const eventIdOfRoute = listas && listas.view.screen === 'evento' ? listas.view.id : null
+
   return (
-    <>
+    <ShoppingProvider key={groupId} enabled={activeTab === '/listas'}>
       <Layout activeTab={activeTab}>{screen}</Layout>
+      {listaSheet?.kind === 'lista-nova' ? <ListaSheet key={route.path} listId={null} eventId={eventIdOfRoute} fallback={fallback} /> : null}
+      {listaSheet?.kind === 'lista-config' ? <ListaSheet key={route.path} listId={listaSheet.id} eventId={null} fallback={fallback} /> : null}
+      {listaSheet?.kind === 'evento-novo' ? <EventoSheet key={route.path} eventId={null} fallback={fallback} /> : null}
+      {listaSheet?.kind === 'evento-config' ? <EventoSheet key={route.path} eventId={listaSheet.id} fallback={fallback} /> : null}
+      {listaSheet?.kind === 'modelo' ? <ModeloSheet key={route.path} fallback={fallback} /> : null}
+      {listaSheet?.kind === 'item-novo' ? <ItemSheet key={route.path} listId={listaSheet.listId} itemId={null} fallback={fallback} /> : null}
+      {listaSheet?.kind === 'item' ? <ItemSheet key={route.path} listId={listaSheet.listId} itemId={listaSheet.itemId} fallback={fallback} /> : null}
+      {listaSheet?.kind === 'compra' ? <CompraSheet key={route.path + route.query.toString()} itemId={listaSheet.itemId} purchaseId={purchaseParam} fallback={fallback} /> : null}
       {sheet === 'despesa' ? <DespesaSheet key={route.path} entryId={entryParam ?? null} fallback={fallback} /> : null}
       {sheet === 'pessoa' ? <PessoaSheet key={route.path} memberId={decodeURIComponent(inner.slice('/pessoa/'.length))} fallback={fallback} /> : null}
       {sheet === 'perfil' ? <PerfilSheet key={route.path} fallback={fallback} /> : null}
@@ -80,7 +107,7 @@ function Main({ groupId, inner }: { groupId: string; inner: string }) {
       {sheet === 'acerto' ? (
         <AcertoSheet key={route.path + route.query.toString()} entryId={entryParam ?? null} query={route.query} fallback={fallback} />
       ) : null}
-    </>
+    </ShoppingProvider>
   )
 }
 

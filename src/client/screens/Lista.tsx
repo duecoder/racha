@@ -1,0 +1,282 @@
+import { ChevronLeft, Plus, Search, Settings, ShoppingBasket, UserX } from 'lucide-react'
+import { useState } from 'react'
+import type { ShoppingItem, ShoppingList, ShoppingPurchase } from '../../shared/contract'
+import { formatBRL } from '../../shared/money'
+import { filterItems, formatQuantityUnit, groupByCategory, itemRemaining, itemStatus, listStats, purchasesOf } from '../../shared/shopping'
+import type { ItemFilter, ShoppingStatus } from '../../shared/shopping'
+import { Avatar } from '../components/Avatar'
+import { ProgressBar, StatusMark, StatusPill, UnpricedNote, progressText } from '../components/ShoppingBits'
+import { ListSkeleton } from '../components/Skeleton'
+import { api } from '../api'
+import { dayLabel } from '../format'
+import { inGroup, openSheet } from '../router'
+import { useShopping } from '../shopping'
+import { useApp } from '../store'
+import { useToast } from '../toast'
+
+type Mode = 'open' | 'all' | 'mine' | 'unassigned'
+
+const FILTERS: { id: Mode; label: string }[] = [
+  { id: 'open', label: 'Pendentes' },
+  { id: 'all', label: 'Todos' },
+  { id: 'mine', label: 'Meus' },
+  { id: 'unassigned', label: 'Sem responsável' },
+]
+
+const memory: { mode: Mode; market: boolean } = { mode: 'open', market: false }
+
+function quantityText(item: ShoppingItem, status: ShoppingStatus, remaining: number | null): string {
+  if (item.quantity === null) return 'A definir'
+  if (status === 'partial' && remaining !== null) return `faltam ${formatQuantityUnit(remaining, item.unit)}`
+  return formatQuantityUnit(item.quantity, item.unit)
+}
+
+function Row({ item, list, purchases, readOnly, market }: { item: ShoppingItem; list: ShoppingList; purchases: ShoppingPurchase[]; readOnly: boolean; market: boolean }) {
+  const { state } = useApp()
+  const { mutate } = useShopping()
+  const toast = useToast()
+  const own = purchasesOf(item, purchases)
+  const status = itemStatus(item, own)
+  const remaining = itemRemaining(item, own)
+  const members = state?.members ?? []
+  const assignees = item.assigneeIds.map((id) => members.find((member) => member.id === id)).filter((member) => member !== undefined)
+  const done = status === 'purchased' || status === 'already_have' || status === 'cancelled'
+  const open = () => openSheet(`/listas/l/${encodeURIComponent(list.id)}/item/${encodeURIComponent(item.id)}`)
+  const buy = async (quantity: number | null) => {
+    const created = await mutate(() => api.createShoppingPurchase(item.id, { quantity, total: null }))
+    if (created) {
+      toast.show(`${item.name} marcado como comprado`, {
+        actionLabel: 'Informar preço',
+        onAction: () => openSheet(`/listas/l/${encodeURIComponent(list.id)}/compra/${encodeURIComponent(item.id)}?c=${encodeURIComponent(created.id)}`),
+      })
+    }
+  }
+  const toggle = async () => {
+    if (readOnly) return
+    if (status === 'already_have' || status === 'cancelled') {
+      await mutate(() => api.updateShoppingItem(item.id, { state: 'active' }))
+      return
+    }
+    if (status === 'pending' || status === 'partial') {
+      await buy(status === 'partial' ? remaining : item.quantity)
+      return
+    }
+    const mine = own.filter((purchase) => purchase.canEdit).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+    if (!mine) {
+      toast.show('Só quem registrou a compra pode desfazer.', { tone: 'error' })
+      return
+    }
+    const removed = await mutate(() => api.deleteShoppingPurchase(mine.id).then(() => true))
+    if (removed) {
+      toast.show(`Compra de ${item.name} desfeita`, {
+        actionLabel: 'Desfazer',
+        onAction: () => void mutate(() => api.createShoppingPurchase(item.id, { quantity: mine.quantity, total: mine.total })),
+      })
+    }
+  }
+
+  return (
+    <li className={`flex items-center gap-1 ${market ? 'min-h-[72px]' : 'min-h-14'}`}>
+      <button
+        type="button"
+        className="inline-flex size-12 shrink-0 items-center justify-center rounded-full hover:bg-ink/6 disabled:cursor-not-allowed disabled:opacity-60"
+        aria-label={status === 'purchased' ? `Desfazer compra de ${item.name}` : status === 'already_have' || status === 'cancelled' ? `Reativar ${item.name}` : `Marcar ${item.name} como comprado`}
+        aria-pressed={status === 'purchased'}
+        disabled={readOnly}
+        onClick={() => void toggle()}
+      >
+        <StatusMark status={status} size={market ? 32 : 28} />
+      </button>
+      <button type="button" className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-control py-1.5 pl-1 text-left" onClick={open}>
+        <span className="min-w-0 flex-1">
+          <span className={`block truncate font-medium ${market ? 'text-lg' : ''} ${done ? 'text-muted' : ''} ${status === 'cancelled' ? 'line-through' : ''}`}>
+            {item.name}
+            {item.optional ? <span className="ml-2 align-middle text-xs font-semibold text-muted">opcional</span> : null}
+          </span>
+          <span className={`block truncate text-sm ${item.quantity === null && !done ? 'text-brand' : 'text-muted'}`}>
+            {quantityText(item, status, remaining)}
+            {item.notes ? ` · ${item.notes}` : ''}
+          </span>
+        </span>
+        <span className="flex shrink-0 flex-col items-end gap-1">
+          {status === 'pending' ? null : <StatusPill status={status} />}
+          {assignees.length > 0 ? (
+            <span className="flex -space-x-2" style={{ ['--avatar-ring' as string]: 'var(--color-surface)' }}>
+              {assignees.slice(0, 3).map((member) => (
+                <Avatar key={member.id} name={member.name} src={member.avatar} size={22} />
+              ))}
+            </span>
+          ) : status === 'pending' ? (
+            <span className="inline-flex items-center gap-1 text-xs text-muted">
+              <UserX size={12} aria-hidden="true" /> sem responsável
+            </span>
+          ) : null}
+        </span>
+      </button>
+    </li>
+  )
+}
+
+export function Lista({ id }: { id: string }) {
+  const { state, meId } = useApp()
+  const { data, failed, reload } = useShopping()
+  const [mode, setModeState] = useState<Mode>(memory.mode)
+  const [market, setMarketState] = useState(memory.market)
+  const [query, setQuery] = useState('')
+  const setMode = (value: Mode) => {
+    memory.mode = value
+    setModeState(value)
+  }
+  const setMarket = (value: boolean) => {
+    memory.market = value
+    setMarketState(value)
+  }
+
+  if (!data) {
+    return failed ? (
+      <div className="card space-y-3 p-6 text-center">
+        <p className="text-muted">Não foi possível carregar a lista.</p>
+        <button type="button" className="btn-soft" onClick={() => void reload()}>
+          Tentar de novo
+        </button>
+      </div>
+    ) : (
+      <ListSkeleton rows={6} />
+    )
+  }
+
+  const list = data.lists.find((candidate) => candidate.id === id)
+  const event = list ? data.events.find((candidate) => candidate.id === list.eventId) : undefined
+  const backHref = `#${inGroup(event ? `/listas/e/${encodeURIComponent(event.id)}` : '/listas')}`
+  const back = (
+    <a href={backHref} className="inline-flex min-h-11 min-w-0 max-w-[48%] items-center gap-1 text-sm font-semibold text-muted hover:text-ink">
+      <ChevronLeft size={18} className="shrink-0" /> <span className="truncate">{event ? event.name : 'Listas'}</span>
+    </a>
+  )
+  if (!list) {
+    return (
+      <div className="space-y-4">
+        {back}
+        <p className="card p-6 text-center text-muted">Essa lista não existe mais.</p>
+      </div>
+    )
+  }
+
+  const readOnly = state?.archived === true || list.archived || event?.archived === true
+  const items = data.items.filter((item) => item.listId === list.id)
+  const stats = listStats(items, data.purchases)
+  const effective: Mode = market ? 'open' : mode
+  const filter: ItemFilter = {
+    query,
+    status: effective === 'open' ? 'open' : undefined,
+    mine: effective === 'mine' ? meId : undefined,
+    unassigned: effective === 'unassigned',
+  }
+  const visible = filterItems(items, data.purchases, filter)
+  const groups = groupByCategory(visible, data.purchases)
+  const itemPath = `/listas/l/${encodeURIComponent(list.id)}`
+
+  return (
+    <div className={`space-y-4 ${market ? 'pb-20' : ''}`}>
+      <div className="flex items-center justify-between gap-2">
+        {back}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-pressed={market}
+            className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold ${market ? 'bg-brand text-on-brand' : 'bg-raised hover:bg-overlay'}`}
+            onClick={() => setMarket(!market)}
+          >
+            <ShoppingBasket size={18} /> Mercado
+          </button>
+          {readOnly ? null : (
+            <button type="button" className="icon-btn bg-raised hover:bg-overlay" aria-label="Configurar lista" onClick={() => openSheet(`${itemPath}/config`)}>
+              <Settings size={20} />
+            </button>
+          )}
+        </div>
+      </div>
+
+      <section className="card-hero space-y-3 p-5" aria-label="Resumo da lista">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-xl leading-tight font-bold">{list.name}</h2>
+            {list.description ? <p className="mt-1 text-sm text-muted">{list.description}</p> : null}
+            {list.dueDate ? <p className="mt-1 text-sm text-muted">Até {dayLabel(list.dueDate)}</p> : null}
+          </div>
+          {list.archived ? <span className="pill shrink-0 bg-ink/8 text-muted">Arquivada</span> : <span className="shrink-0 text-2xl font-bold">{stats.progress.percent}%</span>}
+        </div>
+        <ProgressBar percent={stats.progress.percent} label={`Progresso de ${list.name}`} />
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted">{progressText(stats.progress)}</span>
+          <span className="text-muted">·</span>
+          <span className="font-semibold">{stats.spending.spent > 0 ? formatBRL(stats.spending.spent) : 'R$ 0,00'}</span>
+          <UnpricedNote spending={stats.spending} />
+          {stats.unassigned > 0 ? (
+            <span className="pill bg-ink/8 text-muted">
+              {stats.unassigned} sem responsável
+            </span>
+          ) : null}
+        </div>
+      </section>
+
+      <div className="relative">
+        <Search size={18} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+        <input type="search" className="field pl-11" placeholder="Buscar item" aria-label="Buscar item" value={query} onChange={(event_) => setQuery(event_.target.value)} />
+      </div>
+
+      {market ? null : (
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4" role="group" aria-label="Filtrar itens">
+          {FILTERS.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              aria-pressed={mode === option.id}
+              className={`inline-flex h-10 shrink-0 items-center rounded-full px-4 text-sm font-semibold ${mode === option.id ? 'bg-brand text-on-brand' : 'bg-raised hover:bg-overlay'}`}
+              onClick={() => setMode(option.id)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {groups.length === 0 ? (
+        <p className="card p-6 text-center text-sm text-muted">
+          {items.length === 0 ? 'Nenhum item ainda. Adicione o primeiro!' : query !== '' ? 'Nenhum item com esse nome.' : effective === 'open' ? 'Tudo certo por aqui: nada pendente.' : 'Nenhum item nesse filtro.'}
+        </p>
+      ) : (
+        groups.map((group) => (
+          <section key={group.category.id} className="card p-2 pb-1" aria-label={group.category.label}>
+            <div className="flex items-baseline justify-between px-3 pt-2 pb-1">
+              <h3 className="text-sm font-semibold text-muted">{group.category.label}</h3>
+              <span className="text-xs text-muted">
+                {group.progress.done}/{group.progress.total}
+              </span>
+            </div>
+            <ul className="divide-y divide-line/60">
+              {group.items.map((item) => (
+                <Row key={item.id} item={item} list={list} purchases={data.purchases} readOnly={readOnly} market={market} />
+              ))}
+            </ul>
+          </section>
+        ))
+      )}
+
+      {readOnly ? null : (
+        <button type="button" className="btn-primary w-full" onClick={() => openSheet(`${itemPath}/item`)}>
+          <Plus size={18} /> Adicionar item
+        </button>
+      )}
+
+      {market ? (
+        <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+84px)] z-10 px-4 lg:bottom-4 lg:left-64">
+          <div className="mx-auto flex max-w-[640px] items-center justify-between gap-3 rounded-full bg-raised px-5 py-3 ring-1 ring-white/10 shadow-lg">
+            <span className="text-sm text-muted">Gasto até agora</span>
+            <span className="text-lg font-bold">{formatBRL(stats.spending.spent)}</span>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  )
+}
