@@ -9,9 +9,9 @@ Produção: https://racha.doscria.workers.dev (Worker `racha`, banco D1 `racha`)
 Um Cloudflare Worker (Hono + zod) serve o front (Workers Static Assets) e a API JSON em `/api/*`, com dados no D1. Front e API na mesma origem, sem CORS.
 
 - `src/shared`: domínio puro (dinheiro, divisão igual/valores/pesos, saldos, simplificação de dívidas). Sem dependências de runtime.
-- `src/worker`: API (`index.ts`, `groupApi.ts`, `data.ts`, `groups.ts`, `accounts.ts`, `users.ts`, `session.ts`, `auth.ts`, `db.ts`, `entries.ts`, `schemas.ts`, `state.ts`, `errors.ts`). SQL direto via binding `env.DB`, sem ORM.
+- `src/worker`: API (`index.ts`, `groupApi.ts`, `data.ts`, `groups.ts`, `accounts.ts`, `users.ts`, `session.ts`, `auth.ts`, `db.ts`, `entries.ts`, `schemas.ts`, `state.ts`, `errors.ts`, `shopping.ts`, `shoppingApi.ts`). SQL direto via binding `env.DB`, sem ORM.
 - `src/client`: React 19 + Tailwind v4 + lucide-react. Roteamento por hash. Sem biblioteca de componentes (Select, DatePicker, Sheet, Popover são próprios).
-- `migrations/`: SQL do D1 (`0001_init` a `0017_onboarding`). Só mudanças aditivas.
+- `migrations/`: SQL do D1 (`0001_init` a `0018_shopping`). Só mudanças aditivas.
 - `test/shared` (vitest, node) e `test/worker` (`@cloudflare/vitest-pool-workers` com D1 local).
 - `DECISIONS.md`: decisões tomadas. Leia antes de mudar comportamento.
 
@@ -23,7 +23,7 @@ Um Cloudflare Worker (Hono + zod) serve o front (Workers Static Assets) e a API 
 - Secrets, só o dono define; nunca gere, leia, grave ou registre os valores: `AUTH_PEPPER` (mínimo 16 caracteres; HMAC dos códigos e hash de IP; sem ele o login por e-mail responde 503), `SMTP_USER` e `SMTP_PASS` (Gmail com senha de app, porta 465), `ADMIN_EMAILS` (e-mails admin separados por vírgula; também recebem os feedbacks, e sem nenhum `POST /api/me/feedback` responde 503), `ADMIN_KEY`.
 - Acesso: todas as rotas exigem sessão (cookie `racha_session`). Mudanças exigem o cabeçalho `X-Requested-With`.
 - Rotas: dados em `/api/groups/:gid/...` (state, entries, members, presence, export, invites, leave, archive); só membro do grupo ou admin do app entra (senão 404). Lista/criação em `/api/groups`, convites em `/api/invites/:token` (prévia) e `/join`. Grupo arquivado é somente leitura (409 `group_archived`). O `members.name_key` dos grupos novos é `group_id:chave` (ver DECISIONS.md, Onda 4). Pessoa sem conta só o admin cria (`POST /groups/:gid/members`).
-- Cliente: rotas `#/` (grupos), `#/g/:id[/atividade|/pessoas|/despesa/..|/acerto/..|/config]`, `#/convite/:token`, `#/perfil`, `#/novo`.
+- Cliente: rotas `#/` (grupos), `#/g/:id[/atividade|/pessoas|/despesa/..|/acerto/..|/config]`, listas de compras em `#/g/:id/listas/...`, `#/convite/:token`, `#/perfil`, `#/novo`.
 
 ## Comandos
 

@@ -248,19 +248,30 @@ export async function removeMember(db: D1Database, groupId: string, id: string):
         `UPDATE members SET priority_receiver_id = NULL WHERE priority_receiver_id = ?1 AND group_id = ?2
          AND NOT EXISTS (SELECT 1 FROM entries WHERE paid_by = ?1 OR from_id = ?1 OR to_id = ?1)
          AND NOT EXISTS (SELECT 1 FROM entry_shares WHERE member_id = ?1)
-         AND NOT EXISTS (SELECT 1 FROM entry_item_shares WHERE member_id = ?1)`,
+         AND NOT EXISTS (SELECT 1 FROM entry_item_shares WHERE member_id = ?1)
+         AND NOT EXISTS (SELECT 1 FROM shopping_purchases WHERE member_id = ?1)`,
       )
       .bind(id, groupId),
+    db
+      .prepare(
+        `DELETE FROM shopping_item_assignees WHERE member_id = ?1
+         AND NOT EXISTS (SELECT 1 FROM entries WHERE paid_by = ?1 OR from_id = ?1 OR to_id = ?1)
+         AND NOT EXISTS (SELECT 1 FROM entry_shares WHERE member_id = ?1)
+         AND NOT EXISTS (SELECT 1 FROM entry_item_shares WHERE member_id = ?1)
+         AND NOT EXISTS (SELECT 1 FROM shopping_purchases WHERE member_id = ?1)`,
+      )
+      .bind(id),
     db
       .prepare(
         `DELETE FROM members WHERE id = ?1 AND group_id = ?2
          AND NOT EXISTS (SELECT 1 FROM entries WHERE paid_by = ?1 OR from_id = ?1 OR to_id = ?1)
          AND NOT EXISTS (SELECT 1 FROM entry_shares WHERE member_id = ?1)
-         AND NOT EXISTS (SELECT 1 FROM entry_item_shares WHERE member_id = ?1)`,
+         AND NOT EXISTS (SELECT 1 FROM entry_item_shares WHERE member_id = ?1)
+         AND NOT EXISTS (SELECT 1 FROM shopping_purchases WHERE member_id = ?1)`,
       )
       .bind(id, groupId),
   ])
-  return (results[1]?.meta.changes ?? 0) > 0
+  return (results[2]?.meta.changes ?? 0) > 0
 }
 
 export async function listAllGroups(db: D1Database): Promise<{ id: string; name: string; archived: boolean; members: number; entries: number }[]> {

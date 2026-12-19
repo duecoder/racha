@@ -121,6 +121,17 @@
 - Cabeçalhos (`public/_headers`): `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, HSTS e um CSP completo em modo só-relatório (login do Google, OCR com wasm e workers). Promover o CSP para valer exige testar o login do Google e o OCR no dev com o console aberto.
 - `test/worker/security.test.ts` percorre todas as rotas registradas: sem sessão tudo protegido responde 401, quem não é membro recebe 404 em toda rota de grupo e no back-office, e mutação sem `X-Requested-With` ou com outra origem leva 403. Rota nova sem middleware reprova o teste.
 
+## Listas de compras e eventos (POC)
+
+- Evento pertence a um grupo; grupo tem N eventos. Lista pertence a um grupo e, opcionalmente, a um evento do mesmo grupo.
+- Sem papéis novos: qualquer membro cria e edita eventos, listas, itens e registra compras; a compra é editável por quem a criou, pelo dono do grupo ou pelo admin; arquivar e excluir é do dono ou admin. Grupo arquivado é somente leitura.
+- Sem tempo real: recarrega após cada mudança, pull-to-refresh e polling de cerca de 30 s.
+- Quantidade em milésimos inteiros (`null` = "A definir"). Status do item é calculado, não gravado. Progresso conta só itens obrigatórios não cancelados. Preço zero significa "sem preço".
+- Modelos prontos ficam em `src/shared/shoppingTemplates.ts` e são aplicados de forma atômica e idempotente por grupo.
+- Navegação: Resumo, Listas, +, Pessoas e Grupos; Atividade foi para o menu ⋮.
+- Avisos (toasts) empilham em pilha recolhida; tocar expande todos.
+- Fora da POC: "Adicionar ao Racha" (gerar uma despesa a partir das compras), estoque, cardápio, conquistas e exportação CSV/PDF.
+
 ## Tom de voz
 - O Racha fala como "nós"/"a gente" quando se dirige à pessoa de forma calorosa (feedback: "Conta pra gente...", "Valeu! Recebemos sua mensagem.", "para a gente poder te responder"). Nunca "eu": o feedback chega a todos os admins e o dono pode mudar.
 - Erros, avisos e confirmações do sistema ficam neutros, sem sujeito ("Não foi possível copiar", "Salvo"), nunca "Não consegui".
