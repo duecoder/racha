@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AdminGroup, AdminUser, OverviewResponse } from '../../src/shared/contract'
 import { recordRequest } from '../../src/worker/telemetry'
-import { ADMIN_EMAIL, addGroup, api, loginAs, memberFor, post, resetDb } from './helpers'
+import { ADMIN_EMAIL, addGroup, addMember, api, loginAs, memberFor, post, resetDb } from './helpers'
 
 beforeEach(resetDb)
 afterEach(() => vi.restoreAllMocks())
@@ -259,5 +259,36 @@ describe('adding an account to a group', () => {
     const many = await add(late.userId, 'extra', admin.cookie)
     expect(many.status).toBe(422)
     expect(((await many.json()) as { error: { code: string } }).error.code).toBe('too_many_groups')
+  })
+
+  it('links the account to a person who was already in the group without an account', async () => {
+    const admin = await loginAs(ADMIN_EMAIL, 'Admin')
+    const daniel = await loginAs('daniel@example.com', 'Daniel Gianetti')
+    const borinho = await addMember('Borinho')
+    const res = await post(`/backoffice/users/${daniel.userId}/groups`, { groupId: 'g1', memberId: borinho }, admin.cookie)
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ groupId: 'g1', memberId: borinho, name: 'Borinho' })
+    expect(await env.DB.prepare('SELECT user_id FROM members WHERE id = ?').bind(borinho).first()).toEqual({ user_id: daniel.userId })
+    expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM members WHERE user_id = ?').bind(daniel.userId).first()).toEqual({ n: 1 })
+    expect((await api('/state', {}, daniel.cookie)).status).toBe(200)
+  })
+
+  it('refuses to link to a person that is missing, taken, or when the account is already in the group', async () => {
+    const admin = await loginAs(ADMIN_EMAIL, 'Admin')
+    const daniel = await loginAs('daniel@example.com', 'Daniel')
+    const other = await loginAs('outro@example.com', 'Outro')
+    const borinho = await addMember('Borinho')
+    const livre = await addMember('Livre')
+    await addGroup('g2', 'Segundo')
+    const link = (userId: string, memberId: string, groupId = 'g1') => post(`/backoffice/users/${userId}/groups`, { groupId, memberId }, admin.cookie)
+    expect((await link(daniel.userId, 'nao-existe')).status).toBe(404)
+    expect((await link(daniel.userId, borinho, 'g2')).status).toBe(404)
+    expect((await link(daniel.userId, borinho)).status).toBe(200)
+    const taken = await link(other.userId, borinho)
+    expect(taken.status).toBe(409)
+    expect(((await taken.json()) as { error: { code: string } }).error.code).toBe('member_taken')
+    const again = await link(daniel.userId, livre)
+    expect(again.status).toBe(409)
+    expect(((await again.json()) as { error: { code: string } }).error.code).toBe('already_member')
   })
 })
