@@ -53,8 +53,8 @@ export function GrupoSheet({ fallback }: { fallback: string }) {
   }, [])
 
   useEffect(() => {
-    if (canManage && !archived) void loadInvites()
-  }, [canManage, archived, loadInvites])
+    if (!archived) void loadInvites()
+  }, [archived, loadInvites])
 
   if (!state) return null
 
@@ -201,7 +201,7 @@ export function GrupoSheet({ fallback }: { fallback: string }) {
           </form>
         ) : null}
 
-        {canManage && !archived ? (
+        {!archived ? (
           <section className={section} aria-label="Convites">
             <div>
               <h3 className="font-semibold">Convite por link</h3>

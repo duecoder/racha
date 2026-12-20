@@ -113,7 +113,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={value}>
       {children}
       <div
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center px-4 pb-[calc(env(safe-area-inset-bottom)+88px)] lg:pb-6"
+        className="toast-host pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center px-4 pb-[calc(env(safe-area-inset-bottom)+88px)] lg:pb-6"
         role="status"
         aria-live="polite"
       >
