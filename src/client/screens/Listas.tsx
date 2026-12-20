@@ -21,7 +21,7 @@ export function EventCard({ event, lists, items, purchases }: { event: ShoppingE
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-lg leading-snug font-bold">{event.name}</p>
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
             {when ? (
               <span className="inline-flex items-center gap-1">
                 <CalendarDays size={14} aria-hidden="true" /> {when}
@@ -74,8 +74,8 @@ export function ListCard({ list, event, items, purchases }: { list: ShoppingList
           <ShoppingCart size={18} />
         </IconBadge>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold">{list.name}</p>
-          <p className="truncate text-sm text-muted">
+          <p className="truncate text-[15px] font-semibold">{list.name}</p>
+          <p className="truncate text-[13px] text-muted">
             {event ? event.name : 'Sem evento'}
             {list.dueDate ? ` · até ${dayLabel(list.dueDate)}` : ''}
           </p>
@@ -84,7 +84,7 @@ export function ListCard({ list, event, items, purchases }: { list: ShoppingList
         <ChevronRight size={18} className="shrink-0 text-muted" aria-hidden="true" />
       </div>
       <ProgressBar percent={stats.progress.percent} label={`Progresso de ${list.name}`} />
-      <div className="flex items-center justify-between gap-2 text-sm text-muted">
+      <div className="flex items-center justify-between gap-2 text-[13px] text-muted">
         <span>{progressText(stats.progress)}</span>
         <span>{spendingText(stats.spending)}</span>
       </div>
