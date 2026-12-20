@@ -7,6 +7,8 @@ import { useToast } from './toast'
 
 const POLL_INTERVAL_MS = 30_000
 
+export const buying: { active: boolean; payerId: string | null } = { active: false, payerId: null }
+
 type ShoppingValue = {
   data: ShoppingState | null
   loading: boolean

@@ -17,7 +17,7 @@ import { ConfirmAction, OptionalDate } from '../components/ShoppingForm'
 import { StatusPill, period } from '../components/ShoppingBits'
 import { todayIso } from '../format'
 import { inGroup, openSheet, replaceRoute } from '../router'
-import { useShopping } from '../shopping'
+import { buying, useShopping } from '../shopping'
 import { useApp } from '../store'
 import { useToast } from '../toast'
 
@@ -447,7 +447,7 @@ function ModeloForm({ fallback }: SheetProps) {
   const existing = data?.events.find((event) => event.templateKey === template.key)
   const itemCount = template.lists.reduce((sum, list) => sum + list.items.length, 0)
 
-  const open = (id: string) => replaceRoute(inGroup(`/listas/e/${encodeURIComponent(id)}`))
+  const open = () => replaceRoute(inGroup('/listas'))
 
   const create = async () => {
     if (busy) return
@@ -456,7 +456,7 @@ function ModeloForm({ fallback }: SheetProps) {
     setBusy(false)
     if (result) {
       toast.show('Evento criado a partir do modelo')
-      open(result.eventId)
+      open()
     }
   }
 
@@ -483,8 +483,8 @@ function ModeloForm({ fallback }: SheetProps) {
           {template.lists.length} listas · {itemCount} itens, já com quantidades e categorias. Depois é só ajustar.
         </p>
         {existing ? (
-          <button type="button" className="btn-primary w-full" onClick={() => open(existing.id)}>
-            Abrir evento
+          <button type="button" className="btn-primary w-full" onClick={() => open()}>
+            Ver listas
           </button>
         ) : (
           <button type="button" className="btn-primary w-full" disabled={busy} onClick={() => void create()}>
@@ -598,6 +598,71 @@ function LancarForm({ listId, fallback }: SheetProps & { listId: string }) {
   )
 }
 
+function PrecoForm({ itemId, fallback }: SheetProps & { itemId: string }) {
+  const { data, mutate } = useShopping()
+  const { state, meId } = useApp()
+  const { closing, close, onClosed } = useSheetClose(fallback)
+  const item = data?.items.find((candidate) => candidate.id === itemId)
+  const own = item && data ? purchasesOf(item, data.purchases) : []
+  const remaining = item ? itemRemaining(item, own) : null
+  const payerId = buying.payerId ?? meId ?? state?.members[0]?.id ?? ''
+  const [quantity, setQuantity] = useState(remaining !== null && remaining > 0 ? formatQuantity(remaining) : item?.quantity !== null && item ? quantityToInput(item.quantity) : '')
+  const [total, setTotal] = useState(0)
+  const [busy, setBusy] = useState(false)
+  if (!item) return <Missing title="Registrar compra" fallback={fallback} />
+
+  const parsed = parseQuantity(quantity)
+  const payer = state?.members.find((member) => member.id === payerId)
+
+  const save = async (price: number | null) => {
+    if (busy || !parsed.valid) return
+    setBusy(true)
+    const result = await mutate(async () => {
+      await api.createShoppingPurchase(item.id, { quantity: parsed.value, total: price, memberId: payerId || undefined })
+      return true
+    })
+    setBusy(false)
+    if (result) close()
+  }
+
+  const footer = (
+    <div className="flex gap-2">
+      <button type="button" className="btn-soft flex-1" disabled={busy || !parsed.valid} onClick={() => void save(null)}>
+        Sem preço
+      </button>
+      <button type="button" className="btn-primary flex-[2]" disabled={busy || !parsed.valid || total <= 0} onClick={() => void save(total)}>
+        {busy ? 'Salvando...' : 'Confirmar'}
+      </button>
+    </div>
+  )
+
+  return (
+    <Sheet title="Registrar compra" onClose={close} closing={closing} onClosed={onClosed} footer={footer}>
+      <div className="space-y-4">
+        <div>
+          <p className="text-base font-semibold">{item.name}</p>
+          <p className="text-[13px] text-muted">
+            Pedido: {formatQuantityUnit(item.quantity, item.unit)}
+            {payer ? ` · pago por ${payer.name.split(' ')[0]}` : ''}
+          </p>
+        </div>
+        <div>
+          <label htmlFor="preco-total" className="label">
+            Valor pago
+          </label>
+          <MoneyInput id="preco-total" label="Valor pago" value={total} onChange={setTotal} />
+        </div>
+        <div>
+          <label htmlFor="preco-qty" className="label">
+            Quantidade comprada ({unitOf(item.unit).many})
+          </label>
+          <input id="preco-qty" className="field" inputMode="decimal" value={quantity} onChange={(event) => setQuantity(event.target.value)} />
+        </div>
+      </div>
+    </Sheet>
+  )
+}
+
 function useReady(): boolean {
   return useShopping().data !== null
 }
@@ -624,4 +689,8 @@ export function ModeloSheet(props: Parameters<typeof ModeloForm>[0]) {
 
 export function LancarSheet(props: Parameters<typeof LancarForm>[0]) {
   return useReady() ? <LancarForm {...props} /> : <Loading fallback={props.fallback} />
+}
+
+export function PrecoSheet(props: Parameters<typeof PrecoForm>[0]) {
+  return useReady() ? <PrecoForm {...props} /> : <Loading fallback={props.fallback} />
 }
