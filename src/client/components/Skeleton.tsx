@@ -68,6 +68,103 @@ export function ListSkeleton({ rows = 6 }: { rows?: number }) {
   )
 }
 
+function CardSkeleton() {
+  return (
+    <div className="card space-y-3 p-4">
+      <div className="flex items-center gap-3">
+        <Skeleton className="size-10 shrink-0 rounded-full" />
+        <div className="min-w-0 flex-1 space-y-2">
+          <Skeleton className="h-3.5 w-3/5 rounded-full" />
+          <Skeleton className="h-3 w-2/5 rounded-full" />
+        </div>
+      </div>
+      <Skeleton className="h-2 w-full rounded-full" />
+      <div className="flex justify-between">
+        <Skeleton className="h-3 w-20 rounded-full" />
+        <Skeleton className="h-3 w-14 rounded-full" />
+      </div>
+    </div>
+  )
+}
+
+export function ShoppingHomeSkeleton() {
+  return (
+    <div className="space-y-5" aria-busy="true" aria-label="Carregando">
+      <Skeleton className="h-[52px] w-full rounded-full" />
+      <Skeleton className="mx-auto h-4 w-28 rounded-full" />
+      <CardSkeleton />
+      <CardSkeleton />
+      <CardSkeleton />
+    </div>
+  )
+}
+
+export function ShoppingEventSkeleton() {
+  return (
+    <div className="space-y-5" aria-busy="true" aria-label="Carregando">
+      <div className="flex items-center justify-between">
+        <Skeleton className="h-4 w-20 rounded-full" />
+        <Skeleton className="size-12 rounded-full" />
+      </div>
+      <div className="card space-y-3 p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1 space-y-2">
+            <Skeleton className="h-5 w-3/5 rounded-full" />
+            <Skeleton className="h-3 w-2/5 rounded-full" />
+          </div>
+          <Skeleton className="h-7 w-12 rounded-full" />
+        </div>
+        <Skeleton className="h-2 w-full rounded-full" />
+        <div className="flex justify-between">
+          <Skeleton className="h-3 w-24 rounded-full" />
+          <Skeleton className="h-3 w-16 rounded-full" />
+        </div>
+      </div>
+      <Skeleton className="mx-auto h-4 w-24 rounded-full" />
+      <CardSkeleton />
+      <CardSkeleton />
+    </div>
+  )
+}
+
+export function ShoppingListSkeleton() {
+  return (
+    <div className="space-y-4" aria-busy="true" aria-label="Carregando">
+      <div className="flex items-center justify-between">
+        <Skeleton className="h-4 w-20 rounded-full" />
+        <Skeleton className="size-12 rounded-full" />
+      </div>
+      <div className="space-y-2 px-1">
+        <div className="flex items-start justify-between gap-3">
+          <Skeleton className="h-5 w-2/5 rounded-full" />
+          <Skeleton className="h-7 w-12 rounded-full" />
+        </div>
+        <Skeleton className="h-2 w-full rounded-full" />
+        <Skeleton className="h-3 w-1/2 rounded-full" />
+      </div>
+      <Skeleton className="h-12 w-full rounded-control" />
+      <div className="flex gap-2">
+        <Skeleton className="h-10 w-28 rounded-full" />
+        <Skeleton className="h-10 w-20 rounded-full" />
+        <Skeleton className="h-10 w-20 rounded-full" />
+      </div>
+      <div className="card overflow-hidden">
+        <Skeleton className="mx-3 mt-3 mb-1 h-4 w-24 rounded-full" />
+        {[0, 1, 2, 3].map((item) => (
+          <div key={item} className="flex min-h-14 items-center gap-3 px-3 py-2">
+            <Skeleton className="size-7 shrink-0 rounded-full" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <Skeleton className="h-3.5 w-1/2 rounded-full" />
+              <Skeleton className="h-3 w-1/4 rounded-full" />
+            </div>
+            <Skeleton className="size-[22px] shrink-0 rounded-full" />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export function AppSkeleton() {
   return (
     <div className="min-h-dvh lg:pl-64" aria-busy="true" aria-label="Carregando">

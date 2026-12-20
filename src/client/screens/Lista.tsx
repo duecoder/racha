@@ -7,7 +7,7 @@ import type { ItemFilter, ShoppingStatus } from '../../shared/shopping'
 import { Avatar } from '../components/Avatar'
 import { Select } from '../components/Select'
 import { ProgressBar, StatusMark, StatusPill, UnpricedNote, progressText } from '../components/ShoppingBits'
-import { ListSkeleton } from '../components/Skeleton'
+import { ShoppingListSkeleton } from '../components/Skeleton'
 import { api } from '../api'
 import { dayLabel } from '../format'
 import { inGroup, openSheet } from '../router'
@@ -152,7 +152,7 @@ export function Lista({ id }: { id: string }) {
         </button>
       </div>
     ) : (
-      <ListSkeleton rows={6} />
+      <ShoppingListSkeleton />
     )
   }
 

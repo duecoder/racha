@@ -5,7 +5,7 @@ import { eventStats, listStats } from '../../shared/shopping'
 import { dayLabel } from '../format'
 import { IconBadge } from '../components/IconBadge'
 import { ProgressBar, period, progressText, spendingText } from '../components/ShoppingBits'
-import { ListSkeleton } from '../components/Skeleton'
+import { ShoppingHomeSkeleton } from '../components/Skeleton'
 import { inGroup, openSheet } from '../router'
 import { useShopping } from '../shopping'
 import { useApp } from '../store'
@@ -82,7 +82,7 @@ export function Listas() {
   }
 
   if (!data) {
-    if (!failed) return <ListSkeleton rows={4} />
+    if (!failed) return <ShoppingHomeSkeleton />
     return (
       <div className="card space-y-3 p-6 text-center">
         <p className="text-muted">Não foi possível carregar as listas.</p>
