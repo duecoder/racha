@@ -89,11 +89,11 @@ function Row({ item, list, purchases, readOnly, market }: { item: ShoppingItem; 
       </button>
       <button type="button" className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-control py-1.5 pl-1 text-left" onClick={open}>
         <span className="min-w-0 flex-1">
-          <span className={`block truncate font-medium ${market ? 'text-lg' : ''} ${done ? 'text-muted' : ''} ${status === 'cancelled' ? 'line-through' : ''}`}>
+          <span className={`block truncate text-[15px] font-medium ${market ? 'text-base' : ''} ${done ? 'text-muted' : ''} ${status === 'cancelled' ? 'line-through' : ''}`}>
             {item.name}
             {item.optional ? <span className="ml-2 align-middle text-xs font-semibold text-muted">opcional</span> : null}
           </span>
-          <span className={`block truncate text-sm ${item.quantity === null && !done ? 'text-brand' : 'text-muted'}`}>
+          <span className={`block truncate text-[13px] ${item.quantity === null && !done ? 'text-brand' : 'text-muted'}`}>
             {quantityText(item, status, remaining)}
             {item.notes ? ` · ${item.notes}` : ''}
           </span>
@@ -202,7 +202,7 @@ export function Lista({ id }: { id: string }) {
       <section className="card-hero space-y-3 p-5" aria-label="Resumo da lista">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-xl leading-tight font-bold">{list.name}</h2>
+            <h2 className="text-lg leading-tight font-bold">{list.name}</h2>
             {list.description ? <p className="mt-1 text-sm text-muted">{list.description}</p> : null}
             {list.dueDate ? <p className="mt-1 text-sm text-muted">Até {dayLabel(list.dueDate)}</p> : null}
           </div>

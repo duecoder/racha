@@ -63,8 +63,8 @@ export function Evento({ id }: { id: string }) {
       <section className="card-hero space-y-4 p-5" aria-label="Resumo do evento">
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
-            <h2 className="text-2xl leading-tight font-bold">{event.name}</h2>
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+            <h2 className="text-lg leading-tight font-bold">{event.name}</h2>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
               {when ? (
                 <span className="inline-flex items-center gap-1">
                   <CalendarDays size={14} aria-hidden="true" /> {when}
@@ -82,7 +82,7 @@ export function Evento({ id }: { id: string }) {
         <div className="space-y-2">
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-sm text-muted">{progressText(stats.progress)}</span>
-            <span className="text-3xl font-bold">{stats.progress.percent}%</span>
+            <span className="text-2xl font-bold">{stats.progress.percent}%</span>
           </div>
           <ProgressBar percent={stats.progress.percent} label={`Progresso de ${event.name}`} />
         </div>

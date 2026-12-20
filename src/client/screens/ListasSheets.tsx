@@ -411,7 +411,7 @@ function CompraSheetForm({ itemId, purchaseId, fallback }: SheetProps & { itemId
     <Sheet title={purchase ? 'Editar compra' : 'Registrar compra'} onClose={close} closing={closing} onClosed={onClosed} footer={footer}>
       <form id="compra-form" onSubmit={(e) => void submit(e)} className="space-y-4">
         <div>
-          <p className="text-lg font-semibold">{item.name}</p>
+          <p className="text-base font-semibold">{item.name}</p>
           <p className="text-sm text-muted">Pedido: {formatQuantityUnit(item.quantity, item.unit)}</p>
         </div>
         <div>
