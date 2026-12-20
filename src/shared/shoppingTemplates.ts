@@ -109,10 +109,10 @@ export const SHOPPING_TEMPLATES: ShoppingTemplate[] = [
   {
     key: 'reveillon-2027',
     title: 'Operação Réveillon 2027',
-    event: { name: 'Operação Réveillon 2027 🎆', startDate: '2026-12-31', endDate: '2027-01-03' },
+    event: { name: 'Operação Réveillon 2027', startDate: '2026-12-31', endDate: '2027-01-03' },
     lists: [
-      { key: 'compra-inicial', name: '🛒 Compra inicial', dueDate: '2026-12-31', items: COMPRA_INICIAL },
-      { key: 'reposicao', name: '🔄 Reposição', dueDate: '2027-01-02', items: REPOSICAO },
+      { key: 'compra-inicial', name: 'Compra inicial', dueDate: '2026-12-31', items: COMPRA_INICIAL },
+      { key: 'reposicao', name: 'Reposição', dueDate: '2027-01-02', items: REPOSICAO },
     ],
   },
 ]
