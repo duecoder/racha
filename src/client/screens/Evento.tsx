@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronLeft, MapPin, Pencil, Plus, UserX } from 'lucide-react'
+import { CalendarDays, ChevronLeft, MapPin, Plus, Settings, UserX } from 'lucide-react'
 import { formatBRL } from '../../shared/money'
 import { eventStats } from '../../shared/shopping'
 import { ProgressBar, UnpricedNote, period, progressText, spendingText } from '../components/ShoppingBits'
@@ -52,7 +52,14 @@ export function Evento({ id }: { id: string }) {
 
   return (
     <div className="space-y-5">
-      {back}
+      <div className="flex items-center justify-between gap-2">
+        {back}
+        {readOnly ? null : (
+          <button type="button" className="icon-btn bg-raised hover:bg-overlay" aria-label="Configurar evento" onClick={() => openSheet(`${base}/config`)}>
+            <Settings size={20} />
+          </button>
+        )}
+      </div>
 
       <section className="card space-y-3 p-4" aria-label="Resumo do evento">
         <div className="flex items-start gap-3">
@@ -94,18 +101,12 @@ export function Evento({ id }: { id: string }) {
         </div>
       </section>
 
-      {readOnly ? null : (
-        <div className="flex gap-2">
-          <button type="button" className="btn-primary flex-1" onClick={() => openSheet(`${base}/nova`)}>
-            <Plus size={18} /> Nova lista
-          </button>
-          <button type="button" className="btn-soft" onClick={() => openSheet(`${base}/config`)}>
-            <Pencil size={16} /> Editar evento
-          </button>
-        </div>
-      )}
-
       <section className="space-y-3" aria-label="Listas do evento">
+        {readOnly ? null : (
+          <button type="button" className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold text-brand hover:bg-ink/6" onClick={() => openSheet(`${base}/nova`)}>
+            <Plus size={16} /> Nova lista
+          </button>
+        )}
         {lists.length === 0 ? <p className="card p-5 text-center text-[13px] text-muted">Este evento ainda não tem listas.</p> : null}
         {lists.map((list) => (
           <ListCard key={list.id} list={list} items={data.items.filter((item) => item.listId === list.id)} purchases={data.purchases} />
