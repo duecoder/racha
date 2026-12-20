@@ -129,11 +129,9 @@ export function Listas() {
   const addLabel = tab === 'eventos' ? 'Novo evento' : 'Nova lista'
   const addPath = tab === 'eventos' ? '/listas/evento-novo' : '/listas/nova'
   const addCard = readOnly ? null : (
-    <div className="-mb-2 flex justify-end">
-      <button type="button" className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-brand hover:bg-ink/6" onClick={() => openSheet(addPath)}>
-        <Plus size={16} /> {addLabel}
-      </button>
-    </div>
+    <button type="button" className="-my-1 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold text-brand hover:bg-ink/6" onClick={() => openSheet(addPath)}>
+      <Plus size={16} /> {addLabel}
+    </button>
   )
 
   return (
