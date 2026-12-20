@@ -279,6 +279,7 @@ export type ShoppingPurchase = {
   quantity: number | null
   total: number | null
   createdAt: string
+  billed: boolean
   canEdit: boolean
 }
 
@@ -289,6 +290,10 @@ export type ShoppingState = {
   purchases: ShoppingPurchase[]
   canManage: boolean
 }
+
+export type ShoppingBillInput = { memberIds: string[]; date: string }
+
+export type ShoppingBillResult = { entries: number; amount: number }
 
 export type ShoppingEventInput = { name: string; location?: string | null; startDate?: string | null; endDate?: string | null; budget?: number | null }
 

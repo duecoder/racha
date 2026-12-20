@@ -1,4 +1,4 @@
-import type { ShoppingEvent, ShoppingEventInput, ShoppingItem, ShoppingItemInput, ShoppingList, ShoppingListInput, ShoppingPurchase, ShoppingPurchaseInput, ShoppingState, AdminGroup, AdminLock, AdminUser, Entry, EntryInput, GroupState, GroupSummary, InviteCreated, InviteInfo, InvitePreview, JoinInput, MeResponse, Member, OverviewResponse } from '../shared/contract'
+import type { ShoppingBillInput, ShoppingBillResult, ShoppingEvent, ShoppingEventInput, ShoppingItem, ShoppingItemInput, ShoppingList, ShoppingListInput, ShoppingPurchase, ShoppingPurchaseInput, ShoppingState, AdminGroup, AdminLock, AdminUser, Entry, EntryInput, GroupState, GroupSummary, InviteCreated, InviteInfo, InvitePreview, JoinInput, MeResponse, Member, OverviewResponse } from '../shared/contract'
 
 export class ApiFailure extends Error {
   readonly status: number
@@ -177,6 +177,7 @@ export const api = {
   deleteShoppingPurchase: async (id: string) => {
     await send('DELETE', g(`/shopping/purchases/${id}`))
   },
+  billShoppingList: (id: string, input: ShoppingBillInput) => json<ShoppingBillResult>('POST', g(`/shopping/lists/${id}/bill`), input),
   applyShoppingTemplate: (key: string) => json<{ eventId: string }>('POST', g(`/shopping/templates/${key}`), {}),
   renameMember: (id: string, name: string) => json<Member>('PATCH', g(`/members/${id}`), { name }),
   setAvatar: async (id: string, image: string) => {

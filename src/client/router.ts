@@ -110,6 +110,7 @@ export type ListasSheet =
   | { kind: 'item-novo'; listId: string }
   | { kind: 'item'; listId: string; itemId: string }
   | { kind: 'compra'; listId: string; itemId: string }
+  | { kind: 'lancar'; listId: string }
 
 export type ListasRoute = { view: ListasView; sheet: ListasSheet | null; parent: string }
 
@@ -132,6 +133,7 @@ export function parseListas(inner: string): ListasRoute | null {
     const parent = `/listas/l/${encodeURIComponent(id)}`
     const view: ListasView = { screen: 'lista', id }
     if (action === 'config') return { view, sheet: { kind: 'lista-config', id }, parent }
+    if (action === 'lancar') return { view, sheet: { kind: 'lancar', listId: id }, parent }
     if (action === 'item' && itemId) return { view, sheet: { kind: 'item', listId: id, itemId }, parent }
     if (action === 'item') return { view, sheet: { kind: 'item-novo', listId: id }, parent }
     if (action === 'compra' && itemId) return { view, sheet: { kind: 'compra', listId: id, itemId }, parent }

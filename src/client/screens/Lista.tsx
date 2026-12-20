@@ -1,4 +1,4 @@
-import { ChevronLeft, Plus, Search, Settings, ShoppingBasket, UserX } from 'lucide-react'
+import { ChevronLeft, Plus, Receipt, Search, Settings, ShoppingBasket, UserX } from 'lucide-react'
 import { useState } from 'react'
 import type { ShoppingItem, ShoppingList, ShoppingPurchase } from '../../shared/contract'
 import { formatBRL } from '../../shared/money'
@@ -175,6 +175,8 @@ export function Lista({ id }: { id: string }) {
   const visible = filterItems(items, data.purchases, filter)
   const groups = groupByCategory(visible, data.purchases)
   const itemPath = `/listas/l/${encodeURIComponent(list.id)}`
+  const itemIdsOfList = new Set(items.map((item) => item.id))
+  const billable = data.purchases.filter((purchase) => itemIdsOfList.has(purchase.itemId) && !purchase.billed).reduce((sum, purchase) => sum + (purchase.total ?? 0), 0)
 
   return (
     <div className={`space-y-4 ${market ? 'pb-32' : ''}`}>
@@ -219,6 +221,12 @@ export function Lista({ id }: { id: string }) {
           ) : null}
         </div>
       </section>
+
+      {readOnly || billable === 0 ? null : (
+        <button type="button" className="btn-soft w-full" onClick={() => openSheet(`${itemPath}/lancar`)}>
+          <Receipt size={18} /> Adicionar ao Racha · {formatBRL(billable)}
+        </button>
+      )}
 
       <div className="relative">
         <Search size={18} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" aria-hidden="true" />
