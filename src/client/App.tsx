@@ -89,7 +89,7 @@ function Main({ groupId, inner }: { groupId: string; inner: string }) {
   const eventIdOfRoute = listas && listas.view.screen === 'evento' ? listas.view.id : null
 
   return (
-    <ShoppingProvider key={groupId} enabled={activeTab === '/listas'}>
+    <ShoppingProvider key={groupId} groupId={groupId} enabled={activeTab === '/listas'}>
       <Layout activeTab={activeTab}>{screen}</Layout>
       {listaSheet?.kind === 'lista-nova' ? <ListaSheet key={route.path} listId={null} eventId={eventIdOfRoute} fallback={fallback} /> : null}
       {listaSheet?.kind === 'lista-config' ? <ListaSheet key={route.path} listId={listaSheet.id} eventId={null} fallback={fallback} /> : null}

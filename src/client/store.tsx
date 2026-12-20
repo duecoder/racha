@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { Account, GroupState, GroupSummary, JoinInput, MeResponse } from '../shared/contract'
 import { ApiFailure, api, setApiGroup, setUnauthorizedHandler } from './api'
 import { navigate, setActiveGroup } from './router'
+import { clearShoppingCache } from './shoppingCache'
 import { clearLegacyStorage, writeLastGroup } from './storage'
 import { useToast } from './toast'
 
@@ -75,6 +76,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setAccount(null)
       setState(null)
       stateCache.current.clear()
+      clearShoppingCache()
       setGroups(null)
       groupRef.current = null
       setGroupId(null)
