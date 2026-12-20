@@ -128,6 +128,8 @@ export const shoppingListSchema = z.object({
 
 export const shoppingListPatchSchema = shoppingListSchema.partial()
 
+export const shoppingBillSchema = z.object({ memberIds: z.array(id).min(1).max(LIMITS.maxMembers), date })
+
 export const shoppingDuplicateSchema = z.object({ name: z.string().optional() })
 
 export const shoppingItemSchema = z.object({

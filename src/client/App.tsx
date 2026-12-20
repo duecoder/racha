@@ -21,7 +21,7 @@ import { Painel } from './screens/Painel'
 import { Evento } from './screens/Evento'
 import { Lista } from './screens/Lista'
 import { Listas } from './screens/Listas'
-import { CompraSheet, EventoSheet, ItemSheet, ListaSheet, ModeloSheet } from './screens/ListasSheets'
+import { CompraSheet, EventoSheet, ItemSheet, LancarSheet, ListaSheet, ModeloSheet } from './screens/ListasSheets'
 import { Pessoas } from './screens/Pessoas'
 import { Resumo } from './screens/Resumo'
 import { ShoppingProvider } from './shopping'
@@ -99,6 +99,7 @@ function Main({ groupId, inner }: { groupId: string; inner: string }) {
       {listaSheet?.kind === 'item-novo' ? <ItemSheet key={route.path} listId={listaSheet.listId} itemId={null} fallback={fallback} /> : null}
       {listaSheet?.kind === 'item' ? <ItemSheet key={route.path} listId={listaSheet.listId} itemId={listaSheet.itemId} fallback={fallback} /> : null}
       {listaSheet?.kind === 'compra' ? <CompraSheet key={route.path + route.query.toString()} itemId={listaSheet.itemId} purchaseId={purchaseParam} fallback={fallback} /> : null}
+      {listaSheet?.kind === 'lancar' ? <LancarSheet key={route.path} listId={listaSheet.listId} fallback={fallback} /> : null}
       {sheet === 'despesa' ? <DespesaSheet key={route.path} entryId={entryParam ?? null} fallback={fallback} /> : null}
       {sheet === 'pessoa' ? <PessoaSheet key={route.path} memberId={decodeURIComponent(inner.slice('/pessoa/'.length))} fallback={fallback} /> : null}
       {sheet === 'perfil' ? <PerfilSheet key={route.path} fallback={fallback} /> : null}

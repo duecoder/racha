@@ -1,8 +1,10 @@
 import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { LIMITS } from '../shared/contract'
+import type { ShoppingBillResult } from '../shared/contract'
 import { findTemplate } from '../shared/shoppingTemplates'
-import { existingMemberIds, isUniqueViolation } from './db'
+import { countEntries, existingMemberIds, insertEntry, isUniqueViolation } from './db'
+import { buildEntry, normalizeInput } from './entries'
 import { HttpError } from './errors'
 import {
   applyTemplate,
@@ -23,7 +25,9 @@ import {
   insertItem,
   insertList,
   insertPurchase,
+  listBillable,
   loadShoppingState,
+  markBilled,
   nextSortOrder,
   setArchived,
   setAssignee,
@@ -33,6 +37,7 @@ import {
 import type { Writable } from './shopping'
 import { canEditPurchase } from './permissions'
 import {
+  shoppingBillSchema,
   shoppingDuplicateSchema,
   shoppingEventPatchSchema,
   shoppingEventSchema,
@@ -325,6 +330,7 @@ async function loadEditablePurchase(c: Ctx) {
   const found = await findPurchase(c.env.DB, gid(c), c.req.param('id') ?? '', viewer, isOwner)
   if (!found) throw notFound('Compra')
   if (found.listArchived) throw archived()
+  if (found.billed) throw new HttpError(409, 'purchase_billed', 'Esta compra já foi lançada no Racha. Edite ou exclua a despesa lá.')
   if (!canEditPurchase({ created_by_user: found.createdByUser, member_id: found.purchase.memberId }, viewer, isOwner)) {
     throw new HttpError(403, 'forbidden', 'Você não tem permissão para fazer isso')
   }
@@ -347,6 +353,40 @@ shoppingRoutes.delete('/purchases/:id', async (c) => {
   const found = await loadEditablePurchase(c)
   await deletePurchase(c.env.DB, gid(c), found.purchase.id, now())
   return c.body(null, 204)
+})
+
+shoppingRoutes.post('/lists/:id/bill', json(shoppingBillSchema), async (c) => {
+  const db = c.env.DB
+  const list = await findList(db, gid(c), c.req.param('id'))
+  if (!list) throw notFound('Lista')
+  if (list.archived) throw archived()
+  const input = c.req.valid('json')
+  const participants = [...new Set(input.memberIds)]
+  const found = await existingMemberIds(db, gid(c), participants)
+  if (participants.some((memberId) => !found.has(memberId))) throw new HttpError(400, 'unknown_member', 'Alguma pessoa informada não existe')
+  const groups = await listBillable(db, gid(c), list.id)
+  if (groups.length === 0) throw new HttpError(409, 'nothing_to_bill', 'Não há compras com preço para lançar')
+  if ((await countEntries(db, gid(c))) + groups.length > LIMITS.maxEntries) {
+    throw new HttpError(422, 'too_many_entries', `O grupo aceita até ${LIMITS.maxEntries} lançamentos`)
+  }
+  let amount = 0
+  for (const group of groups) {
+    const normalized = normalizeInput({
+      kind: 'expense',
+      description: `Compras: ${list.name}`.slice(0, LIMITS.descriptionMax),
+      amount: group.total,
+      paidBy: group.memberId,
+      date: input.date,
+      split: { mode: 'equal', memberIds: participants },
+    })
+    const stamp = now()
+    const entry = buildEntry(normalized, crypto.randomUUID(), stamp, stamp)
+    await insertEntry(db, gid(c), entry, authOf(c).userId)
+    await markBilled(db, gid(c), group.purchaseIds, entry.id)
+    amount += group.total
+  }
+  const result: ShoppingBillResult = { entries: groups.length, amount }
+  return c.json(result, 201)
 })
 
 shoppingRoutes.post('/templates/:key', async (c) => {

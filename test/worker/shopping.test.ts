@@ -435,3 +435,70 @@ describe('shopping and members, accounts and export', () => {
     expect(body.groups.some((group) => group.shopping.lists.length === 1)).toBe(true)
   })
 })
+
+describe('billing a list into expenses', () => {
+  async function entriesOf(cookie: string) {
+    const body = (await (await api('/state', {}, cookie)).json()) as { entries: { kind: string; description: string; amount: number; paidBy: string; shares: { memberId: string }[] }[] }
+    return body.entries
+  }
+
+  it('creates one expense per payer, marks purchases as billed and is idempotent', async () => {
+    const { ana, bia } = await setup()
+    const list = await newList(ana.cookie, { name: 'Mercado' })
+    const rice = await newItem(ana.cookie, list.id)
+    const salt = await newItem(ana.cookie, list.id, { name: 'Sal' })
+    await post(`/shopping/items/${rice.id}/purchases`, { quantity: 2000, total: 1000 }, ana.cookie)
+    await post(`/shopping/items/${rice.id}/purchases`, { quantity: null, total: 500 }, ana.cookie)
+    await post(`/shopping/items/${salt.id}/purchases`, { quantity: 1000, total: 700 }, bia.cookie)
+    await post(`/shopping/items/${salt.id}/purchases`, { quantity: 1000, total: null }, bia.cookie)
+
+    const res = await post(`/shopping/lists/${list.id}/bill`, { memberIds: [ana.id, bia.id], date: '2026-12-31' }, ana.cookie)
+    expect(res.status).toBe(201)
+    expect(await res.json()).toEqual({ entries: 2, amount: 2200 })
+
+    const entries = await entriesOf(ana.cookie)
+    expect(entries).toHaveLength(2)
+    expect(entries.find((entry) => entry.paidBy === ana.id)).toMatchObject({ amount: 1500, description: 'Compras: Mercado' })
+    expect(entries.find((entry) => entry.paidBy === bia.id)?.shares).toHaveLength(2)
+
+    const data = await state(ana.cookie)
+    expect(data.purchases.filter((purchase) => purchase.billed)).toHaveLength(3)
+
+    const again = await post(`/shopping/lists/${list.id}/bill`, { memberIds: [ana.id], date: '2026-12-31' }, ana.cookie)
+    expect(again.status).toBe(409)
+    expect(await errorCode(again)).toBe('nothing_to_bill')
+    expect(await entriesOf(ana.cookie)).toHaveLength(2)
+
+    const billed = data.purchases.find((purchase) => purchase.billed)
+    expect(billed).toBeDefined()
+    const edit = await patch(`/shopping/purchases/${billed?.id}`, { total: 1 }, ana.cookie)
+    expect(edit.status).toBe(409)
+    expect(await errorCode(edit)).toBe('purchase_billed')
+  })
+
+  it('bills again after the expense is deleted', async () => {
+    const { ana } = await setup()
+    const list = await newList(ana.cookie)
+    const item = await newItem(ana.cookie, list.id)
+    await post(`/shopping/items/${item.id}/purchases`, { quantity: 2000, total: 1000 }, ana.cookie)
+    await post(`/shopping/lists/${list.id}/bill`, { memberIds: [ana.id], date: '2026-12-31' }, ana.cookie)
+    const [entry] = await entriesOf(ana.cookie)
+    expect(entry).toBeDefined()
+    const state1 = (await (await api('/state', {}, ana.cookie)).json()) as { entries: { id: string }[] }
+    expect((await del(`/entries/${state1.entries[0]?.id}`, ana.cookie)).status).toBe(204)
+    const res = await post(`/shopping/lists/${list.id}/bill`, { memberIds: [ana.id], date: '2026-12-31' }, ana.cookie)
+    expect(res.status).toBe(201)
+  })
+
+  it('validates members, archived lists and unknown lists', async () => {
+    const { ana, owner } = await setup()
+    const list = await newList(ana.cookie)
+    const item = await newItem(ana.cookie, list.id)
+    await post(`/shopping/items/${item.id}/purchases`, { quantity: 2000, total: 1000 }, ana.cookie)
+    expect((await post(`/shopping/lists/${list.id}/bill`, { memberIds: [], date: '2026-12-31' }, ana.cookie)).status).toBe(400)
+    expect((await post(`/shopping/lists/${list.id}/bill`, { memberIds: ['nope'], date: '2026-12-31' }, ana.cookie)).status).toBe(400)
+    expect((await post('/shopping/lists/nope/bill', { memberIds: [ana.id], date: '2026-12-31' }, ana.cookie)).status).toBe(404)
+    expect((await post(`/shopping/lists/${list.id}/archive`, {}, owner.cookie)).status).toBeLessThan(300)
+    expect((await post(`/shopping/lists/${list.id}/bill`, { memberIds: [ana.id], date: '2026-12-31' }, ana.cookie)).status).toBe(409)
+  })
+})
