@@ -52,6 +52,7 @@ type PurchaseRow = {
   total_cents: number | null
   created_by_user: string | null
   created_at: string
+  billed?: number
 }
 
 const EVENT_COLUMNS = 'id, name, location, start_date, end_date, budget_cents, template_key, created_at, archived_at'
@@ -108,6 +109,7 @@ function purchaseOf(row: PurchaseRow, viewer: Viewer | undefined, isOwner: boole
     quantity: row.quantity_milli,
     total: row.total_cents,
     createdAt: row.created_at,
+    billed: row.billed === 1,
     canEdit: viewer ? canEditPurchase({ created_by_user: row.created_by_user, member_id: row.member_id }, viewer, isOwner) : false,
   }
 }
@@ -131,7 +133,7 @@ export async function loadShoppingState(db: D1Database, groupId: string, viewer:
       .bind(groupId),
     db
       .prepare(
-        `SELECT p.id, p.item_id, p.member_id, p.quantity_milli, p.total_cents, p.created_by_user, p.created_at
+        `SELECT p.id, p.item_id, p.member_id, p.quantity_milli, p.total_cents, p.created_by_user, p.created_at, EXISTS(SELECT 1 FROM entries e WHERE e.id = p.entry_id AND e.deleted_at IS NULL) AS billed
          FROM shopping_purchases p JOIN shopping_items i ON i.id = p.item_id JOIN shopping_lists l ON l.id = i.list_id
          WHERE p.group_id = ? AND p.deleted_at IS NULL AND i.deleted_at IS NULL AND l.deleted_at IS NULL ORDER BY p.created_at, p.rowid`,
       )
@@ -194,19 +196,48 @@ export async function findItem(db: D1Database, groupId: string, id: string): Pro
   return { item: itemOf(row, results.map((entry) => entry.member_id)), listArchived: row.list_archived_at !== null }
 }
 
-export type PurchaseLookup = { purchase: ShoppingPurchase; createdByUser: string | null; itemId: string; listArchived: boolean }
+export type Billable = { memberId: string; total: number; purchaseIds: string[] }
+
+export async function listBillable(db: D1Database, groupId: string, listId: string): Promise<Billable[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT p.id, p.member_id, p.total_cents FROM shopping_purchases p JOIN shopping_items i ON i.id = p.item_id
+       WHERE p.group_id = ? AND i.list_id = ? AND p.deleted_at IS NULL AND i.deleted_at IS NULL AND p.total_cents > 0
+         AND NOT EXISTS(SELECT 1 FROM entries e WHERE e.id = p.entry_id AND e.deleted_at IS NULL)
+       ORDER BY p.created_at, p.rowid`,
+    )
+    .bind(groupId, listId)
+    .all<{ id: string; member_id: string; total_cents: number }>()
+  const byMember = new Map<string, Billable>()
+  for (const row of results) {
+    const current = byMember.get(row.member_id) ?? { memberId: row.member_id, total: 0, purchaseIds: [] }
+    current.total += row.total_cents
+    current.purchaseIds.push(row.id)
+    byMember.set(row.member_id, current)
+  }
+  return [...byMember.values()]
+}
+
+export async function markBilled(db: D1Database, groupId: string, purchaseIds: string[], entryId: string): Promise<void> {
+  await db
+    .prepare('UPDATE shopping_purchases SET entry_id = ?1 WHERE group_id = ?2 AND id IN (SELECT value FROM json_each(?3))')
+    .bind(entryId, groupId, JSON.stringify(purchaseIds))
+    .run()
+}
+
+export type PurchaseLookup = { purchase: ShoppingPurchase; billed: boolean; createdByUser: string | null; itemId: string; listArchived: boolean }
 
 export async function findPurchase(db: D1Database, groupId: string, id: string, viewer: Viewer, isOwner: boolean): Promise<PurchaseLookup | null> {
   const row = await db
     .prepare(
-      `SELECT p.id, p.item_id, p.member_id, p.quantity_milli, p.total_cents, p.created_by_user, p.created_at, l.archived_at AS list_archived_at
+      `SELECT p.id, p.item_id, p.member_id, p.quantity_milli, p.total_cents, p.created_by_user, p.created_at, EXISTS(SELECT 1 FROM entries e WHERE e.id = p.entry_id AND e.deleted_at IS NULL) AS billed, l.archived_at AS list_archived_at
        FROM shopping_purchases p JOIN shopping_items i ON i.id = p.item_id JOIN shopping_lists l ON l.id = i.list_id
        WHERE p.id = ? AND p.group_id = ? AND p.deleted_at IS NULL AND i.deleted_at IS NULL AND l.deleted_at IS NULL`,
     )
     .bind(id, groupId)
     .first<PurchaseRow & { list_archived_at: string | null }>()
   if (!row) return null
-  return { purchase: purchaseOf(row, viewer, isOwner), createdByUser: row.created_by_user, itemId: row.item_id, listArchived: row.list_archived_at !== null }
+  return { purchase: purchaseOf(row, viewer, isOwner), billed: row.billed === 1, createdByUser: row.created_by_user, itemId: row.item_id, listArchived: row.list_archived_at !== null }
 }
 
 export type EventValues = { name: string; location: string | null; startDate: string | null; endDate: string | null; budget: number | null }

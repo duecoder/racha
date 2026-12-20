@@ -26,7 +26,7 @@ function item(partial: Partial<ShoppingItem> = {}): ShoppingItem {
 
 function purchase(itemId: string, partial: Partial<ShoppingPurchase> = {}): ShoppingPurchase {
   counter += 1
-  return { id: `p${counter}`, itemId, memberId: 'm1', quantity: 1000, total: 1000, createdAt: '2026-12-31T10:00:00.000Z', canEdit: true, ...partial }
+  return { id: `p${counter}`, itemId, memberId: 'm1', quantity: 1000, total: 1000, createdAt: '2026-12-31T10:00:00.000Z', billed: false, canEdit: true, ...partial }
 }
 
 describe('quantity parsing and formatting', () => {

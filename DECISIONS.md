@@ -130,7 +130,8 @@
 - Modelos prontos ficam em `src/shared/shoppingTemplates.ts` e são aplicados de forma atômica e idempotente por grupo.
 - Navegação: Resumo, Listas, +, Pessoas e Grupos; Atividade foi para o menu ⋮.
 - Avisos (toasts) empilham em pilha recolhida; tocar expande todos.
-- Fora da POC: "Adicionar ao Racha" (gerar uma despesa a partir das compras), estoque, cardápio, conquistas e exportação CSV/PDF.
+- Adicionar ao Racha: por lista, as compras com preço ainda não lançadas viram uma despesa por pessoa que pagou, divididas igualmente entre quem o usuário marcar (`POST /shopping/lists/:id/bill`, migration `0019`). A compra guarda `entry_id`; apagar a despesa libera as compras para lançar de novo. Compra lançada não pode ser editada nem removida pela lista.
+- Fora da POC: estoque, cardápio, conquistas e exportação CSV/PDF.
 
 ## Tom de voz
 - O Racha fala como "nós"/"a gente" quando se dirige à pessoa de forma calorosa (feedback: "Conta pra gente...", "Valeu! Recebemos sua mensagem.", "para a gente poder te responder"). Nunca "eu": o feedback chega a todos os admins e o dono pode mudar.

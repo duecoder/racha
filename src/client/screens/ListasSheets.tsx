@@ -1,4 +1,4 @@
-import { Minus, Plus, Sparkles, UserCheck } from 'lucide-react'
+import { Check, Minus, Plus, Sparkles, UserCheck } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { LIMITS } from '../../shared/contract'
@@ -8,11 +8,14 @@ import { SHOPPING_CATEGORIES, SHOPPING_UNITS, formatQuantity, formatQuantityUnit
 import type { ShoppingCategoryId, ShoppingUnit } from '../../shared/shopping'
 import { findTemplate } from '../../shared/shoppingTemplates'
 import { api } from '../api'
+import { Avatar } from '../components/Avatar'
+import { DatePicker } from '../components/DatePicker'
 import { MoneyInput } from '../components/MoneyInput'
 import { Select } from '../components/Select'
 import { Sheet, useSheetClose } from '../components/Sheet'
 import { ConfirmAction, OptionalDate } from '../components/ShoppingForm'
 import { StatusPill, period } from '../components/ShoppingBits'
+import { todayIso } from '../format'
 import { inGroup, openSheet, replaceRoute } from '../router'
 import { useShopping } from '../shopping'
 import { useApp } from '../store'
@@ -343,7 +346,7 @@ function ItemSheetForm({ listId, itemId, fallback }: SheetProps & { listId: stri
                     </p>
                     <p className="truncate text-xs text-muted">{members.find((member) => member.id === purchase.memberId)?.name ?? 'Alguém'}</p>
                   </div>
-                  {purchase.canEdit ? (
+                  {purchase.billed ? <span className="pill bg-ink/8 text-muted">No Racha</span> : purchase.canEdit ? (
                     <>
                       <button type="button" className="min-h-11 px-2 text-sm font-semibold text-brand" onClick={() => openSheet(`${itemPath}/compra/${encodeURIComponent(existing.id)}?c=${encodeURIComponent(purchase.id)}`)}>
                         Editar
@@ -507,6 +510,94 @@ function Loading({ fallback }: SheetProps) {
   )
 }
 
+function LancarForm({ listId, fallback }: SheetProps & { listId: string }) {
+  const { data, mutate } = useShopping()
+  const { state, refresh } = useApp()
+  const toast = useToast()
+  const { closing, close, onClosed } = useSheetClose(fallback)
+  const members = state?.members ?? []
+  const [picked, setPicked] = useState<string[]>(members.map((member) => member.id))
+  const [date, setDate] = useState(todayIso())
+  const [busy, setBusy] = useState(false)
+  const list = data?.lists.find((candidate) => candidate.id === listId)
+  if (!list || !data) return <Missing title="Adicionar ao Racha" fallback={fallback} />
+
+  const itemIds = new Set(data.items.filter((item) => item.listId === list.id).map((item) => item.id))
+  const open = data.purchases.filter((purchase) => itemIds.has(purchase.itemId) && !purchase.billed && (purchase.total ?? 0) > 0)
+  const byMember = new Map<string, number>()
+  for (const purchase of open) byMember.set(purchase.memberId, (byMember.get(purchase.memberId) ?? 0) + (purchase.total ?? 0))
+  const total = [...byMember.values()].reduce((sum, value) => sum + value, 0)
+  const toggle = (id: string) => setPicked((current) => (current.includes(id) ? current.filter((value) => value !== id) : [...current, id]))
+
+  const submit = async () => {
+    if (busy || picked.length === 0 || open.length === 0) return
+    setBusy(true)
+    const result = await mutate(() => api.billShoppingList(list.id, { memberIds: picked, date }))
+    setBusy(false)
+    if (!result) return
+    await refresh()
+    toast.show(result.entries === 1 ? 'Despesa lançada no Racha' : `${result.entries} despesas lançadas no Racha`)
+    close()
+  }
+
+  const footer = (
+    <button type="button" className="btn-primary w-full" disabled={busy || picked.length === 0 || open.length === 0} onClick={() => void submit()}>
+      {busy ? 'Lançando...' : `Lançar ${formatBRL(total)}`}
+    </button>
+  )
+
+  return (
+    <Sheet title="Adicionar ao Racha" onClose={close} closing={closing} onClosed={onClosed} footer={footer}>
+      <div className="space-y-5">
+        <p className="text-sm text-muted">As compras com preço desta lista viram uma despesa por pessoa que pagou, divididas igualmente entre quem você marcar.</p>
+        {open.length === 0 ? (
+          <p className="rounded-control bg-raised p-4 text-center text-muted">Não há compras com preço para lançar.</p>
+        ) : (
+          <ul className="space-y-2">
+            {[...byMember.entries()].map(([memberId, value]) => {
+              const member = members.find((candidate) => candidate.id === memberId)
+              return (
+                <li key={memberId} className="flex items-center gap-3 rounded-control bg-raised px-3 py-2">
+                  <Avatar name={member?.name ?? '?'} src={member?.avatar} size={28} />
+                  <span className="min-w-0 flex-1 truncate font-medium">{member?.name ?? 'Alguém'} pagou</span>
+                  <span className="font-semibold">{formatBRL(value)}</span>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        <div>
+          <span className="label">Dividir entre</span>
+          <div className="flex flex-wrap gap-2">
+            {members.map((member) => {
+              const active = picked.includes(member.id)
+              return (
+                <button
+                  key={member.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => toggle(member.id)}
+                  className={`inline-flex min-h-11 items-center gap-2 rounded-full pr-4 pl-1.5 text-sm font-medium ${active ? 'bg-brand text-on-brand' : 'bg-raised text-muted'}`}
+                >
+                  <Avatar name={member.name} src={member.avatar} size={30} />
+                  {member.name.split(' ')[0]}
+                  {active ? <Check size={14} strokeWidth={3} /> : null}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+        <div>
+          <label htmlFor="lancar-date" className="label">
+            Data
+          </label>
+          <DatePicker id="lancar-date" label="Data da despesa" value={date} onChange={setDate} />
+        </div>
+      </div>
+    </Sheet>
+  )
+}
+
 function useReady(): boolean {
   return useShopping().data !== null
 }
@@ -529,4 +620,8 @@ export function CompraSheet(props: Parameters<typeof CompraSheetForm>[0]) {
 
 export function ModeloSheet(props: Parameters<typeof ModeloForm>[0]) {
   return useReady() ? <ModeloForm {...props} /> : <Loading fallback={props.fallback} />
+}
+
+export function LancarSheet(props: Parameters<typeof LancarForm>[0]) {
+  return useReady() ? <LancarForm {...props} /> : <Loading fallback={props.fallback} />
 }
