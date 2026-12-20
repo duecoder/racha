@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Layout } from './components/Layout'
 import { AppSkeleton } from './components/Skeleton'
 import { groupPath, isTab, parseGroupRoute, parseListas, replaceRoute, useRoute } from './router'
@@ -132,7 +132,7 @@ function Shell() {
     window.scrollTo(0, 0)
   }, [phase, account?.onboarded])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (phase === 'ready') selectGroup(wantedGroup)
   }, [phase, wantedGroup, selectGroup])
 
