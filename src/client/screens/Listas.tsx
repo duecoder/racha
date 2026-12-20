@@ -112,17 +112,16 @@ export function Listas() {
   }
   const doneCount = tab === 'eventos' ? eventsDone.length : looseDone.length
 
-  const tabButton = (value: Tab, label: string, count: number) => (
+  const tabButton = (value: Tab, label: string) => (
     <button
       key={value}
       type="button"
       role="tab"
       aria-selected={tab === value}
-      className={`inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full text-sm font-semibold ${tab === value ? 'bg-brand text-on-brand' : 'text-muted hover:text-ink'}`}
+      className={`inline-flex min-h-11 flex-1 items-center justify-center rounded-full text-sm font-semibold ${tab === value ? 'bg-brand text-on-brand' : 'text-muted hover:text-ink'}`}
       onClick={() => setTab(value)}
     >
       {label}
-      <span className={`text-xs ${tab === value ? 'opacity-80' : ''}`}>{count}</span>
     </button>
   )
 
@@ -138,8 +137,8 @@ export function Listas() {
     <div className="space-y-5">
       <div className="flex items-center gap-2">
         <div role="tablist" aria-label="Eventos e listas" className="flex min-w-0 flex-1 gap-1 rounded-full bg-raised p-1">
-          {tabButton('eventos', 'Eventos', eventsOpen.length)}
-          {tabButton('listas', 'Listas', looseOpen.length)}
+          {tabButton('eventos', 'Eventos')}
+          {tabButton('listas', 'Listas')}
         </div>
       </div>
 
