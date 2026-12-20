@@ -19,6 +19,7 @@ import { PerfilSheet } from './screens/PerfilSheet'
 import { PessoaSheet } from './screens/PessoaSheet'
 import { Painel } from './screens/Painel'
 import { Lista } from './screens/Lista'
+import { Evento } from './screens/Evento'
 import { Listas } from './screens/Listas'
 import { CompraSheet, EventoSheet, ItemSheet, LancarSheet, ListaSheet, ModeloSheet, PrecoSheet } from './screens/ListasSheets'
 import { Pessoas } from './screens/Pessoas'
@@ -79,13 +80,13 @@ function Main({ groupId, inner }: { groupId: string; inner: string }) {
   let screen = <Resumo />
   if (activeTab === '/listas') {
     const { view } = lastListas.current
-    screen = view.screen === 'lista' ? <Lista id={view.id} /> : <Listas />
+    screen = view.screen === 'evento' ? <Evento id={view.id} /> : view.screen === 'lista' ? <Lista id={view.id} /> : <Listas />
   } else if (activeTab === '/atividade') screen = <Atividade />
   else if (activeTab === '/pessoas') screen = <Pessoas />
   else if (activeTab === '/painel') screen = <Painel />
 
   const listaSheet = listas?.sheet ?? null
-  const eventIdOfRoute = listas?.eventId ?? null
+  const eventIdOfRoute = listas && listas.view.screen === 'evento' ? listas.view.id : null
 
   return (
     <ShoppingProvider key={groupId} enabled={activeTab === '/listas'}>

@@ -447,7 +447,7 @@ function ModeloForm({ fallback }: SheetProps) {
   const existing = data?.events.find((event) => event.templateKey === template.key)
   const itemCount = template.lists.reduce((sum, list) => sum + list.items.length, 0)
 
-  const open = () => replaceRoute(inGroup('/listas'))
+  const open = (id: string) => replaceRoute(inGroup(`/listas/e/${encodeURIComponent(id)}`))
 
   const create = async () => {
     if (busy) return
@@ -456,7 +456,7 @@ function ModeloForm({ fallback }: SheetProps) {
     setBusy(false)
     if (result) {
       toast.show('Evento criado a partir do modelo')
-      open()
+      open(result.eventId)
     }
   }
 
@@ -483,8 +483,8 @@ function ModeloForm({ fallback }: SheetProps) {
           {template.lists.length} listas · {itemCount} itens, já com quantidades e categorias. Depois é só ajustar.
         </p>
         {existing ? (
-          <button type="button" className="btn-primary w-full" onClick={() => open()}>
-            Ver listas
+          <button type="button" className="btn-primary w-full" onClick={() => open(existing.id)}>
+            Abrir evento
           </button>
         ) : (
           <button type="button" className="btn-primary w-full" disabled={busy} onClick={() => void create()}>
