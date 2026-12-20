@@ -11,7 +11,7 @@ import { GroupSwitcher } from './GroupSwitcher'
 import { Logo } from './Logo'
 import { OnlineBubbles } from './OnlineBubbles'
 import { RefreshIndicator } from './RefreshIndicator'
-import { ListSkeleton, SummarySkeleton } from './Skeleton'
+import { ListSkeleton, ShoppingHomeSkeleton, SummarySkeleton } from './Skeleton'
 import { usePullToRefresh } from './usePullToRefresh'
 import { Wordmark } from './Wordmark'
 
@@ -362,7 +362,7 @@ export function Layout({ activeTab, children, global = false }: Props) {
 
         <main className={`mx-auto max-w-[640px] px-4 pt-4 md:pt-6 lg:max-w-[1100px] lg:px-8 lg:pb-12 ${noGroup ? 'pb-8' : 'pb-36'}`}>
           {global ? null : <GroupSwitcher className="mb-3 lg:hidden" />}
-          {busy ? activeTab === '/' || global ? <SummarySkeleton /> : <ListSkeleton /> : null}
+          {busy ? activeTab === '/' || global ? <SummarySkeleton /> : activeTab === '/listas' ? <ShoppingHomeSkeleton /> : <ListSkeleton /> : null}
           <div className={busy ? 'hidden' : undefined}>{children}</div>
         </main>
       </div>

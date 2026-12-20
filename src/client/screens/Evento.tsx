@@ -2,7 +2,7 @@ import { CalendarDays, ChevronLeft, MapPin, Plus, Settings, UserX } from 'lucide
 import { formatBRL } from '../../shared/money'
 import { eventStats } from '../../shared/shopping'
 import { ProgressBar, UnpricedNote, period, progressText, spendingText } from '../components/ShoppingBits'
-import { ListSkeleton } from '../components/Skeleton'
+import { ShoppingEventSkeleton } from '../components/Skeleton'
 import { inGroup, openSheet } from '../router'
 import { useShopping } from '../shopping'
 import { useApp } from '../store'
@@ -21,7 +21,7 @@ export function Evento({ id }: { id: string }) {
         </button>
       </div>
     ) : (
-      <ListSkeleton rows={3} />
+      <ShoppingEventSkeleton />
     )
   }
 
