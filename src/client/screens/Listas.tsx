@@ -182,7 +182,7 @@ export function Listas() {
             <p className="text-sm text-muted">Listas de um evento ficam dentro dele. Aqui ficam as compras avulsas do grupo.</p>
           </div>
           {readOnly ? null : (
-            <button type="button" className="btn-primary" onClick={() => openSheet('/listas/nova')}>
+            <button type="button" className="btn-primary w-full" onClick={() => openSheet('/listas/nova')}>
               <Plus size={18} /> Criar a primeira lista
             </button>
           )}
