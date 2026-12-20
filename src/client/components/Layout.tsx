@@ -1,4 +1,4 @@
-import { BarChart3, LayoutDashboard, Download, Home, ListChecks, MessageSquare, MoreVertical, Plus, RefreshCw, Settings, Share2, ShoppingCart, Users, LayoutGrid } from 'lucide-react'
+import { BarChart3, LayoutDashboard, Download, Home, ListChecks, MessageSquare, MoreVertical, Plus, RefreshCw, Settings, Share2, CalendarCheck, Users, LayoutGrid } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -17,7 +17,7 @@ import { Wordmark } from './Wordmark'
 
 const TABS: { path: string; label: string; icon: LucideIcon }[] = [
   { path: '/', label: 'Resumo', icon: Home },
-  { path: '/listas', label: 'Listas', icon: ShoppingCart },
+  { path: '/listas', label: 'Listas', icon: CalendarCheck },
   { path: '/pessoas', label: 'Pessoas', icon: Users },
 ]
 
