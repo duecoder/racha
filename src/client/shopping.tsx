@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from 'react'
 import type { ShoppingState } from '../shared/contract'
 import { ApiFailure, api } from './api'
+import { readShoppingCache, writeShoppingCache } from './shoppingCache'
 import { useApp } from './store'
 import { useToast } from './toast'
 
@@ -25,10 +26,12 @@ export function useShopping(): ShoppingValue {
   return value
 }
 
-export function ShoppingProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
-  const { setExtraRefresh } = useApp()
+export function ShoppingProvider({ enabled, groupId, children }: { enabled: boolean; groupId: string; children: ReactNode }) {
+  const { setExtraRefresh, account } = useApp()
+  const cacheKey = `${account?.id ?? ''}:${groupId}`
   const toast = useToast()
-  const [data, setData] = useState<ShoppingState | null>(null)
+  const [data, setData] = useState<ShoppingState | null>(() => readShoppingCache(cacheKey))
+  const restored = useRef(data !== null)
   const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState(false)
   const alive = useRef(true)
@@ -39,7 +42,7 @@ export function ShoppingProvider({ enabled, children }: { enabled: boolean; chil
     return () => {
       alive.current = false
     }
-  }, [])
+  }, [cacheKey])
 
   const reload = useCallback(async () => {
     ticket.current += 1
@@ -49,6 +52,7 @@ export function ShoppingProvider({ enabled, children }: { enabled: boolean; chil
       const next = await api.shopping()
       if (alive.current && mine === ticket.current) {
         setData(next)
+        writeShoppingCache(cacheKey, next)
         setFailed(false)
       }
     } catch (error) {
@@ -56,11 +60,14 @@ export function ShoppingProvider({ enabled, children }: { enabled: boolean; chil
     } finally {
       if (alive.current && mine === ticket.current) setLoading(false)
     }
-  }, [])
+  }, [cacheKey])
 
   useEffect(() => {
     if (!enabled) return undefined
-    if (data === null) void reload()
+    if (data === null || restored.current) {
+      restored.current = false
+      void reload()
+    }
     setExtraRefresh(reload)
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') void reload()
