@@ -100,7 +100,6 @@ export function Listas() {
   const looseOpen = loose.filter((list) => !list.archived)
   const looseDone = loose.filter((list) => list.archived)
   const hasTemplate = events.some((event) => event.templateKey === 'reveillon-2027')
-  const empty = events.length === 0 && lists.length === 0
   const tab: Tab = tabState ?? (eventsOpen.length > 0 || looseOpen.length === 0 ? 'eventos' : 'listas')
   const itemsOf = (own: ShoppingList[]) => {
     const ids = new Set(own.map((list) => list.id))
@@ -127,70 +126,86 @@ export function Listas() {
     </button>
   )
 
+  const addLabel = tab === 'eventos' ? 'Novo evento' : 'Nova lista'
+  const addPath = tab === 'eventos' ? '/listas/evento-novo' : '/listas/nova'
+
   return (
     <div className="space-y-5">
       <div className="flex items-center gap-2">
-        <h2 className="min-w-0 flex-1 text-2xl font-bold">Listas</h2>
+        <div role="tablist" aria-label="Eventos e listas" className="flex min-w-0 flex-1 gap-1 rounded-full bg-raised p-1">
+          {tabButton('eventos', 'Eventos', eventsOpen.length)}
+          {tabButton('listas', 'Listas', looseOpen.length)}
+        </div>
         {readOnly ? null : (
-          <button type="button" className="btn-soft" onClick={() => openSheet(tab === 'eventos' ? '/listas/evento-novo' : '/listas/nova')}>
-            <Plus size={16} /> {tab === 'eventos' ? 'Evento' : 'Lista'}
+          <button type="button" className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-brand text-on-brand hover:bg-brand-dark" aria-label={addLabel} onClick={() => openSheet(addPath)}>
+            <Plus size={22} strokeWidth={2.5} />
           </button>
         )}
       </div>
 
-      {empty ? (
+      {tab === 'eventos' ? (
+        eventsOpen.length === 0 ? (
+          <div className="card space-y-4 p-6 text-center">
+            <span className="mx-auto inline-flex size-14 items-center justify-center rounded-full bg-brand/14 text-brand">
+              <CalendarCheck size={26} aria-hidden="true" />
+            </span>
+            <div className="space-y-1">
+              <p className="text-lg font-semibold">Nenhum evento ainda</p>
+              <p className="text-sm text-muted">Crie um evento para juntar as listas de compras dele, ou comece por um modelo pronto.</p>
+            </div>
+            {readOnly ? null : (
+              <div className="flex flex-col gap-2">
+                <button type="button" className="btn-primary" onClick={() => openSheet('/listas/evento-novo')}>
+                  <Plus size={18} /> Criar o primeiro evento
+                </button>
+                {hasTemplate ? null : (
+                  <button type="button" className="btn-soft" onClick={() => openSheet('/listas/modelo')}>
+                    <Sparkles size={16} /> Criar a partir de modelo
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        ) : (
+          <section className="space-y-3" aria-label="Eventos">
+            {eventsOpen.map(eventRow)}
+          </section>
+        )
+      ) : looseOpen.length === 0 ? (
         <div className="card space-y-4 p-6 text-center">
           <span className="mx-auto inline-flex size-14 items-center justify-center rounded-full bg-brand/14 text-brand">
-            <CalendarCheck size={26} aria-hidden="true" />
+            <ShoppingCart size={26} aria-hidden="true" />
           </span>
           <div className="space-y-1">
-            <p className="text-lg font-semibold">Nenhuma lista por aqui ainda</p>
-            <p className="text-sm text-muted">Monte uma lista de compras para o grupo ou crie tudo de uma vez a partir de um modelo.</p>
+            <p className="text-lg font-semibold">Nenhuma lista sem evento</p>
+            <p className="text-sm text-muted">Listas de um evento ficam dentro dele. Aqui ficam as compras avulsas do grupo.</p>
           </div>
           {readOnly ? null : (
-            <div className="flex flex-col gap-2">
-              <button type="button" className="btn-primary" onClick={() => openSheet('/listas/modelo')}>
-                <Sparkles size={18} /> Criar a partir de modelo
-              </button>
-              <button type="button" className="btn-soft" onClick={() => openSheet('/listas/nova')}>
-                Nova lista
-              </button>
-            </div>
+            <button type="button" className="btn-primary" onClick={() => openSheet('/listas/nova')}>
+              <Plus size={18} /> Criar a primeira lista
+            </button>
           )}
         </div>
       ) : (
-        <>
-          <div role="tablist" aria-label="Eventos e listas" className="flex gap-1 rounded-full bg-raised p-1">
-            {tabButton('eventos', 'Eventos', eventsOpen.length)}
-            {tabButton('listas', 'Listas', looseOpen.length)}
-          </div>
-
-          {tab === 'eventos' ? (
-            <section className="space-y-3" aria-label="Eventos">
-              {eventsOpen.length === 0 ? <p className="card p-5 text-center text-[13px] text-muted">Nenhum evento ainda.</p> : eventsOpen.map(eventRow)}
-            </section>
-          ) : (
-            <section className="space-y-3" aria-label="Listas sem evento">
-              {looseOpen.length === 0 ? <p className="card p-5 text-center text-[13px] text-muted">Nenhuma lista sem evento. Listas de um evento ficam dentro dele.</p> : looseOpen.map(listCard)}
-            </section>
-          )}
-
-          {readOnly || hasTemplate || tab !== 'eventos' ? null : (
-            <button type="button" className="btn-soft w-full" onClick={() => openSheet('/listas/modelo')}>
-              <Sparkles size={16} /> Criar a partir de modelo
-            </button>
-          )}
-
-          {doneCount > 0 ? (
-            <section className="space-y-3">
-              <button type="button" className="min-h-11 text-sm font-semibold text-muted" aria-expanded={archived} onClick={() => setArchived(!archived)}>
-                {archived ? 'Ocultar arquivados' : `Mostrar arquivados (${doneCount})`}
-              </button>
-              {archived ? <div className="space-y-3">{tab === 'eventos' ? eventsDone.map(eventRow) : looseDone.map(listCard)}</div> : null}
-            </section>
-          ) : null}
-        </>
+        <section className="space-y-3" aria-label="Listas sem evento">
+          {looseOpen.map(listCard)}
+        </section>
       )}
+
+      {readOnly || hasTemplate || tab !== 'eventos' || eventsOpen.length === 0 ? null : (
+        <button type="button" className="btn-soft w-full" onClick={() => openSheet('/listas/modelo')}>
+          <Sparkles size={16} /> Criar a partir de modelo
+        </button>
+      )}
+
+      {doneCount > 0 ? (
+        <section className="space-y-3">
+          <button type="button" className="min-h-11 text-sm font-semibold text-muted" aria-expanded={archived} onClick={() => setArchived(!archived)}>
+            {archived ? 'Ocultar arquivados' : `Mostrar arquivados (${doneCount})`}
+          </button>
+          {archived ? <div className="space-y-3">{tab === 'eventos' ? eventsDone.map(eventRow) : looseDone.map(listCard)}</div> : null}
+        </section>
+      ) : null}
     </div>
   )
 }
