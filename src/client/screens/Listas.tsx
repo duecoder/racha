@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronRight, Plus, ShoppingCart, Sparkles } from 'lucide-react'
+import { CalendarDays, CalendarCheck, ChevronRight, Plus, ShoppingCart, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import type { ShoppingEvent, ShoppingItem, ShoppingList, ShoppingPurchase } from '../../shared/contract'
 import { eventStats, listStats } from '../../shared/shopping'
@@ -141,7 +141,7 @@ export function Listas() {
       {empty ? (
         <div className="card space-y-4 p-6 text-center">
           <span className="mx-auto inline-flex size-14 items-center justify-center rounded-full bg-brand/14 text-brand">
-            <ShoppingCart size={26} aria-hidden="true" />
+            <CalendarCheck size={26} aria-hidden="true" />
           </span>
           <div className="space-y-1">
             <p className="text-lg font-semibold">Nenhuma lista por aqui ainda</p>
