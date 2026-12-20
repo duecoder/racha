@@ -1,9 +1,8 @@
 import { Ban, CircleCheck, CircleDashed, Circle, PackageCheck } from 'lucide-react'
-import type { ShoppingEvent } from '../../shared/contract'
 import { formatBRL } from '../../shared/money'
-import { SHOPPING_STATUS_LABELS, eventPhase } from '../../shared/shopping'
-import type { EventPhase, Progress, ShoppingStatus, Spending } from '../../shared/shopping'
-import { dayLabel, todayIso } from '../format'
+import { SHOPPING_STATUS_LABELS } from '../../shared/shopping'
+import type { Progress, ShoppingStatus, Spending } from '../../shared/shopping'
+import { dayLabel } from '../format'
 
 export function ProgressBar({ percent, label }: { percent: number; label: string }) {
   const done = percent >= 100
@@ -32,16 +31,6 @@ export function StatusMark({ status, size = 28 }: { status: ShoppingStatus; size
   if (status === 'already_have') return <PackageCheck size={size} className="text-muted" aria-hidden="true" />
   if (status === 'cancelled') return <Ban size={size} className="text-muted" aria-hidden="true" />
   return <Circle size={size} className="text-muted" aria-hidden="true" />
-}
-
-const PHASE_LABEL: Record<EventPhase, string | null> = { upcoming: 'Próximo', ongoing: 'Em andamento', finished: 'Finalizado', undated: null }
-
-export function PhasePill({ event }: { event: ShoppingEvent }) {
-  if (event.archived) return <span className="pill shrink-0 bg-ink/8 text-muted">Arquivado</span>
-  const label = PHASE_LABEL[eventPhase(event, todayIso())]
-  if (!label) return null
-  const ongoing = label === 'Em andamento'
-  return <span className={`pill shrink-0 ${ongoing ? 'bg-positive/14 text-positive' : 'bg-ink/8 text-muted'}`}>{label}</span>
 }
 
 export function period(event: { startDate?: string; endDate?: string }): string | null {

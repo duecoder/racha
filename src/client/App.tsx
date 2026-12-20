@@ -18,10 +18,9 @@ import { FeedbackSheet } from './screens/FeedbackSheet'
 import { PerfilSheet } from './screens/PerfilSheet'
 import { PessoaSheet } from './screens/PessoaSheet'
 import { Painel } from './screens/Painel'
-import { Evento } from './screens/Evento'
 import { Lista } from './screens/Lista'
 import { Listas } from './screens/Listas'
-import { CompraSheet, EventoSheet, ItemSheet, LancarSheet, ListaSheet, ModeloSheet } from './screens/ListasSheets'
+import { CompraSheet, EventoSheet, ItemSheet, LancarSheet, ListaSheet, ModeloSheet, PrecoSheet } from './screens/ListasSheets'
 import { Pessoas } from './screens/Pessoas'
 import { Resumo } from './screens/Resumo'
 import { ShoppingProvider } from './shopping'
@@ -80,13 +79,13 @@ function Main({ groupId, inner }: { groupId: string; inner: string }) {
   let screen = <Resumo />
   if (activeTab === '/listas') {
     const { view } = lastListas.current
-    screen = view.screen === 'evento' ? <Evento id={view.id} /> : view.screen === 'lista' ? <Lista id={view.id} /> : <Listas />
+    screen = view.screen === 'lista' ? <Lista id={view.id} /> : <Listas />
   } else if (activeTab === '/atividade') screen = <Atividade />
   else if (activeTab === '/pessoas') screen = <Pessoas />
   else if (activeTab === '/painel') screen = <Painel />
 
   const listaSheet = listas?.sheet ?? null
-  const eventIdOfRoute = listas && listas.view.screen === 'evento' ? listas.view.id : null
+  const eventIdOfRoute = listas?.eventId ?? null
 
   return (
     <ShoppingProvider key={groupId} enabled={activeTab === '/listas'}>
@@ -99,6 +98,7 @@ function Main({ groupId, inner }: { groupId: string; inner: string }) {
       {listaSheet?.kind === 'item-novo' ? <ItemSheet key={route.path} listId={listaSheet.listId} itemId={null} fallback={fallback} /> : null}
       {listaSheet?.kind === 'item' ? <ItemSheet key={route.path} listId={listaSheet.listId} itemId={listaSheet.itemId} fallback={fallback} /> : null}
       {listaSheet?.kind === 'compra' ? <CompraSheet key={route.path + route.query.toString()} itemId={listaSheet.itemId} purchaseId={purchaseParam} fallback={fallback} /> : null}
+      {listaSheet?.kind === 'preco' ? <PrecoSheet key={route.path} itemId={listaSheet.itemId} fallback={fallback} /> : null}
       {listaSheet?.kind === 'lancar' ? <LancarSheet key={route.path} listId={listaSheet.listId} fallback={fallback} /> : null}
       {sheet === 'despesa' ? <DespesaSheet key={route.path} entryId={entryParam ?? null} fallback={fallback} /> : null}
       {sheet === 'pessoa' ? <PessoaSheet key={route.path} memberId={decodeURIComponent(inner.slice('/pessoa/'.length))} fallback={fallback} /> : null}
