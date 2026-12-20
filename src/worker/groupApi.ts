@@ -106,7 +106,7 @@ function sealSecret(c: Parameters<typeof ctxOf>[0]): string | null {
 }
 
 manageRoutes.post('/invites', json(inviteSchema), async (c) => {
-  assertManager(c)
+  assertMember(c)
   const token = randomToken(24)
   const label = (c.req.valid('json').label ?? '').trim().replace(/\s+/g, ' ').slice(0, LIMITS.inviteLabelMax)
   const secret = sealSecret(c)
@@ -127,12 +127,12 @@ manageRoutes.post('/invites', json(inviteSchema), async (c) => {
 })
 
 manageRoutes.get('/invites', async (c) => {
-  assertManager(c)
+  assertMember(c)
   return c.json({ invites: await listInvites(c.env.DB, ctxOf(c).group.id) })
 })
 
 manageRoutes.get('/invites/:id/link', async (c) => {
-  assertManager(c)
+  assertMember(c)
   const secret = sealSecret(c)
   const sealed = await findInviteSealed(c.env.DB, ctxOf(c).group.id, c.req.param('id'))
   const token = secret && sealed ? await openText(secret, sealed) : null
@@ -141,7 +141,7 @@ manageRoutes.get('/invites/:id/link', async (c) => {
 })
 
 manageRoutes.delete('/invites/:id', async (c) => {
-  assertManager(c)
+  assertMember(c)
   if (!(await revokeInvite(c.env.DB, ctxOf(c).group.id, c.req.param('id'), new Date().toISOString()))) {
     throw new HttpError(404, 'not_found', 'Convite não encontrado')
   }

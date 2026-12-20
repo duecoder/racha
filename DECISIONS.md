@@ -45,7 +45,7 @@
 - Admin do app: e-mails em `ADMIN_EMAILS` (secret, lista separada por vírgula). Sem papéis dentro do grupo além do dono que criou.
 - Grupos: `groups`, `group_members` (é o `members` atual com `group_id` e `user_id`, mesmos ids, então `entries`/`entry_shares` e o cálculo de saldos não mudam) e `group_invites`. Migration só aditiva: cria o grupo "Praia" e põe nele todos os membros e lançamentos existentes.
 - Sem pessoas sem conta: para entrar é preciso cadastrar. Na primeira vez após o login, a pessoa escolhe qual nome da Praia é dela e a conta é ligada a esse membro. O `GROUP_KEY` deixa de valer.
-- Convite: link aberto, revogável pelo dono do grupo, sem aprovação por entrada.
+- Convite: link aberto, sem aprovação por entrada. Qualquer pessoa do grupo gera, vê, copia e revoga convites (e o admin do app).
 - Permissões: cada pessoa edita e exclui só as despesas que criou; despesas antigas sem criador podem ser editadas por quem as pagou; admins do app editam qualquer uma.
 - Moeda: campo no grupo, apenas BRL por ora.
 - Itens da nota: `entry_items` e `entry_item_shares`; cada item é dividido igualmente entre as pessoas marcadas (sem quantidades por item). Taxa de serviço e desconto são rateados proporcionalmente ao consumo de cada pessoa. Os `entry_shares` passam a ser derivados dos itens. UX: todos marcados por padrão, atalhos Todos/Só eu/Copiar do anterior, modo pincel e itens sem ninguém bloqueiam salvar.
