@@ -99,7 +99,7 @@ export function closeAdmin(): void {
   replaceRoute('/')
 }
 
-export type ListasView = { screen: 'home' } | { screen: 'lista'; id: string }
+export type ListasView = { screen: 'home' } | { screen: 'evento'; id: string } | { screen: 'lista'; id: string }
 
 export type ListasSheet =
   | { kind: 'lista-nova' }
@@ -113,7 +113,7 @@ export type ListasSheet =
   | { kind: 'lancar'; listId: string }
   | { kind: 'preco'; listId: string; itemId: string }
 
-export type ListasRoute = { view: ListasView; sheet: ListasSheet | null; parent: string; eventId?: string }
+export type ListasRoute = { view: ListasView; sheet: ListasSheet | null; parent: string }
 
 export function parseListas(inner: string): ListasRoute | null {
   if (inner !== '/listas' && !inner.startsWith('/listas/')) return null
@@ -124,10 +124,11 @@ export function parseListas(inner: string): ListasRoute | null {
   if (head === 'evento-novo') return { view: { screen: 'home' }, sheet: { kind: 'evento-novo' }, parent: '/listas' }
   if (head === 'modelo') return { view: { screen: 'home' }, sheet: { kind: 'modelo' }, parent: '/listas' }
   if (head === 'e' && id) {
-    const view: ListasView = { screen: 'home' }
-    if (action === 'config') return { view, sheet: { kind: 'evento-config', id }, parent: '/listas' }
-    if (action === 'nova') return { view, sheet: { kind: 'lista-nova' }, parent: '/listas', eventId: id }
-    return { view, sheet: null, parent: '/listas' }
+    const parent = `/listas/e/${encodeURIComponent(id)}`
+    const view: ListasView = { screen: 'evento', id }
+    if (action === 'config') return { view, sheet: { kind: 'evento-config', id }, parent }
+    if (action === 'nova') return { view, sheet: { kind: 'lista-nova' }, parent }
+    return { view, sheet: null, parent }
   }
   if (head === 'l' && id) {
     const parent = `/listas/l/${encodeURIComponent(id)}`

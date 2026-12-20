@@ -158,10 +158,10 @@ export function Lista({ id }: { id: string }) {
 
   const list = data.lists.find((candidate) => candidate.id === id)
   const event = list ? data.events.find((candidate) => candidate.id === list.eventId) : undefined
-  const backHref = `#${inGroup('/listas')}`
+  const backHref = `#${inGroup(event ? `/listas/e/${encodeURIComponent(event.id)}` : '/listas')}`
   const back = (
     <a href={backHref} className="inline-flex min-h-11 min-w-0 max-w-[48%] items-center gap-1 text-sm font-semibold text-muted hover:text-ink">
-      <ChevronLeft size={18} className="shrink-0" /> <span className="truncate">Listas</span>
+      <ChevronLeft size={18} className="shrink-0" /> <span className="truncate">{event ? event.name : 'Listas'}</span>
     </a>
   )
   if (!list) {
