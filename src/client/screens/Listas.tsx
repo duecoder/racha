@@ -128,6 +128,15 @@ export function Listas() {
 
   const addLabel = tab === 'eventos' ? 'Novo evento' : 'Nova lista'
   const addPath = tab === 'eventos' ? '/listas/evento-novo' : '/listas/nova'
+  const addCard = readOnly ? null : (
+    <button
+      type="button"
+      className="flex min-h-14 w-full items-center justify-center gap-2 rounded-card border-2 border-dashed border-ink/20 text-[15px] font-semibold text-brand hover:bg-ink/6"
+      onClick={() => openSheet(addPath)}
+    >
+      <Plus size={18} /> {addLabel}
+    </button>
+  )
 
   return (
     <div className="space-y-5">
@@ -136,11 +145,6 @@ export function Listas() {
           {tabButton('eventos', 'Eventos', eventsOpen.length)}
           {tabButton('listas', 'Listas', looseOpen.length)}
         </div>
-        {readOnly ? null : (
-          <button type="button" className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-brand text-on-brand hover:bg-brand-dark" aria-label={addLabel} onClick={() => openSheet(addPath)}>
-            <Plus size={22} strokeWidth={2.5} />
-          </button>
-        )}
       </div>
 
       {tab === 'eventos' ? (
@@ -168,6 +172,7 @@ export function Listas() {
           </div>
         ) : (
           <section className="space-y-3" aria-label="Eventos">
+            {addCard}
             {eventsOpen.map(eventRow)}
           </section>
         )
@@ -188,6 +193,7 @@ export function Listas() {
         </div>
       ) : (
         <section className="space-y-3" aria-label="Listas sem evento">
+          {addCard}
           {looseOpen.map(listCard)}
         </section>
       )}
