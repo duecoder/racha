@@ -160,7 +160,7 @@ export function Lista({ id }: { id: string }) {
   const event = list ? data.events.find((candidate) => candidate.id === list.eventId) : undefined
   const backHref = `#${inGroup(event ? `/listas/e/${encodeURIComponent(event.id)}` : '/listas')}`
   const back = (
-    <a href={backHref} className="inline-flex min-h-11 min-w-0 max-w-[48%] items-center gap-1 text-sm font-semibold text-muted hover:text-ink">
+    <a href={backHref} className="inline-flex min-h-11 min-w-0 items-center gap-1 text-sm font-semibold text-muted hover:text-ink">
       <ChevronLeft size={18} className="shrink-0" /> <span className="truncate">{event ? event.name : 'Listas'}</span>
     </a>
   )
@@ -204,11 +204,11 @@ export function Lista({ id }: { id: string }) {
       <div className="flex items-center justify-between gap-2">
         {back}
         {active ? (
-          <button type="button" className="btn-soft" onClick={() => setMarket(false)}>
+          <button type="button" className="btn-soft shrink-0" onClick={() => setMarket(false)}>
             Sair do modo compra
           </button>
         ) : state?.archived === true ? null : (
-          <button type="button" className="icon-btn bg-raised hover:bg-overlay" aria-label="Configurar lista" onClick={() => openSheet(`${itemPath}/config`)}>
+          <button type="button" className="icon-btn shrink-0 bg-raised hover:bg-overlay" aria-label="Configurar lista" onClick={() => openSheet(`${itemPath}/config`)}>
             <Settings size={20} />
           </button>
         )}
