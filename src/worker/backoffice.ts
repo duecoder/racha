@@ -2,15 +2,16 @@ import type { D1Database } from '@cloudflare/workers-types'
 import { Hono } from 'hono'
 import { createMiddleware } from 'hono/factory'
 import { LIMITS } from '../shared/contract'
-import type { AdminGroup, AdminUser, OverviewResponse } from '../shared/contract'
+import type { AdminGroup, AdminShoppingEvent, AdminShoppingGroup, AdminShoppingList, AdminUser, OverviewResponse } from '../shared/contract'
 import { RANGES, RANGE_IDS, alignedStart, bucketCf, bucketRows, detectAnomalies } from '../shared/ops'
 import type { RangeId } from '../shared/ops'
 import { listAttempts, releaseAttempts } from './attempts'
 import { cloudflareConfigured, fetchD1Series, fetchD1Size, fetchWorkerSeries } from './cloudflare'
 import { countMembers, isUniqueViolation } from './db'
 import { HttpError } from './errors'
-import { claimMember, countUserGroups, createJoinedMember, deleteGroup, findGroup, findMembership, restoreGroup, uniqueMemberName } from './groups'
+import { claimMember, countUserGroups, createJoinedMember, deleteGroup, findGroup, findMembership, restoreGroup, setArchived, uniqueMemberName } from './groups'
 import { parseAdminEmails } from './permissions'
+import { deleteEvent, deleteList } from './shopping'
 import { adminJoinSchema } from './schemas'
 import { authOf } from './session'
 import type { AppEnv } from './session'
@@ -59,6 +60,12 @@ backoffice.get('/overview', async (c) => {
       count(db, 'SELECT COUNT(*) AS n FROM groups WHERE deleted_at IS NULL'),
       count(db, 'SELECT COUNT(*) AS n FROM members'),
       count(db, 'SELECT COUNT(*) AS n FROM entries WHERE deleted_at IS NULL'),
+      count(db, 'SELECT COUNT(*) AS n FROM shopping_events e JOIN groups g ON g.id = e.group_id WHERE e.deleted_at IS NULL AND g.deleted_at IS NULL'),
+      count(db, 'SELECT COUNT(*) AS n FROM shopping_lists l JOIN groups g ON g.id = l.group_id WHERE l.deleted_at IS NULL AND g.deleted_at IS NULL'),
+      count(db, `SELECT COUNT(*) AS n FROM shopping_items i JOIN shopping_lists l ON l.id = i.list_id WHERE i.deleted_at IS NULL AND l.deleted_at IS NULL`),
+      count(db, `SELECT COUNT(*) AS n FROM shopping_purchases p JOIN shopping_items i ON i.id = p.item_id JOIN shopping_lists l ON l.id = i.list_id WHERE p.deleted_at IS NULL AND i.deleted_at IS NULL AND l.deleted_at IS NULL`),
+      count(db, `SELECT COALESCE(SUM(p.total_cents), 0) AS n FROM shopping_purchases p JOIN shopping_items i ON i.id = p.item_id JOIN shopping_lists l ON l.id = i.list_id WHERE p.deleted_at IS NULL AND i.deleted_at IS NULL AND l.deleted_at IS NULL`),
+      count(db, `SELECT COALESCE(SUM(p.total_cents), 0) AS n FROM shopping_purchases p JOIN shopping_items i ON i.id = p.item_id JOIN shopping_lists l ON l.id = i.list_id WHERE p.deleted_at IS NULL AND i.deleted_at IS NULL AND l.deleted_at IS NULL AND EXISTS (SELECT 1 FROM entries e WHERE e.id = p.entry_id AND e.deleted_at IS NULL)`),
       count(db, 'SELECT COUNT(DISTINCT user_id) AS n FROM sessions WHERE expires_at > ?', now),
       count(db, 'SELECT COUNT(DISTINCT user_id) AS n FROM sessions WHERE created_at > ?', now - 86400),
       listAttempts(db, now),
@@ -78,9 +85,15 @@ backoffice.get('/overview', async (c) => {
       groups: totals[1],
       people: totals[2],
       entries: totals[3],
-      activeSessions: totals[4],
-      logins24h: totals[5],
-      lockedClients: totals[6].filter((item) => item.lockedFor > 0).length,
+      events: totals[4],
+      lists: totals[5],
+      items: totals[6],
+      purchases: totals[7],
+      spentCents: totals[8],
+      billedCents: totals[9],
+      activeSessions: totals[10],
+      logins24h: totals[11],
+      lockedClients: totals[12].filter((item) => item.lockedFor > 0).length,
     },
     own: { points, statuses, routes, since },
     cloudflare: {
@@ -202,10 +215,12 @@ backoffice.get('/groups', async (c) => {
   const [groups, members] = await Promise.all([
     db
       .prepare(
-        `SELECT g.id, g.name, g.created_at, g.archived_at, g.deleted_at, (SELECT COUNT(*) FROM entries WHERE group_id = g.id AND deleted_at IS NULL) AS entries
+        `SELECT g.id, g.name, g.created_at, g.archived_at, g.deleted_at, (SELECT COUNT(*) FROM entries WHERE group_id = g.id AND deleted_at IS NULL) AS entries,
+          (SELECT COUNT(*) FROM shopping_events WHERE group_id = g.id AND deleted_at IS NULL) AS events,
+          (SELECT COUNT(*) FROM shopping_lists WHERE group_id = g.id AND deleted_at IS NULL) AS lists
          FROM groups g ORDER BY g.created_at, g.id`,
       )
-      .all<{ id: string; name: string; created_at: string; archived_at: string | null; deleted_at: string | null; entries: number }>(),
+      .all<{ id: string; name: string; created_at: string; archived_at: string | null; deleted_at: string | null; entries: number; events: number; lists: number }>(),
     db
       .prepare(
         `SELECT m.id, m.group_id, m.name, m.role, u.email, COALESCE(u.avatar, m.avatar) AS avatar,
@@ -221,6 +236,8 @@ backoffice.get('/groups', async (c) => {
     deleted: group.deleted_at !== null,
     createdAt: group.created_at,
     entries: group.entries,
+    events: group.events,
+    lists: group.lists,
     members: members.results
       .filter((member) => member.group_id === group.id)
       .map((member) => ({ id: member.id, name: member.name, role: member.role, claimed: member.email !== null, entries: member.entries, ...(member.email ? { email: member.email } : {}), ...(member.avatar ? { avatar: member.avatar } : {}) })),
@@ -233,8 +250,114 @@ backoffice.delete('/groups/:id', async (c) => {
   return c.body(null, 204)
 })
 
+backoffice.post('/groups/:id/archive', async (c) => {
+  const group = await findGroup(c.env.DB, c.req.param('id'))
+  if (!group) throw new HttpError(404, 'not_found', 'Grupo não encontrado')
+  if (group.archived_at === null) await setArchived(c.env.DB, group.id, new Date().toISOString())
+  return c.body(null, 204)
+})
+
+backoffice.post('/groups/:id/unarchive', async (c) => {
+  const group = await findGroup(c.env.DB, c.req.param('id'))
+  if (!group) throw new HttpError(404, 'not_found', 'Grupo não encontrado')
+  await setArchived(c.env.DB, group.id, null)
+  return c.body(null, 204)
+})
+
 backoffice.post('/groups/:id/restore', async (c) => {
   if (!(await restoreGroup(c.env.DB, c.req.param('id')))) throw new HttpError(404, 'not_found', 'Grupo excluído não encontrado')
+  return c.body(null, 204)
+})
+
+type ShoppingListRow = {
+  id: string
+  group_id: string
+  event_id: string | null
+  name: string
+  archived_at: string | null
+  deleted_at: string | null
+  items: number
+  bought: number
+  purchases: number
+  spent: number
+  billed: number
+}
+
+const PURCHASE_LIVE = `p.deleted_at IS NULL AND i.deleted_at IS NULL`
+
+backoffice.get('/shopping', async (c) => {
+  const db = c.env.DB
+  const [groups, events, lists] = await Promise.all([
+    db.prepare('SELECT id, name, archived_at FROM groups WHERE deleted_at IS NULL ORDER BY created_at, id').all<{ id: string; name: string; archived_at: string | null }>(),
+    db.prepare('SELECT id, group_id, name, archived_at, deleted_at FROM shopping_events ORDER BY created_at, rowid').all<{ id: string; group_id: string; name: string; archived_at: string | null; deleted_at: string | null }>(),
+    db
+      .prepare(
+        `SELECT l.id, l.group_id, l.event_id, l.name, l.archived_at, l.deleted_at,
+          (SELECT COUNT(*) FROM shopping_items i WHERE i.list_id = l.id AND i.deleted_at IS NULL) AS items,
+          (SELECT COUNT(DISTINCT i.id) FROM shopping_items i JOIN shopping_purchases p ON p.item_id = i.id WHERE i.list_id = l.id AND ${PURCHASE_LIVE}) AS bought,
+          (SELECT COUNT(*) FROM shopping_items i JOIN shopping_purchases p ON p.item_id = i.id WHERE i.list_id = l.id AND ${PURCHASE_LIVE}) AS purchases,
+          (SELECT COALESCE(SUM(p.total_cents), 0) FROM shopping_items i JOIN shopping_purchases p ON p.item_id = i.id WHERE i.list_id = l.id AND ${PURCHASE_LIVE}) AS spent,
+          (SELECT COALESCE(SUM(p.total_cents), 0) FROM shopping_items i JOIN shopping_purchases p ON p.item_id = i.id WHERE i.list_id = l.id AND ${PURCHASE_LIVE}
+            AND EXISTS (SELECT 1 FROM entries e WHERE e.id = p.entry_id AND e.deleted_at IS NULL)) AS billed
+         FROM shopping_lists l ORDER BY l.created_at, l.rowid`,
+      )
+      .all<ShoppingListRow>(),
+  ])
+  const listOf = (row: ShoppingListRow): AdminShoppingList => ({
+    id: row.id,
+    name: row.name,
+    archived: row.archived_at !== null,
+    deleted: row.deleted_at !== null,
+    items: row.items,
+    bought: row.bought,
+    purchases: row.purchases,
+    spentCents: row.spent,
+    billedCents: row.billed,
+  })
+  const out: AdminShoppingGroup[] = []
+  for (const group of groups.results) {
+    const groupEvents: AdminShoppingEvent[] = events.results
+      .filter((event) => event.group_id === group.id)
+      .map((event) => ({
+        id: event.id,
+        name: event.name,
+        archived: event.archived_at !== null,
+        deleted: event.deleted_at !== null,
+        lists: lists.results.filter((row) => row.event_id === event.id).map(listOf),
+      }))
+    const loose = lists.results.filter((row) => row.group_id === group.id && row.event_id === null).map(listOf)
+    if (groupEvents.length > 0 || loose.length > 0) out.push({ id: group.id, name: group.name, archived: group.archived_at !== null, events: groupEvents, loose })
+  }
+  return c.json({ groups: out })
+})
+
+async function shoppingRow(db: D1Database, table: 'shopping_events' | 'shopping_lists', id: string): Promise<{ group_id: string } | null> {
+  return db.prepare(`SELECT group_id FROM ${table} WHERE id = ?`).bind(id).first<{ group_id: string }>()
+}
+
+backoffice.delete('/shopping/events/:id', async (c) => {
+  const row = await shoppingRow(c.env.DB, 'shopping_events', c.req.param('id'))
+  if (!row) throw new HttpError(404, 'not_found', 'Evento não encontrado')
+  await deleteEvent(c.env.DB, row.group_id, c.req.param('id'), new Date().toISOString())
+  return c.body(null, 204)
+})
+
+backoffice.post('/shopping/events/:id/restore', async (c) => {
+  const result = await c.env.DB.prepare('UPDATE shopping_events SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL').bind(c.req.param('id')).run()
+  if (result.meta.changes === 0) throw new HttpError(404, 'not_found', 'Evento excluído não encontrado')
+  return c.body(null, 204)
+})
+
+backoffice.delete('/shopping/lists/:id', async (c) => {
+  const row = await shoppingRow(c.env.DB, 'shopping_lists', c.req.param('id'))
+  if (!row) throw new HttpError(404, 'not_found', 'Lista não encontrada')
+  await deleteList(c.env.DB, row.group_id, c.req.param('id'), new Date().toISOString())
+  return c.body(null, 204)
+})
+
+backoffice.post('/shopping/lists/:id/restore', async (c) => {
+  const result = await c.env.DB.prepare('UPDATE shopping_lists SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL').bind(c.req.param('id')).run()
+  if (result.meta.changes === 0) throw new HttpError(404, 'not_found', 'Lista excluída não encontrada')
   return c.body(null, 204)
 })
 

@@ -159,7 +159,21 @@ export type Account = {
   onboarded: boolean
 }
 
-export type OpsTotals = { users: number; groups: number; people: number; entries: number; activeSessions: number; logins24h: number; lockedClients: number }
+export type OpsTotals = {
+  users: number
+  groups: number
+  people: number
+  entries: number
+  events: number
+  lists: number
+  items: number
+  purchases: number
+  spentCents: number
+  billedCents: number
+  activeSessions: number
+  logins24h: number
+  lockedClients: number
+}
 
 export type OverviewResponse = {
   range: string
@@ -203,8 +217,16 @@ export type AdminGroup = {
   deleted: boolean
   createdAt: string
   entries: number
+  events: number
+  lists: number
   members: { id: string; name: string; role: 'owner' | 'member'; email?: string; avatar?: string; claimed: boolean; entries: number }[]
 }
+
+export type AdminShoppingList = { id: string; name: string; archived: boolean; deleted: boolean; items: number; bought: number; purchases: number; spentCents: number; billedCents: number }
+
+export type AdminShoppingEvent = { id: string; name: string; archived: boolean; deleted: boolean; lists: AdminShoppingList[] }
+
+export type AdminShoppingGroup = { id: string; name: string; archived: boolean; events: AdminShoppingEvent[]; loose: AdminShoppingList[] }
 
 export type AdminLock = { client: string; failures: number; lockedFor: number }
 
