@@ -201,7 +201,7 @@ export function Listas() {
 
       {doneCount > 0 ? (
         <section className="space-y-3">
-          <button type="button" className="min-h-11 text-sm font-semibold text-muted" aria-expanded={archived} onClick={() => setArchived(!archived)}>
+          <button type="button" className="inline-flex min-h-8 items-center text-sm font-semibold text-muted" aria-expanded={archived} onClick={() => setArchived(!archived)}>
             {archived ? 'Ocultar arquivados' : `Mostrar arquivados (${doneCount})`}
           </button>
           {archived ? <div className="space-y-3">{tab === 'eventos' ? eventsDone.map(eventRow) : looseDone.map(listCard)}</div> : null}

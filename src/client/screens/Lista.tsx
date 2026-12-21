@@ -207,7 +207,7 @@ export function Lista({ id }: { id: string }) {
           <button type="button" className="btn-soft" onClick={() => setMarket(false)}>
             Sair do modo compra
           </button>
-        ) : readOnly ? null : (
+        ) : state?.archived === true ? null : (
           <button type="button" className="icon-btn bg-raised hover:bg-overlay" aria-label="Configurar lista" onClick={() => openSheet(`${itemPath}/config`)}>
             <Settings size={20} />
           </button>

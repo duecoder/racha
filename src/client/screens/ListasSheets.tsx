@@ -68,14 +68,15 @@ function ListaSheetForm({ listId, eventId, fallback }: SheetProps & { listId: st
   }
 
   const footer = (
-    <button type="submit" form="lista-form" className="btn-primary w-full" disabled={busy || !valid}>
+    <button type="submit" form="lista-form" className="btn-primary w-full" disabled={busy || !valid || existing?.archived === true}>
       {busy ? 'Salvando...' : existing ? 'Salvar' : 'Criar lista'}
     </button>
   )
 
   return (
     <Sheet title={existing ? 'Configurar lista' : 'Nova lista'} onClose={close} closing={closing} onClosed={onClosed} footer={footer}>
-      <form id="lista-form" onSubmit={submit} className="space-y-4">
+      <form id="lista-form" onSubmit={submit}>
+        <fieldset disabled={existing?.archived === true} className="m-0 min-w-0 space-y-4 border-0 p-0">
         <div>
           <label htmlFor="lista-name" className="label">
             Nome
@@ -93,6 +94,7 @@ function ListaSheetForm({ listId, eventId, fallback }: SheetProps & { listId: st
           <Select id="lista-event" label="Evento" value={event} options={options} onChange={setEvent} />
         </div>
         <OptionalDate id="lista-due" label="Prazo" value={due} onChange={setDue} />
+        </fieldset>
       </form>
       {existing ? (
         <div className="mt-6 space-y-2 border-t border-line pt-4">
@@ -148,14 +150,15 @@ function EventoSheetForm({ eventId, fallback }: SheetProps & { eventId: string |
   }
 
   const footer = (
-    <button type="submit" form="evento-form" className="btn-primary w-full" disabled={busy || !valid}>
+    <button type="submit" form="evento-form" className="btn-primary w-full" disabled={busy || !valid || existing?.archived === true}>
       {busy ? 'Salvando...' : existing ? 'Salvar' : 'Criar evento'}
     </button>
   )
 
   return (
     <Sheet title={existing ? 'Configurar evento' : 'Novo evento'} onClose={close} closing={closing} onClosed={onClosed} footer={footer}>
-      <form id="evento-form" onSubmit={submit} className="space-y-4">
+      <form id="evento-form" onSubmit={submit}>
+        <fieldset disabled={existing?.archived === true} className="m-0 min-w-0 space-y-4 border-0 p-0">
         <div>
           <label htmlFor="evento-name" className="label">
             Nome
@@ -178,14 +181,14 @@ function EventoSheetForm({ eventId, fallback }: SheetProps & { eventId: string |
           <MoneyInput id="evento-budget" label="Orçamento" value={budget} onChange={setBudget} />
           <p className="mt-1 px-1 text-xs text-muted">Deixe R$ 0,00 para não usar orçamento.</p>
         </div>
+        </fieldset>
       </form>
       {existing && canManage ? (
         <div className="mt-6 space-y-2 border-t border-line pt-4">
           <button type="button" className="btn-ghost w-full" disabled={busy} onClick={() => void run(() => api.archiveShoppingEvent(existing.id, !existing.archived))}>
             {existing.archived ? 'Desarquivar evento' : 'Arquivar evento'}
           </button>
-          <ConfirmAction label="Excluir evento" confirmLabel="Excluir de vez" disabled={busy} onConfirm={() => void run(() => api.deleteShoppingEvent(existing.id), () => replaceRoute(inGroup('/listas')))} />
-          <p className="px-1 text-xs text-muted">As listas do evento ficam, mas sem evento.</p>
+          <ConfirmAction label="Excluir evento" confirmLabel="Excluir de vez" note="As listas do evento ficam, mas sem evento." disabled={busy} onConfirm={() => void run(() => api.deleteShoppingEvent(existing.id), () => replaceRoute(inGroup('/listas')))} />
         </div>
       ) : null}
     </Sheet>
