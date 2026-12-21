@@ -141,3 +141,6 @@
 ## Modelo de evento reutilizável e back-office de listas
 - O índice único do modelo (migration `0020`) só vale para eventos não arquivados e não excluídos: arquivar o evento do modelo libera criar outro. As listas do modelo são únicas por evento. Reativar um evento arquivado com modelo enquanto existe outro ativo responde 409 `template_in_use`.
 - Back-office, aba Listas: por grupo, eventos e listas expansíveis (mesmo padrão de Contas e Grupos), com itens, gasto e valor lançado; ações de arquivar/desarquivar, excluir/restaurar e mover lista entre eventos do mesmo grupo.
+
+## Posicionamento
+- O Racha deixou de ser um app de vida curta (10 dias, exportar e apagar) e é um produto em evolução contínua. Consequências: dados duradouros, migrations só aditivas e testadas, qualidade de interface e de back-office tratadas como produto, e decisões antes justificadas por "só dura 10 dias" (como convites sem expiração e vários links ativos) devem ser reavaliadas pelo mérito, não pelo prazo.
