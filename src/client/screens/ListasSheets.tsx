@@ -207,6 +207,7 @@ function ItemSheetForm({ listId, itemId, fallback }: SheetProps & { listId: stri
   const [notes, setNotes] = useState(existing?.notes ?? '')
   const [optional, setOptional] = useState(existing?.optional ?? false)
   const [target, setTarget] = useState(existing?.listId ?? listId)
+  const [owner, setOwner] = useState<'none' | 'me'>('none')
   const [busy, setBusy] = useState(false)
 
   if (itemId && !existing) return <Missing title="Item" fallback={fallback} />
@@ -238,7 +239,12 @@ function ItemSheetForm({ listId, itemId, fallback }: SheetProps & { listId: stri
     submitEvent.preventDefault()
     if (!valid) return
     if (existing) void run(() => api.updateShoppingItem(existing.id, { ...input(), ...(target !== existing.listId ? { listId: target } : {}) }), close)
-    else void run(() => api.createShoppingItem(listId, input()), close)
+    else {
+      void run(async () => {
+        const created = await api.createShoppingItem(listId, input())
+        if (owner === 'me') await api.assumeShoppingItem(created.id)
+      }, close)
+    }
   }
 
   const footer = (
@@ -293,6 +299,21 @@ function ItemSheetForm({ listId, itemId, fallback }: SheetProps & { listId: stri
           <input type="checkbox" className="size-5 accent-brand" checked={optional} onChange={(e) => setOptional(e.target.checked)} />
           <span className="text-[15px]">Item opcional</span>
         </label>
+        {!existing && meId !== null ? (
+          <div>
+            <span className="label">Responsável (opcional)</span>
+            <Select
+              id="item-owner"
+              label="Responsável"
+              value={owner}
+              options={[
+                { value: 'none', label: 'Ninguém por enquanto' },
+                { value: 'me', label: 'Eu' },
+              ]}
+              onChange={(value) => setOwner(value === 'me' ? 'me' : 'none')}
+            />
+          </div>
+        ) : null}
         {existing && lists.length > 1 ? (
           <div>
             <span className="label">Lista</span>
