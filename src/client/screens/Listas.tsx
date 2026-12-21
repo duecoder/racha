@@ -118,7 +118,7 @@ export function Listas() {
       type="button"
       role="tab"
       aria-selected={tab === value}
-      className={`inline-flex min-h-11 flex-1 items-center justify-center rounded-full text-sm font-semibold ${tab === value ? 'bg-brand text-on-brand' : 'text-muted hover:text-ink'}`}
+      className={`inline-flex min-h-10 flex-1 items-center justify-center rounded-full text-[15px] font-semibold ${tab === value ? 'bg-brand text-on-brand' : 'text-muted hover:text-ink'}`}
       onClick={() => setTab(value)}
     >
       {label}
