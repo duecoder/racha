@@ -95,6 +95,8 @@ export const joinSchema = z.union([z.object({ memberId: id }), z.object({ newNam
 
 export const adminJoinSchema = z.object({ groupId: id, memberId: id.optional() })
 
+export const shoppingMoveSchema = z.object({ eventId: id.nullable() })
+
 export const groupSchema = z.object({ name: z.string(), memberName: z.string().optional() })
 
 export const profileSchema = z.object({ name: z.string() })

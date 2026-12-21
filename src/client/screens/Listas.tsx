@@ -99,7 +99,7 @@ export function Listas() {
   const loose = lists.filter((list) => list.eventId === null)
   const looseOpen = loose.filter((list) => !list.archived)
   const looseDone = loose.filter((list) => list.archived)
-  const hasTemplate = events.some((event) => event.templateKey === 'reveillon-2027')
+  const hasTemplate = events.some((event) => event.templateKey === 'reveillon-2027' && !event.archived)
   const tab: Tab = tabState ?? (eventsOpen.length > 0 || looseOpen.length === 0 ? 'eventos' : 'listas')
   const itemsOf = (own: ShoppingList[]) => {
     const ids = new Set(own.map((list) => list.id))

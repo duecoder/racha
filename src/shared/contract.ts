@@ -222,11 +222,13 @@ export type AdminGroup = {
   members: { id: string; name: string; role: 'owner' | 'member'; email?: string; avatar?: string; claimed: boolean; entries: number }[]
 }
 
-export type AdminShoppingList = { id: string; name: string; archived: boolean; deleted: boolean; items: number; bought: number; purchases: number; spentCents: number; billedCents: number }
+export type AdminShoppingList = { id: string; name: string; eventId: string | null; description: string | null; dueDate: string | null; createdAt: string; archived: boolean; deleted: boolean; items: number; bought: number; purchases: number; spentCents: number; billedCents: number }
 
-export type AdminShoppingEvent = { id: string; name: string; archived: boolean; deleted: boolean; lists: AdminShoppingList[] }
+export type AdminShoppingEvent = { id: string; name: string; location: string | null; startDate: string | null; endDate: string | null; budgetCents: number | null; createdAt: string; archived: boolean; deleted: boolean; lists: AdminShoppingList[] }
 
 export type AdminShoppingGroup = { id: string; name: string; archived: boolean; events: AdminShoppingEvent[]; loose: AdminShoppingList[] }
+
+export type AdminShoppingItem = { id: string; name: string; unit: string; quantityMilli: number | null; optional: boolean; assignees: string[]; purchases: number; spentCents: number }
 
 export type AdminLock = { client: string; failures: number; lockedFor: number }
 

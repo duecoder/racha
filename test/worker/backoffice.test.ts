@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AdminGroup, AdminShoppingGroup, AdminUser, OverviewResponse } from '../../src/shared/contract'
+import type { AdminGroup, AdminShoppingGroup, AdminShoppingItem, AdminUser, OverviewResponse } from '../../src/shared/contract'
 import { recordRequest } from '../../src/worker/telemetry'
 import { ADMIN_EMAIL, addGroup, addMember, api, loginAs, memberFor, post, resetDb } from './helpers'
 
@@ -375,6 +375,40 @@ describe('back-office shopping', () => {
     expect(group.loose).toHaveLength(2)
     expect((await api(`/backoffice/shopping/events/${event.id}/restore`, { method: 'POST' }, admin.cookie)).status).toBe(204)
     expect((await api(`/backoffice/shopping/events/${event.id}/restore`, { method: 'POST' }, admin.cookie)).status).toBe(404)
+  })
+
+  it('archives, moves and inspects lists and events', async () => {
+    const { admin, event, inEvent, loose } = await seed()
+    const put = (path: string, body: unknown) => api(path, { method: 'PUT', body: JSON.stringify(body) }, admin.cookie)
+    const act = (path: string) => api(path, { method: 'POST' }, admin.cookie)
+
+    const items = (await (await api(`/backoffice/shopping/lists/${inEvent.id}/items`, {}, admin.cookie)).json()) as { items: AdminShoppingItem[] }
+    expect(items.items).toHaveLength(1)
+    expect(items.items[0]).toMatchObject({ name: 'Arroz', purchases: 1, spentCents: 1500, assignees: [] })
+    expect((await api('/backoffice/shopping/lists/nope/items', {}, admin.cookie)).status).toBe(404)
+
+    expect((await act(`/backoffice/shopping/lists/${loose.id}/archive`)).status).toBe(204)
+    expect((await act(`/backoffice/shopping/lists/${loose.id}/unarchive`)).status).toBe(204)
+    expect((await act('/backoffice/shopping/lists/nope/archive')).status).toBe(404)
+    expect((await act('/backoffice/shopping/lists/nope/unarchive')).status).toBe(404)
+    expect((await act(`/backoffice/shopping/events/${event.id}/archive`)).status).toBe(204)
+    expect((await act(`/backoffice/shopping/events/${event.id}/unarchive`)).status).toBe(204)
+    expect((await act('/backoffice/shopping/events/nope/archive')).status).toBe(404)
+    expect((await act('/backoffice/shopping/events/nope/unarchive')).status).toBe(404)
+
+    expect((await put(`/backoffice/shopping/lists/${loose.id}/event`, { eventId: event.id })).status).toBe(204)
+    let group = (await listing(admin.cookie)).find((item) => item.id === 'g1')!
+    expect(group.events[0]?.lists.map((item) => item.id)).toContain(loose.id)
+    expect(group.loose).toHaveLength(0)
+    expect((await put(`/backoffice/shopping/lists/${loose.id}/event`, { eventId: null })).status).toBe(204)
+    group = (await listing(admin.cookie)).find((item) => item.id === 'g1')!
+    expect(group.loose.map((item) => item.id)).toEqual([loose.id])
+    expect((await put(`/backoffice/shopping/lists/${loose.id}/event`, { eventId: 'nope' })).status).toBe(404)
+    expect((await put('/backoffice/shopping/lists/nope/event', { eventId: null })).status).toBe(404)
+
+    await addGroup('g2')
+    await env.DB.prepare("INSERT INTO shopping_events (id, group_id, name, created_at) VALUES ('foreign', 'g2', 'Outro', 'x')").run()
+    expect((await put(`/backoffice/shopping/lists/${loose.id}/event`, { eventId: 'foreign' })).status).toBe(404)
   })
 
   it('archives and reactivates a group', async () => {

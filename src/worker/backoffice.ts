@@ -2,7 +2,7 @@ import type { D1Database } from '@cloudflare/workers-types'
 import { Hono } from 'hono'
 import { createMiddleware } from 'hono/factory'
 import { LIMITS } from '../shared/contract'
-import type { AdminGroup, AdminShoppingEvent, AdminShoppingGroup, AdminShoppingList, AdminUser, OverviewResponse } from '../shared/contract'
+import type { AdminGroup, AdminShoppingEvent, AdminShoppingGroup, AdminShoppingItem, AdminShoppingList, AdminUser, OverviewResponse } from '../shared/contract'
 import { RANGES, RANGE_IDS, alignedStart, bucketCf, bucketRows, detectAnomalies } from '../shared/ops'
 import type { RangeId } from '../shared/ops'
 import { listAttempts, releaseAttempts } from './attempts'
@@ -11,8 +11,8 @@ import { countMembers, isUniqueViolation } from './db'
 import { HttpError } from './errors'
 import { claimMember, countUserGroups, createJoinedMember, deleteGroup, findGroup, findMembership, restoreGroup, setArchived, uniqueMemberName } from './groups'
 import { parseAdminEmails } from './permissions'
-import { deleteEvent, deleteList } from './shopping'
-import { adminJoinSchema } from './schemas'
+import { deleteEvent, deleteList, moveList, setArchived as setShoppingArchived, unarchiveEvent } from './shopping'
+import { adminJoinSchema, shoppingMoveSchema } from './schemas'
 import { authOf } from './session'
 import type { AppEnv } from './session'
 import { firstRecorded, loadOwnRows, loadRouteStats, loadStatusSplit } from './telemetry'
@@ -274,6 +274,9 @@ type ShoppingListRow = {
   group_id: string
   event_id: string | null
   name: string
+  description: string | null
+  due_date: string | null
+  created_at: string
   archived_at: string | null
   deleted_at: string | null
   items: number
@@ -289,10 +292,10 @@ backoffice.get('/shopping', async (c) => {
   const db = c.env.DB
   const [groups, events, lists] = await Promise.all([
     db.prepare('SELECT id, name, archived_at FROM groups WHERE deleted_at IS NULL ORDER BY created_at, id').all<{ id: string; name: string; archived_at: string | null }>(),
-    db.prepare('SELECT id, group_id, name, archived_at, deleted_at FROM shopping_events ORDER BY created_at, rowid').all<{ id: string; group_id: string; name: string; archived_at: string | null; deleted_at: string | null }>(),
+    db.prepare('SELECT id, group_id, name, location, start_date, end_date, budget_cents, created_at, archived_at, deleted_at FROM shopping_events ORDER BY created_at, rowid').all<{ id: string; group_id: string; name: string; location: string | null; start_date: string | null; end_date: string | null; budget_cents: number | null; created_at: string; archived_at: string | null; deleted_at: string | null }>(),
     db
       .prepare(
-        `SELECT l.id, l.group_id, l.event_id, l.name, l.archived_at, l.deleted_at,
+        `SELECT l.id, l.group_id, l.event_id, l.name, l.description, l.due_date, l.created_at, l.archived_at, l.deleted_at,
           (SELECT COUNT(*) FROM shopping_items i WHERE i.list_id = l.id AND i.deleted_at IS NULL) AS items,
           (SELECT COUNT(DISTINCT i.id) FROM shopping_items i JOIN shopping_purchases p ON p.item_id = i.id WHERE i.list_id = l.id AND ${PURCHASE_LIVE}) AS bought,
           (SELECT COUNT(*) FROM shopping_items i JOIN shopping_purchases p ON p.item_id = i.id WHERE i.list_id = l.id AND ${PURCHASE_LIVE}) AS purchases,
@@ -306,6 +309,10 @@ backoffice.get('/shopping', async (c) => {
   const listOf = (row: ShoppingListRow): AdminShoppingList => ({
     id: row.id,
     name: row.name,
+    eventId: row.event_id,
+    description: row.description,
+    dueDate: row.due_date,
+    createdAt: row.created_at,
     archived: row.archived_at !== null,
     deleted: row.deleted_at !== null,
     items: row.items,
@@ -321,6 +328,11 @@ backoffice.get('/shopping', async (c) => {
       .map((event) => ({
         id: event.id,
         name: event.name,
+        location: event.location,
+        startDate: event.start_date,
+        endDate: event.end_date,
+        budgetCents: event.budget_cents,
+        createdAt: event.created_at,
         archived: event.archived_at !== null,
         deleted: event.deleted_at !== null,
         lists: lists.results.filter((row) => row.event_id === event.id).map(listOf),
@@ -334,6 +346,73 @@ backoffice.get('/shopping', async (c) => {
 async function shoppingRow(db: D1Database, table: 'shopping_events' | 'shopping_lists', id: string): Promise<{ group_id: string } | null> {
   return db.prepare(`SELECT group_id FROM ${table} WHERE id = ?`).bind(id).first<{ group_id: string }>()
 }
+
+backoffice.get('/shopping/lists/:id/items', async (c) => {
+  const id = c.req.param('id')
+  if (!(await shoppingRow(c.env.DB, 'shopping_lists', id))) throw new HttpError(404, 'not_found', 'Lista não encontrada')
+  const { results } = await c.env.DB
+    .prepare(
+      `SELECT i.id, i.name, i.unit, i.quantity_milli, i.optional,
+        (SELECT COUNT(*) FROM shopping_purchases p WHERE p.item_id = i.id AND p.deleted_at IS NULL) AS purchases,
+        (SELECT COALESCE(SUM(p.total_cents), 0) FROM shopping_purchases p WHERE p.item_id = i.id AND p.deleted_at IS NULL) AS spent,
+        (SELECT group_concat(m.name, char(31)) FROM shopping_item_assignees a JOIN members m ON m.id = a.member_id WHERE a.item_id = i.id) AS assignees
+       FROM shopping_items i WHERE i.list_id = ? AND i.deleted_at IS NULL ORDER BY i.sort_order, i.rowid`,
+    )
+    .bind(id)
+    .all<{ id: string; name: string; unit: string; quantity_milli: number | null; optional: number; purchases: number; spent: number; assignees: string | null }>()
+  const items: AdminShoppingItem[] = results.map((row) => ({
+    id: row.id,
+    name: row.name,
+    unit: row.unit,
+    quantityMilli: row.quantity_milli,
+    optional: row.optional === 1,
+    assignees: row.assignees ? row.assignees.split('\u001f') : [],
+    purchases: row.purchases,
+    spentCents: row.spent,
+  }))
+  return c.json({ items })
+})
+
+backoffice.post('/shopping/events/:id/archive', async (c) => {
+  const row = await shoppingRow(c.env.DB, 'shopping_events', c.req.param('id'))
+  if (!row) throw new HttpError(404, 'not_found', 'Evento não encontrado')
+  await setShoppingArchived(c.env.DB, 'shopping_events', row.group_id, c.req.param('id'), new Date().toISOString())
+  return c.body(null, 204)
+})
+
+backoffice.post('/shopping/events/:id/unarchive', async (c) => {
+  const row = await shoppingRow(c.env.DB, 'shopping_events', c.req.param('id'))
+  if (!row) throw new HttpError(404, 'not_found', 'Evento não encontrado')
+  if ((await unarchiveEvent(c.env.DB, row.group_id, c.req.param('id'))) === 'template_in_use') {
+    throw new HttpError(409, 'template_in_use', 'Já existe um evento ativo criado a partir deste modelo')
+  }
+  return c.body(null, 204)
+})
+
+backoffice.post('/shopping/lists/:id/archive', async (c) => {
+  const row = await shoppingRow(c.env.DB, 'shopping_lists', c.req.param('id'))
+  if (!row) throw new HttpError(404, 'not_found', 'Lista não encontrada')
+  await setShoppingArchived(c.env.DB, 'shopping_lists', row.group_id, c.req.param('id'), new Date().toISOString())
+  return c.body(null, 204)
+})
+
+backoffice.post('/shopping/lists/:id/unarchive', async (c) => {
+  const row = await shoppingRow(c.env.DB, 'shopping_lists', c.req.param('id'))
+  if (!row) throw new HttpError(404, 'not_found', 'Lista não encontrada')
+  await setShoppingArchived(c.env.DB, 'shopping_lists', row.group_id, c.req.param('id'), null)
+  return c.body(null, 204)
+})
+
+backoffice.put('/shopping/lists/:id/event', json(shoppingMoveSchema), async (c) => {
+  const row = await shoppingRow(c.env.DB, 'shopping_lists', c.req.param('id'))
+  if (!row) throw new HttpError(404, 'not_found', 'Lista não encontrada')
+  const { eventId } = c.req.valid('json')
+  if (eventId !== null && !(await c.env.DB.prepare('SELECT 1 AS ok FROM shopping_events WHERE id = ? AND group_id = ? AND deleted_at IS NULL').bind(eventId, row.group_id).first())) {
+    throw new HttpError(404, 'not_found', 'Evento não encontrado neste grupo')
+  }
+  await moveList(c.env.DB, row.group_id, c.req.param('id'), eventId)
+  return c.body(null, 204)
+})
 
 backoffice.delete('/shopping/events/:id', async (c) => {
   const row = await shoppingRow(c.env.DB, 'shopping_events', c.req.param('id'))

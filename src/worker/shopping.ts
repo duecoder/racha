@@ -344,6 +344,20 @@ export async function setArchived(db: D1Database, table: 'shopping_events' | 'sh
   await db.prepare(`UPDATE ${table} SET archived_at = ? WHERE id = ? AND group_id = ? AND deleted_at IS NULL`).bind(archivedAt, id, groupId).run()
 }
 
+export async function unarchiveEvent(db: D1Database, groupId: string, id: string): Promise<'ok' | 'template_in_use'> {
+  const row = await db.prepare('SELECT template_key FROM shopping_events WHERE id = ? AND group_id = ? AND deleted_at IS NULL').bind(id, groupId).first<{ template_key: string | null }>()
+  if (row?.template_key) {
+    const active = await existingTemplateEvent(db, groupId, row.template_key)
+    if (active !== null && active !== id) return 'template_in_use'
+  }
+  await setArchived(db, 'shopping_events', groupId, id, null)
+  return 'ok'
+}
+
+export async function moveList(db: D1Database, groupId: string, id: string, eventId: string | null): Promise<void> {
+  await db.prepare('UPDATE shopping_lists SET event_id = ?, template_key = NULL WHERE id = ? AND group_id = ? AND deleted_at IS NULL').bind(eventId, id, groupId).run()
+}
+
 export async function deleteList(db: D1Database, groupId: string, id: string, nowIso: string): Promise<void> {
   await db.prepare('UPDATE shopping_lists SET deleted_at = ? WHERE id = ? AND group_id = ? AND deleted_at IS NULL').bind(nowIso, id, groupId).run()
 }
@@ -399,7 +413,7 @@ export async function duplicateList(
 export type TemplateOutcome = { eventId: string; created: boolean } | 'too_many_events' | 'too_many_lists'
 
 async function existingTemplateEvent(db: D1Database, groupId: string, key: string): Promise<string | null> {
-  const row = await db.prepare('SELECT id FROM shopping_events WHERE group_id = ? AND template_key = ? AND deleted_at IS NULL').bind(groupId, key).first<{ id: string }>()
+  const row = await db.prepare('SELECT id FROM shopping_events WHERE group_id = ? AND template_key = ? AND deleted_at IS NULL AND archived_at IS NULL').bind(groupId, key).first<{ id: string }>()
   return row?.id ?? null
 }
 
