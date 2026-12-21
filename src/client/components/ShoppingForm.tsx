@@ -27,7 +27,7 @@ export function OptionalDate({ id, value, onChange, label }: { id: string; value
   )
 }
 
-export function ConfirmAction({ label, confirmLabel, onConfirm, disabled = false }: { label: string; confirmLabel: string; onConfirm: () => void; disabled?: boolean }) {
+export function ConfirmAction({ label, confirmLabel, note, onConfirm, disabled = false }: { label: string; confirmLabel: string; note?: string; onConfirm: () => void; disabled?: boolean }) {
   const [asking, setAsking] = useState(false)
   if (!asking) {
     return (
@@ -37,13 +37,16 @@ export function ConfirmAction({ label, confirmLabel, onConfirm, disabled = false
     )
   }
   return (
-    <div className="flex gap-2">
-      <button type="button" className="btn-ghost flex-1" onClick={() => setAsking(false)}>
-        Cancelar
-      </button>
-      <button type="button" className="btn flex-1 bg-negative-solid text-white" disabled={disabled} onClick={onConfirm}>
-        {confirmLabel}
-      </button>
+    <div className="space-y-2">
+      {note ? <p className="px-1 text-center text-[13px] text-muted">{note}</p> : null}
+      <div className="flex gap-2">
+        <button type="button" className="btn-ghost flex-1" onClick={() => setAsking(false)}>
+          Cancelar
+        </button>
+        <button type="button" className="btn flex-1 bg-negative-solid text-white" disabled={disabled} onClick={onConfirm}>
+          {confirmLabel}
+        </button>
+      </div>
     </div>
   )
 }

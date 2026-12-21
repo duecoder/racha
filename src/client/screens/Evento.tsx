@@ -54,7 +54,7 @@ export function Evento({ id }: { id: string }) {
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-2">
         {back}
-        {readOnly ? null : (
+        {state?.archived === true ? null : (
           <button type="button" className="icon-btn bg-raised hover:bg-overlay" aria-label="Configurar evento" onClick={() => openSheet(`${base}/config`)}>
             <Settings size={20} />
           </button>
