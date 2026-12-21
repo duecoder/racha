@@ -1,7 +1,8 @@
-import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronDown, Cloud, Crown, Info, LayoutDashboard, Lock, LogOut, RefreshCw, Search, Trash2, UserPlus, UserX } from 'lucide-react'
+import { AlertTriangle, Archive, ArchiveRestore, ArrowLeft, CheckCircle2, ChevronDown, Cloud, Crown, Info, LayoutDashboard, Lock, LogOut, RefreshCw, Search, Trash2, Undo2, UserPlus, UserX } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { AdminUser, OverviewResponse } from '../../shared/contract'
+import type { AdminShoppingList, AdminUser, OverviewResponse } from '../../shared/contract'
+import { formatBRL } from '../../shared/money'
 import { RANGES, RANGE_IDS } from '../../shared/ops'
 import type { Anomaly, RangeId } from '../../shared/ops'
 import { ApiFailure, backoffice } from '../api'
@@ -15,7 +16,7 @@ import { invalidateCached, useCached } from '../useCached'
 import { RefreshIndicator } from '../components/RefreshIndicator'
 import { usePullToRefresh } from '../components/usePullToRefresh'
 
-type Tab = 'overview' | 'accounts' | 'groups' | 'security'
+type Tab = 'overview' | 'accounts' | 'groups' | 'shopping' | 'security'
 
 const view: { tab: Tab; range: RangeId; query: string } = { tab: 'overview', range: '24h', query: '' }
 
@@ -23,6 +24,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'overview', label: 'Visão geral' },
   { id: 'accounts', label: 'Contas' },
   { id: 'groups', label: 'Grupos' },
+  { id: 'shopping', label: 'Listas' },
   { id: 'security', label: 'Segurança' },
 ]
 
@@ -238,6 +240,12 @@ function Overview() {
               <Stat label="Grupos" value={number(data.totals.groups)} />
               <Stat label="Pessoas" value={number(data.totals.people)} />
               <Stat label="Lançamentos" value={number(data.totals.entries)} />
+            </div>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <Stat label="Eventos" value={number(data.totals.events)} />
+              <Stat label="Listas" value={number(data.totals.lists)} hint={`${number(data.totals.items)} ${data.totals.items === 1 ? 'item' : 'itens'}`} />
+              <Stat label="Compras" value={number(data.totals.purchases)} hint={formatBRL(data.totals.spentCents)} />
+              <Stat label="Lançado no Racha" value={formatBRL(data.totals.billedCents)} hint={data.totals.spentCents > data.totals.billedCents ? `${formatBRL(data.totals.spentCents - data.totals.billedCents)} ainda sem lançar` : undefined} />
             </div>
           </Section>
         </>
@@ -593,6 +601,17 @@ function Groups() {
     }
   }
 
+  const archive = async (id: string, value: boolean) => {
+    try {
+      await backoffice.archiveGroup(id, value)
+      toast.show(value ? 'Grupo arquivado' : 'Grupo reativado')
+      invalidateCached('groups')
+      await reload()
+    } catch (failure) {
+      toast.show(failure instanceof ApiFailure ? failure.message : 'Algo deu errado.', { tone: 'error' })
+    }
+  }
+
   if (error) {
     return (
       <p className="card p-4 text-sm text-negative" role="alert">
@@ -610,7 +629,7 @@ function Groups() {
             {group.deleted ? <span className="pill">excluído</span> : group.archived ? <span className="pill">arquivado</span> : null}
           </div>
           <p className="text-sm text-muted">
-            {group.members.length} {group.members.length === 1 ? 'pessoa' : 'pessoas'} · {group.entries} {group.entries === 1 ? 'lançamento' : 'lançamentos'} · criado em {date(group.createdAt)}
+            {group.members.length} {group.members.length === 1 ? 'pessoa' : 'pessoas'} · {group.entries} {group.entries === 1 ? 'lançamento' : 'lançamentos'} · {group.events} {group.events === 1 ? 'evento' : 'eventos'} · {group.lists} {group.lists === 1 ? 'lista' : 'listas'} · criado em {date(group.createdAt)}
           </p>
           <ul>
             {group.members.map((member) => (
@@ -638,10 +657,137 @@ function Groups() {
               onYes={() => void remove(group.id)}
             />
           ) : (
-            <button type="button" className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-negative/10 px-4 text-[13px] font-semibold whitespace-nowrap text-negative hover:bg-negative/16" onClick={() => setAsking(group.id)}>
-              <Trash2 size={14} className="shrink-0" /> Excluir grupo
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn-soft h-9 gap-1.5 px-4 text-[13px]" onClick={() => void archive(group.id, !group.archived)}>
+                {group.archived ? <ArchiveRestore size={14} className="shrink-0" /> : <Archive size={14} className="shrink-0" />} {group.archived ? 'Reativar grupo' : 'Arquivar grupo'}
+              </button>
+              <button type="button" className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-negative/10 px-4 text-[13px] font-semibold whitespace-nowrap text-negative hover:bg-negative/16" onClick={() => setAsking(group.id)}>
+                <Trash2 size={14} className="shrink-0" /> Excluir grupo
+              </button>
+            </div>
           )}
+        </section>
+      ))}
+    </div>
+  )
+}
+
+function ShoppingListRow({ list, onDelete, onRestore }: { list: AdminShoppingList; onDelete: () => void; onRestore: () => void }) {
+  const pending = list.spentCents - list.billedCents
+  return (
+    <li className={`flex items-center gap-3 border-t border-line py-2 first:border-t-0 ${list.deleted ? 'opacity-60' : ''}`}>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-1.5">
+          <span className="truncate text-[15px] font-medium">{list.name}</span>
+          {list.deleted ? <span className="pill">excluída</span> : list.archived ? <span className="pill">arquivada</span> : null}
+        </span>
+        <span className="block truncate text-xs text-muted">
+          {list.bought}/{list.items} {list.items === 1 ? 'item comprado' : 'itens comprados'} · {formatBRL(list.spentCents)}
+          {list.billedCents > 0 ? ` · ${formatBRL(list.billedCents)} lançado` : ''}
+          {pending > 0 && list.billedCents > 0 ? ` · ${formatBRL(pending)} sem lançar` : ''}
+        </span>
+      </span>
+      {list.deleted ? (
+        <button type="button" className="btn-soft size-9 shrink-0 p-0" aria-label={`Restaurar ${list.name}`} onClick={onRestore}>
+          <Undo2 size={16} />
+        </button>
+      ) : (
+        <button type="button" className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-negative hover:bg-negative/10" aria-label={`Excluir ${list.name}`} onClick={onDelete}>
+          <Trash2 size={16} />
+        </button>
+      )}
+    </li>
+  )
+}
+
+function Shopping() {
+  const toast = useToast()
+  const { data, error, reload } = useCached('shopping', () => backoffice.shopping(), { ttl: 60000 })
+  const [asking, setAsking] = useState<string | null>(null)
+
+  const act = async (run: () => Promise<void>, message: string) => {
+    try {
+      await run()
+      toast.show(message)
+      setAsking(null)
+      invalidateCached('shopping')
+      invalidateCached('groups')
+      await reload()
+    } catch (failure) {
+      toast.show(failure instanceof ApiFailure ? failure.message : 'Algo deu errado.', { tone: 'error' })
+    }
+  }
+
+  if (error) {
+    return (
+      <p className="card p-4 text-sm text-negative" role="alert">
+        {error}
+      </p>
+    )
+  }
+  if (!data) return <div className="skeleton h-40 rounded-2xl" aria-busy="true" />
+  if (data.groups.length === 0) return <p className="card p-6 text-center text-sm text-muted">Nenhum evento ou lista criado ainda.</p>
+
+  const listRow = (list: AdminShoppingList) => (
+    <div key={list.id}>
+      <ShoppingListRow
+        list={list}
+        onDelete={() => setAsking(list.id)}
+        onRestore={() => void act(() => backoffice.restoreShopping('lists', list.id), 'Lista restaurada')}
+      />
+      {asking === list.id ? (
+        <div className="pb-3">
+          <Confirm label={`Excluir a lista "${list.name}" com ${list.items} ${list.items === 1 ? 'item' : 'itens'}? Dá para restaurar aqui.`} onNo={() => setAsking(null)} onYes={() => void act(() => backoffice.deleteShopping('lists', list.id), 'Lista excluída')} />
+        </div>
+      ) : null}
+    </div>
+  )
+
+  return (
+    <div className="space-y-4">
+      {data.groups.map((group) => (
+        <section key={group.id} className="card space-y-4 p-5" aria-label={group.name}>
+          <div className="flex items-center gap-2">
+            <h2 className="min-w-0 flex-1 truncate text-lg font-bold">{group.name}</h2>
+            {group.archived ? <span className="pill">arquivado</span> : null}
+          </div>
+          {group.events.map((event) => {
+            const spent = event.lists.reduce((sum, list) => sum + (list.deleted ? 0 : list.spentCents), 0)
+            return (
+              <div key={event.id} className={`space-y-1 ${event.deleted ? 'opacity-60' : ''}`}>
+                <div className="flex items-center gap-3">
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5">
+                      <span className="truncate text-[15px] font-semibold">{event.name}</span>
+                      {event.deleted ? <span className="pill">excluído</span> : event.archived ? <span className="pill">arquivado</span> : null}
+                    </span>
+                    <span className="block truncate text-xs text-muted">
+                      Evento · {event.lists.length} {event.lists.length === 1 ? 'lista' : 'listas'} · {formatBRL(spent)}
+                    </span>
+                  </span>
+                  {event.deleted ? (
+                    <button type="button" className="btn-soft size-9 shrink-0 p-0" aria-label={`Restaurar ${event.name}`} onClick={() => void act(() => backoffice.restoreShopping('events', event.id), 'Evento restaurado')}>
+                      <Undo2 size={16} />
+                    </button>
+                  ) : (
+                    <button type="button" className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-negative hover:bg-negative/10" aria-label={`Excluir ${event.name}`} onClick={() => setAsking(event.id)}>
+                      <Trash2 size={16} />
+                    </button>
+                  )}
+                </div>
+                {asking === event.id ? (
+                  <Confirm label={`Excluir o evento "${event.name}"? As ${event.lists.length} ${event.lists.length === 1 ? 'lista fica' : 'listas ficam'} soltas, sem evento. Dá para restaurar o evento aqui.`} onNo={() => setAsking(null)} onYes={() => void act(() => backoffice.deleteShopping('events', event.id), 'Evento excluído')} />
+                ) : null}
+                {event.lists.length > 0 ? <ul className="pl-3">{event.lists.map(listRow)}</ul> : null}
+              </div>
+            )
+          })}
+          {group.loose.length > 0 ? (
+            <div className="space-y-1">
+              {group.events.length > 0 ? <p className="text-xs text-muted">Listas sem evento</p> : null}
+              <ul>{group.loose.map(listRow)}</ul>
+            </div>
+          ) : null}
         </section>
       ))}
     </div>
@@ -767,6 +913,7 @@ export function BackOffice() {
         {tab === 'overview' ? <Overview key={refreshKey} /> : null}
         {tab === 'accounts' ? <Accounts key={refreshKey} /> : null}
         {tab === 'groups' ? <Groups key={refreshKey} /> : null}
+        {tab === 'shopping' ? <Shopping key={refreshKey} /> : null}
         {tab === 'security' ? <Security key={refreshKey} /> : null}
       </main>
       </div>
