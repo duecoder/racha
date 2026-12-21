@@ -265,6 +265,12 @@ export function Lista({ id }: { id: string }) {
         </div>
       )}
 
+      {readOnly || active ? null : (
+        <button type="button" className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold text-brand hover:bg-ink/6" onClick={() => openSheet(`${itemPath}/item`)}>
+          <Plus size={16} /> Adicionar item
+        </button>
+      )}
+
       {groups.length === 0 ? (
         <p className="card p-6 text-center text-sm text-muted">
           {items.length === 0 ? 'Nenhum item ainda. Adicione o primeiro!' : query !== '' ? 'Nenhum item com esse nome.' : effective === 'open' ? 'Tudo certo por aqui: nada pendente.' : 'Nenhum item nesse filtro.'}
@@ -291,9 +297,6 @@ export function Lista({ id }: { id: string }) {
         <div className="space-y-2">
           <button type="button" className="btn-primary w-full" onClick={() => setMarket(true)}>
             <ShoppingBasket size={18} /> Modo compra
-          </button>
-          <button type="button" className="btn-soft w-full" onClick={() => openSheet(`${itemPath}/item`)}>
-            <Plus size={18} /> Adicionar item
           </button>
           {billable > 0 ? (
             <button type="button" className="btn-soft w-full" onClick={() => openSheet(`${itemPath}/lancar`)}>
