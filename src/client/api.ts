@@ -1,4 +1,4 @@
-import type { ShoppingBillInput, ShoppingBillResult, ShoppingEvent, ShoppingEventInput, ShoppingItem, ShoppingItemInput, ShoppingList, ShoppingListInput, ShoppingPurchase, ShoppingPurchaseInput, ShoppingState, AdminGroup, AdminLock, AdminShoppingGroup, AdminUser, Entry, EntryInput, GroupState, GroupSummary, InviteCreated, InviteInfo, InvitePreview, JoinInput, MeResponse, Member, OverviewResponse } from '../shared/contract'
+import type { ShoppingBillInput, ShoppingBillResult, ShoppingEvent, ShoppingEventInput, ShoppingItem, ShoppingItemInput, ShoppingList, ShoppingListInput, ShoppingPurchase, ShoppingPurchaseInput, ShoppingState, AdminGroup, AdminLock, AdminShoppingGroup, AdminShoppingItem, AdminUser, Entry, EntryInput, GroupState, GroupSummary, InviteCreated, InviteInfo, InvitePreview, JoinInput, MeResponse, Member, OverviewResponse } from '../shared/contract'
 
 export class ApiFailure extends Error {
   readonly status: number
@@ -81,6 +81,13 @@ export const backoffice = {
   shopping: () => json<{ groups: AdminShoppingGroup[] }>('GET', '/backoffice/shopping'),
   deleteShopping: async (kind: 'events' | 'lists', id: string) => {
     await send('DELETE', `/backoffice/shopping/${kind}/${encodeURIComponent(id)}`)
+  },
+  shoppingItems: (listId: string) => json<{ items: AdminShoppingItem[] }>('GET', `/backoffice/shopping/lists/${encodeURIComponent(listId)}/items`),
+  archiveShopping: async (kind: 'events' | 'lists', id: string, archive: boolean) => {
+    await send('POST', `/backoffice/shopping/${kind}/${encodeURIComponent(id)}/${archive ? 'archive' : 'unarchive'}`, {})
+  },
+  moveShoppingList: async (listId: string, eventId: string | null) => {
+    await send('PUT', `/backoffice/shopping/lists/${encodeURIComponent(listId)}/event`, { eventId })
   },
   restoreShopping: async (kind: 'events' | 'lists', id: string) => {
     await send('POST', `/backoffice/shopping/${kind}/${encodeURIComponent(id)}/restore`, {})

@@ -8,6 +8,7 @@ import { buildEntry, normalizeInput } from './entries'
 import { HttpError } from './errors'
 import {
   applyTemplate,
+  unarchiveEvent,
   clearAssignee,
   countListItems,
   deleteEvent,
@@ -148,7 +149,9 @@ shoppingRoutes.post('/events/:id/archive', async (c) => {
 shoppingRoutes.post('/events/:id/unarchive', async (c) => {
   assertManager(c)
   if (!(await findEvent(c.env.DB, gid(c), c.req.param('id')))) throw notFound('Evento')
-  await setArchived(c.env.DB, 'shopping_events', gid(c), c.req.param('id'), null)
+  if ((await unarchiveEvent(c.env.DB, gid(c), c.req.param('id'))) === 'template_in_use') {
+    throw new HttpError(409, 'template_in_use', 'Já existe um evento ativo criado a partir deste modelo. Arquive-o antes de reativar este.')
+  }
   return c.body(null, 204)
 })
 

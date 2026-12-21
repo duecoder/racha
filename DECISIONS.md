@@ -137,3 +137,7 @@
 - O Racha fala como "nós"/"a gente" quando se dirige à pessoa de forma calorosa (feedback: "Conta pra gente...", "Valeu! Recebemos sua mensagem.", "para a gente poder te responder"). Nunca "eu": o feedback chega a todos os admins e o dono pode mudar.
 - Erros, avisos e confirmações do sistema ficam neutros, sem sujeito ("Não foi possível copiar", "Salvo"), nunca "Não consegui".
 - Primeira pessoa só em mensagem explicitamente assinada por uma pessoa.
+
+## Modelo de evento reutilizável e back-office de listas
+- O índice único do modelo (migration `0020`) só vale para eventos não arquivados e não excluídos: arquivar o evento do modelo libera criar outro. As listas do modelo são únicas por evento. Reativar um evento arquivado com modelo enquanto existe outro ativo responde 409 `template_in_use`.
+- Back-office, aba Listas: por grupo, eventos e listas expansíveis (mesmo padrão de Contas e Grupos), com itens, gasto e valor lançado; ações de arquivar/desarquivar, excluir/restaurar e mover lista entre eventos do mesmo grupo.

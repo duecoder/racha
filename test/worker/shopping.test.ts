@@ -379,6 +379,20 @@ describe('templates', () => {
     expect(again.status).toBe(201)
   })
 
+  it('allows a new template event once the previous one is archived', async () => {
+    const { ana, owner } = await setup()
+    const first = (await (await post(`/shopping/templates/${TEMPLATE}`, {}, ana.cookie)).json()) as { eventId: string }
+    expect((await post(`/shopping/events/${first.eventId}/archive`, {}, owner.cookie)).status).toBe(204)
+    const second = await post(`/shopping/templates/${TEMPLATE}`, {}, ana.cookie)
+    expect(second.status).toBe(201)
+    const created = (await second.json()) as { eventId: string }
+    expect(created.eventId).not.toBe(first.eventId)
+    expect((await state()).events).toHaveLength(2)
+    expect(await errorCode(await post(`/shopping/events/${first.eventId}/unarchive`, {}, owner.cookie))).toBe('template_in_use')
+    expect((await post(`/shopping/events/${created.eventId}/archive`, {}, owner.cookie)).status).toBe(204)
+    expect((await post(`/shopping/events/${first.eventId}/unarchive`, {}, owner.cookie)).status).toBe(204)
+  })
+
   it('respects event and list limits', async () => {
     const { ana } = await setup()
     const now = new Date().toISOString()
