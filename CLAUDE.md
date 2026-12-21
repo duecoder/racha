@@ -1,6 +1,6 @@
 # Racha
 
-App web para um grupo de amigos dividir despesas (estilo Splitwise, identidade própria). Vários grupos (o antigo virou "Praia"), moeda BRL, PT-BR. Feito para ficar no ar cerca de 10 dias, exportar o JSON e apagar tudo.
+App web para um grupo de amigos dividir despesas (estilo Splitwise, identidade própria). Vários grupos (o antigo virou "Praia"), moeda BRL, PT-BR. É um produto em evolução, no ar de forma contínua (nasceu para uma viagem de 10 dias, mas passou disso): os dados são duradouros, então mudanças pensam em compatibilidade, migração segura e qualidade de produto, não em solução descartável. Exportar o JSON continua existindo como recurso, não como fim de vida.
 
 Produção: https://racha.doscria.workers.dev (Worker `racha`, banco D1 `racha`).
 

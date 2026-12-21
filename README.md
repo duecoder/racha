@@ -1,6 +1,6 @@
 # Racha
 
-App web para um grupo de amigos dividir despesas, no estilo Splitwise, com identidade própria. Vários grupos por conta, moeda BRL, feito para ficar no ar por cerca de 10 dias e depois ser exportado em JSON e apagado.
+App web para um grupo de amigos dividir despesas, no estilo Splitwise, com identidade própria. Vários grupos por conta, moeda BRL, em evolução contínua como produto. Nasceu para uma viagem curta, mas hoje os dados são duradouros; o JSON pode ser exportado a qualquer momento.
 
 Um Cloudflare Worker (Hono) serve o front (Workers Static Assets) e a API em `/api/*`, com dados no D1.
 
@@ -51,7 +51,7 @@ Cada pessoa entra com Google ou com o código enviado por e-mail e vê a lista "
 
 A API de dados fica em `/api/groups/:id/...`; a lista e a criação em `/api/groups`; convites em `/api/invites/:token` e `/join`.
 
-## Exportar e apagar
+## Exportar e encerrar
 
 ```bash
 GROUP_URL=https://racha.<subdominio>.workers.dev ADMIN_KEY=<chave> pnpm run export
