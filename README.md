@@ -4,6 +4,8 @@ App web para um grupo de amigos dividir despesas, no estilo Splitwise, com ident
 
 Um Cloudflare Worker (Hono) serve o front (Workers Static Assets) e a API em `/api/*`, com dados no D1.
 
+Principais recursos: grupos com convite por link, despesas (divisão igual, por valores, por pesos ou por itens da nota), acertos com saldos e simplificação de dívidas, listas de compras e eventos, e um back-office para quem administra o app.
+
 ## Rodar local
 
 ```bash
@@ -18,14 +20,12 @@ Outros comandos: `pnpm test` (testes + cobertura mínima de 80% em `src/shared` 
 
 ## Deploy
 
-O Wrangler precisa estar logado (`pnpm wrangler whoami`).
+No dia a dia o deploy é feito só pelo CI (veja "Ambientes e fluxo de branches"). Os passos abaixo valem para montar um ambiente novo do zero, com o Wrangler logado (`pnpm wrangler whoami`).
 
 1. `pnpm wrangler d1 create racha` e copiar o `database_id` para `wrangler.jsonc`.
 2. `pnpm run db:migrate:remote`
 3. `pnpm wrangler secret put AUTH_PEPPER`, `SMTP_USER`, `SMTP_PASS` e `ADMIN_EMAILS` (digite o valor quando o prompt pedir) e coloque o `GOOGLE_CLIENT_ID` em `vars`.
 4. `pnpm run deploy` (build + `wrangler deploy`, imprime a URL).
-
-Para trocar o código depois, rode o `secret put` de novo. Quem estava dentro volta para a tela de entrada.
 
 ## Ambientes e fluxo de branches
 
@@ -44,12 +44,26 @@ Migrations: só aditivas e numeradas. Como o dev vai na frente, a mesma migratio
 
 Cada pessoa entra com Google ou com o código enviado por e-mail e vê a lista "Seus grupos" (`#/`). O grupo antigo virou o grupo "Praia". Quem tem um só grupo cai direto nele.
 
-- Criar grupo: quem cria é o dono. O dono renomeia, gera e revoga convites, remove quem não tem despesas e arquiva o grupo (somente leitura). Quem é membro pode sair se não tiver saldo nem lançamentos.
-- Convite: o dono gera um link `https://<url>/#/convite/<token>` (aparece uma única vez; o servidor guarda só o SHA-256). Quem abre faz login e entra: se o grupo tem pessoas ainda sem conta, escolhe "Quem é você?" ou "Sou novo". Revogar o link o invalida.
+- Criar grupo: quem cria é o dono. O dono renomeia o grupo, troca a foto, arquiva (somente leitura), remove quem não tem despesas e define outros donos. Sempre sobra pelo menos um dono.
+- Convite: qualquer pessoa do grupo gera e revoga convites. O link é `https://<url>/#/convite/<token>`. O servidor guarda o SHA-256 do token e uma cópia cifrada com o `AUTH_PEPPER`, por isso o link pode ser copiado de novo depois (sem `AUTH_PEPPER` válido, só aparece ao ser gerado). Quem abre faz login e entra: se o grupo tem pessoas ainda sem conta, escolhe "Quem é você?" ou "Sou novo". Revogar o link o invalida.
+- Sair: quem é membro pode sair se não tiver saldo nem lançamentos.
 - Cada pessoa só edita o que criou; admins (`ADMIN_EMAILS`) podem tudo em qualquer grupo e são os únicos que criam pessoas sem conta.
 - Limites: 30 pessoas por grupo, 20 grupos por pessoa, 5 grupos criados por hora, 10 convites ativos por grupo.
 
 A API de dados fica em `/api/groups/:id/...`; a lista e a criação em `/api/groups`; convites em `/api/invites/:token` e `/join`.
+
+## Listas de compras e eventos
+
+Na aba Listas de cada grupo:
+
+- Eventos (por exemplo uma viagem) reúnem listas de compras; listas sem evento ficam na aba Listas. Dá para criar um evento a partir de um modelo pronto, e de novo depois de arquivar o anterior.
+- Cada item tem categoria, quantidade (ou "A definir"), unidade, observação, responsáveis e compras com quantidade e preço. O status (pendente, parcial, comprado, já temos, cancelado) é calculado.
+- Modo compra: escolha quem está pagando, informe quantidade e preço de cada item e finalize com o total da ida.
+- "Adicionar ao Racha" lança as compras da lista como despesas, uma por pagador, divididas por igual entre as pessoas escolhidas. Compras já lançadas não podem mais ser editadas.
+- Dono do grupo arquiva e exclui eventos e listas. Grupo arquivado é somente leitura.
+- Limites: 30 eventos por grupo, 60 listas por grupo, 300 itens por lista, 50 compras por item.
+
+A API fica em `/api/groups/:id/shopping`.
 
 ## Exportar e encerrar
 
@@ -72,8 +86,10 @@ Sem cartão cadastrado não há cobrança: se um limite estourar, a requisição
 
 ## Back-office
 
-Rotas `/api/admin/*` com o cabeçalho `X-Admin-Key`. Defina o secret uma vez, com um valor aleatório de 32 caracteres ou mais (por exemplo `openssl rand -hex 24`): `pnpm wrangler secret put ADMIN_KEY`. Sem ele as rotas respondem 503. O secret aceita várias chaves separadas por vírgula (cada uma com 32 caracteres ou mais; entradas menores são ignoradas), para adicionar ou trocar uma chave sem derrubar as outras: rode o `secret put` de novo com a lista completa.
+**No app:** quem está em `ADMIN_EMAILS` vê o item Back Office no menu (`#/admin`), com cinco abas: Visão geral (requisições, erros, latência, métricas da Cloudflare e totais do app, incluindo eventos, listas e valores de compras), Contas (busca, adicionar a grupo vinculando a uma pessoa existente, deslogar, excluir), Grupos (arquivar e reativar, excluir e restaurar), Listas (eventos e listas de todos os grupos, com itens, gasto e valor lançado; arquivar, excluir, restaurar e mover lista de evento) e Segurança (bloqueios por tentativas). As rotas ficam em `/api/backoffice/*` e só respondem para admins logados (senão 404).
 
-- `GET /api/admin/stats`: grupos, pessoas, lançamentos, contas e clientes bloqueados. `GET /api/admin/groups`: lista de grupos. `GET /api/admin/export`: todos os grupos.
+**Por chave:** rotas `/api/admin/*` com o cabeçalho `X-Admin-Key`. Defina o secret uma vez, com um valor aleatório de 32 caracteres ou mais (por exemplo `openssl rand -hex 24`): `pnpm wrangler secret put ADMIN_KEY`. Sem ele as rotas respondem 503. O secret aceita várias chaves separadas por vírgula (cada uma com 32 caracteres ou mais; entradas menores são ignoradas), para adicionar ou trocar uma chave sem derrubar as outras: rode o `secret put` de novo com a lista completa.
+
+- `GET /api/admin/stats`: grupos, pessoas, lançamentos, contas e clientes bloqueados. `GET /api/admin/groups`: lista de grupos. `GET /api/admin/export`: todos os grupos, com as listas de compras.
 - `GET /api/admin/locks`: clientes com falhas e tempo restante de bloqueio.
 - `DELETE /api/admin/locks`: libera todos. `DELETE /api/admin/locks/:prefixo`: libera um (prefixo de 6 a 32 caracteres do id mostrado em `/locks`).
