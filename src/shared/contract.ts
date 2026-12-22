@@ -1,5 +1,6 @@
 import type { CategoryId } from './categories'
 import type { Anomaly, CfPoint, OpsPoint } from './ops'
+import type { ShoppingCategoryId, ShoppingItemState, ShoppingUnit } from './shopping'
 
 export const LEGACY_GROUP_ID = 'praia'
 
@@ -116,6 +117,12 @@ export const LIMITS = {
   groupCreatesPerHour: 5,
   maxActiveInvites: 10,
   maxEntries: 2000,
+  shoppingEventsPerGroup: 30,
+  shoppingListsPerGroup: 60,
+  shoppingItemsPerList: 300,
+  shoppingPurchasesPerItem: 50,
+  shoppingNotesMax: 200,
+  shoppingTextMax: 400,
   bodyMaxBytes: 16 * 1024,
   entryBodyMaxBytes: 128 * 1024,
   pepperMinLength: 16,
@@ -152,7 +159,21 @@ export type Account = {
   onboarded: boolean
 }
 
-export type OpsTotals = { users: number; groups: number; people: number; entries: number; activeSessions: number; logins24h: number; lockedClients: number }
+export type OpsTotals = {
+  users: number
+  groups: number
+  people: number
+  entries: number
+  events: number
+  lists: number
+  items: number
+  purchases: number
+  spentCents: number
+  billedCents: number
+  activeSessions: number
+  logins24h: number
+  lockedClients: number
+}
 
 export type OverviewResponse = {
   range: string
@@ -196,8 +217,18 @@ export type AdminGroup = {
   deleted: boolean
   createdAt: string
   entries: number
+  events: number
+  lists: number
   members: { id: string; name: string; role: 'owner' | 'member'; email?: string; avatar?: string; claimed: boolean; entries: number }[]
 }
+
+export type AdminShoppingList = { id: string; name: string; eventId: string | null; description: string | null; dueDate: string | null; createdAt: string; archived: boolean; deleted: boolean; items: number; bought: number; purchases: number; spentCents: number; billedCents: number }
+
+export type AdminShoppingEvent = { id: string; name: string; location: string | null; startDate: string | null; endDate: string | null; budgetCents: number | null; createdAt: string; archived: boolean; deleted: boolean; lists: AdminShoppingList[] }
+
+export type AdminShoppingGroup = { id: string; name: string; archived: boolean; events: AdminShoppingEvent[]; loose: AdminShoppingList[] }
+
+export type AdminShoppingItem = { id: string; name: string; unit: string; quantityMilli: number | null; optional: boolean; assignees: string[]; purchases: number; spentCents: number }
 
 export type AdminLock = { client: string; failures: number; lockedFor: number }
 
@@ -227,3 +258,79 @@ export type InvitePreview = {
 }
 
 export type JoinInput = { memberId: string } | { newName: string }
+
+export type ShoppingEvent = {
+  id: string
+  name: string
+  location?: string
+  startDate?: string
+  endDate?: string
+  budget?: number
+  templateKey?: string
+  archived: boolean
+  createdAt: string
+}
+
+export type ShoppingList = {
+  id: string
+  eventId: string | null
+  name: string
+  description?: string
+  dueDate?: string
+  templateKey?: string
+  archived: boolean
+  createdAt: string
+}
+
+export type ShoppingItem = {
+  id: string
+  listId: string
+  name: string
+  category: ShoppingCategoryId
+  quantity: number | null
+  unit: ShoppingUnit
+  notes?: string
+  optional: boolean
+  state: ShoppingItemState
+  assigneeIds: string[]
+  sortOrder: number
+}
+
+export type ShoppingPurchase = {
+  id: string
+  itemId: string
+  memberId: string
+  quantity: number | null
+  total: number | null
+  createdAt: string
+  billed: boolean
+  canEdit: boolean
+}
+
+export type ShoppingState = {
+  events: ShoppingEvent[]
+  lists: ShoppingList[]
+  items: ShoppingItem[]
+  purchases: ShoppingPurchase[]
+  canManage: boolean
+}
+
+export type ShoppingBillInput = { memberIds: string[]; date: string }
+
+export type ShoppingBillResult = { entries: number; amount: number }
+
+export type ShoppingEventInput = { name: string; location?: string | null; startDate?: string | null; endDate?: string | null; budget?: number | null }
+
+export type ShoppingListInput = { name: string; description?: string | null; eventId?: string | null; dueDate?: string | null }
+
+export type ShoppingItemInput = {
+  name: string
+  category: ShoppingCategoryId
+  quantity: number | null
+  unit: ShoppingUnit
+  notes?: string | null
+  optional?: boolean
+  state?: ShoppingItemState
+}
+
+export type ShoppingPurchaseInput = { quantity: number | null; total: number | null; memberId?: string }

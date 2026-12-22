@@ -45,7 +45,7 @@
 - Admin do app: e-mails em `ADMIN_EMAILS` (secret, lista separada por vírgula). Sem papéis dentro do grupo além do dono que criou.
 - Grupos: `groups`, `group_members` (é o `members` atual com `group_id` e `user_id`, mesmos ids, então `entries`/`entry_shares` e o cálculo de saldos não mudam) e `group_invites`. Migration só aditiva: cria o grupo "Praia" e põe nele todos os membros e lançamentos existentes.
 - Sem pessoas sem conta: para entrar é preciso cadastrar. Na primeira vez após o login, a pessoa escolhe qual nome da Praia é dela e a conta é ligada a esse membro. O `GROUP_KEY` deixa de valer.
-- Convite: link aberto, revogável pelo dono do grupo, sem aprovação por entrada.
+- Convite: link aberto, sem aprovação por entrada. Qualquer pessoa do grupo gera, vê, copia e revoga convites (e o admin do app).
 - Permissões: cada pessoa edita e exclui só as despesas que criou; despesas antigas sem criador podem ser editadas por quem as pagou; admins do app editam qualquer uma.
 - Moeda: campo no grupo, apenas BRL por ora.
 - Itens da nota: `entry_items` e `entry_item_shares`; cada item é dividido igualmente entre as pessoas marcadas (sem quantidades por item). Taxa de serviço e desconto são rateados proporcionalmente ao consumo de cada pessoa. Os `entry_shares` passam a ser derivados dos itens. UX: todos marcados por padrão, atalhos Todos/Só eu/Copiar do anterior, modo pincel e itens sem ninguém bloqueiam salvar.
@@ -121,7 +121,26 @@
 - Cabeçalhos (`public/_headers`): `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, HSTS e um CSP completo em modo só-relatório (login do Google, OCR com wasm e workers). Promover o CSP para valer exige testar o login do Google e o OCR no dev com o console aberto.
 - `test/worker/security.test.ts` percorre todas as rotas registradas: sem sessão tudo protegido responde 401, quem não é membro recebe 404 em toda rota de grupo e no back-office, e mutação sem `X-Requested-With` ou com outra origem leva 403. Rota nova sem middleware reprova o teste.
 
+## Listas de compras e eventos (POC)
+
+- Evento pertence a um grupo; grupo tem N eventos. Lista pertence a um grupo e, opcionalmente, a um evento do mesmo grupo.
+- Sem papéis novos: qualquer membro cria e edita eventos, listas, itens e registra compras; a compra é editável por quem a criou, pelo dono do grupo ou pelo admin; arquivar e excluir é do dono ou admin. Grupo arquivado é somente leitura.
+- Sem tempo real: recarrega após cada mudança, pull-to-refresh e polling de cerca de 30 s.
+- Quantidade em milésimos inteiros (`null` = "A definir"). Status do item é calculado, não gravado. Progresso conta só itens obrigatórios não cancelados. Preço zero significa "sem preço".
+- Modelos prontos ficam em `src/shared/shoppingTemplates.ts` e são aplicados de forma atômica e idempotente por grupo.
+- Navegação: Resumo, Listas, +, Pessoas e Grupos; Atividade foi para o menu ⋮.
+- Avisos (toasts) empilham em pilha recolhida; tocar expande todos.
+- Adicionar ao Racha: por lista, as compras com preço ainda não lançadas viram uma despesa por pessoa que pagou, divididas igualmente entre quem o usuário marcar (`POST /shopping/lists/:id/bill`, migration `0019`). A compra guarda `entry_id`; apagar a despesa libera as compras para lançar de novo. Compra lançada não pode ser editada nem removida pela lista.
+- Fora da POC: estoque, cardápio, conquistas e exportação CSV/PDF.
+
 ## Tom de voz
 - O Racha fala como "nós"/"a gente" quando se dirige à pessoa de forma calorosa (feedback: "Conta pra gente...", "Valeu! Recebemos sua mensagem.", "para a gente poder te responder"). Nunca "eu": o feedback chega a todos os admins e o dono pode mudar.
 - Erros, avisos e confirmações do sistema ficam neutros, sem sujeito ("Não foi possível copiar", "Salvo"), nunca "Não consegui".
 - Primeira pessoa só em mensagem explicitamente assinada por uma pessoa.
+
+## Modelo de evento reutilizável e back-office de listas
+- O índice único do modelo (migration `0020`) só vale para eventos não arquivados e não excluídos: arquivar o evento do modelo libera criar outro. As listas do modelo são únicas por evento. Reativar um evento arquivado com modelo enquanto existe outro ativo responde 409 `template_in_use`.
+- Back-office, aba Listas: por grupo, eventos e listas expansíveis (mesmo padrão de Contas e Grupos), com itens, gasto e valor lançado; ações de arquivar/desarquivar, excluir/restaurar e mover lista entre eventos do mesmo grupo.
+
+## Posicionamento
+- O Racha deixou de ser um app de vida curta (10 dias, exportar e apagar) e é um produto em evolução contínua. Consequências: dados duradouros, migrations só aditivas e testadas, qualidade de interface e de back-office tratadas como produto, e decisões antes justificadas por "só dura 10 dias" (como convites sem expiração e vários links ativos) devem ser reavaliadas pelo mérito, não pelo prazo.

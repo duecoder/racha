@@ -51,6 +51,7 @@ export function Sheet({ title, onClose, closing = false, onClosed, children, foo
     const origin = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
+    document.body.dataset.sheet = 'open'
 
     if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
       panelRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus({ preventScroll: true })
@@ -64,6 +65,7 @@ export function Sheet({ title, onClose, closing = false, onClosed, children, foo
     return () => {
       document.removeEventListener('keydown', onKey)
       document.body.style.overflow = previousOverflow
+      delete document.body.dataset.sheet
       if (origin && document.contains(origin)) origin.focus({ preventScroll: true })
     }
   }, [])

@@ -23,4 +23,5 @@ const file = `exports/racha-${day}.json`
 await writeFile(file, `${JSON.stringify(data, null, 2)}\n`)
 const people = data.groups.reduce((total, group) => total + group.members.length, 0)
 const entries = data.groups.reduce((total, group) => total + group.entries.length, 0)
-console.log(`Salvo em ${file}: ${data.groups.length} grupos, ${people} pessoas, ${entries} lançamentos`)
+const lists = data.groups.reduce((total, group) => total + (group.shopping?.lists.length ?? 0), 0)
+console.log(`Salvo em ${file}: ${data.groups.length} grupos, ${people} pessoas, ${entries} lançamentos, ${lists} listas`)

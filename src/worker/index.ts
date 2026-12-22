@@ -13,6 +13,8 @@ import { dataRoutes } from './data'
 import { countTotals } from './db'
 import type { Env } from './env'
 import { HttpError, errorBody } from './errors'
+import { loadShoppingState } from './shopping'
+import { shoppingRoutes } from './shoppingApi'
 import { groupAccess, groupsRoutes, invitesRoutes, manageRoutes } from './groupApi'
 import { SEED_GROUP_ID, ensureGroup, findGroup, listAllGroups } from './groups'
 import { clearAll, clearSeed, seedScenario } from './seed'
@@ -51,7 +53,12 @@ admin.get('/groups', async (c) => c.json({ groups: await listAllGroups(c.env.DB)
 
 admin.get('/export', async (c) => {
   const groups = await listAllGroups(c.env.DB)
-  const states = await Promise.all(groups.map((group) => buildState(c.env.DB, group.name, undefined, group.id)))
+  const states = await Promise.all(
+    groups.map(async (group) => ({
+      ...(await buildState(c.env.DB, group.name, undefined, group.id)),
+      shopping: await loadShoppingState(c.env.DB, group.id, undefined, false),
+    })),
+  )
   c.header('Content-Disposition', `attachment; filename="racha-${new Date().toISOString().slice(0, 10)}.json"`)
   return c.json({ exportedAt: new Date().toISOString(), groups: states })
 })
@@ -127,6 +134,8 @@ scoped.use('*', groupAccess)
 scoped.route('/', manageRoutes)
 
 scoped.route('/', dataRoutes)
+
+scoped.route('/shopping', shoppingRoutes)
 
 app.route('/groups/:gid', scoped)
 

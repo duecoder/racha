@@ -273,3 +273,7 @@
     display: none;
   }
 }
+
+body[data-sheet] .toast-host {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 16px);
+}

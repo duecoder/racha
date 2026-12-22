@@ -1,6 +1,7 @@
 import { CATEGORY_IDS } from '../shared/categories'
 import { z } from 'zod'
 import { LIMITS } from '../shared/contract'
+import { QUANTITY_MAX, SHOPPING_CATEGORY_IDS, SHOPPING_UNIT_IDS } from '../shared/shopping'
 
 const id = z.string().min(1).max(64)
 
@@ -94,6 +95,8 @@ export const joinSchema = z.union([z.object({ memberId: id }), z.object({ newNam
 
 export const adminJoinSchema = z.object({ groupId: id, memberId: id.optional() })
 
+export const shoppingMoveSchema = z.object({ eventId: id.nullable() })
+
 export const groupSchema = z.object({ name: z.string(), memberName: z.string().optional() })
 
 export const profileSchema = z.object({ name: z.string() })
@@ -103,3 +106,50 @@ export const feedbackSchema = z.object({ message: z.string().max(LIMITS.feedback
 export const onboardingSchema = z.object({ name: z.string(), pixKey: z.string().max(200).nullable().optional() })
 
 export const pixSchema = z.object({ pixKey: z.string().max(200).nullable() })
+
+const milli = z.number().int().min(1).max(QUANTITY_MAX)
+
+const optionalText = (max: number) => z.string().max(max).nullable().optional()
+
+export const shoppingEventSchema = z.object({
+  name: z.string(),
+  location: optionalText(LIMITS.descriptionMax),
+  startDate: date.nullable().optional(),
+  endDate: date.nullable().optional(),
+  budget: cents.min(0).max(LIMITS.amountMax).nullable().optional(),
+})
+
+export const shoppingEventPatchSchema = shoppingEventSchema.partial()
+
+export const shoppingListSchema = z.object({
+  name: z.string(),
+  description: optionalText(LIMITS.shoppingTextMax),
+  eventId: id.nullable().optional(),
+  dueDate: date.nullable().optional(),
+})
+
+export const shoppingListPatchSchema = shoppingListSchema.partial()
+
+export const shoppingBillSchema = z.object({ memberIds: z.array(id).min(1).max(LIMITS.maxMembers), date })
+
+export const shoppingDuplicateSchema = z.object({ name: z.string().optional() })
+
+export const shoppingItemSchema = z.object({
+  name: z.string(),
+  category: z.enum(SHOPPING_CATEGORY_IDS),
+  quantity: milli.nullable(),
+  unit: z.enum(SHOPPING_UNIT_IDS),
+  notes: optionalText(LIMITS.shoppingNotesMax),
+  optional: z.boolean().optional(),
+  state: z.enum(['active', 'already_have', 'cancelled']).optional(),
+})
+
+export const shoppingItemPatchSchema = shoppingItemSchema.partial().extend({ listId: id.optional() })
+
+export const shoppingPurchaseSchema = z.object({
+  quantity: milli.nullable(),
+  total: cents.min(0).max(LIMITS.amountMax).nullable(),
+  memberId: id.optional(),
+})
+
+export const shoppingPurchasePatchSchema = shoppingPurchaseSchema.partial()

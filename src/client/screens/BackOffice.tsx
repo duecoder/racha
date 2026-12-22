@@ -1,7 +1,8 @@
-import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronDown, Cloud, Crown, Info, LayoutDashboard, Lock, LogOut, RefreshCw, Search, Trash2, UserPlus, UserX } from 'lucide-react'
+import { AlertTriangle, Archive, ArchiveRestore, ArrowLeft, CalendarCheck, CheckCircle2, ChevronDown, Cloud, Crown, Info, LayoutDashboard, Lock, LogOut, RefreshCw, Search, ShoppingCart, Trash2, Undo2, UserPlus, UserX } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { AdminUser, OverviewResponse } from '../../shared/contract'
+import type { AdminShoppingList, AdminUser, OverviewResponse } from '../../shared/contract'
+import { formatBRL } from '../../shared/money'
 import { RANGES, RANGE_IDS } from '../../shared/ops'
 import type { Anomaly, RangeId } from '../../shared/ops'
 import { ApiFailure, backoffice } from '../api'
@@ -15,7 +16,7 @@ import { invalidateCached, useCached } from '../useCached'
 import { RefreshIndicator } from '../components/RefreshIndicator'
 import { usePullToRefresh } from '../components/usePullToRefresh'
 
-type Tab = 'overview' | 'accounts' | 'groups' | 'security'
+type Tab = 'overview' | 'accounts' | 'groups' | 'shopping' | 'security'
 
 const view: { tab: Tab; range: RangeId; query: string } = { tab: 'overview', range: '24h', query: '' }
 
@@ -23,6 +24,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'overview', label: 'Visão geral' },
   { id: 'accounts', label: 'Contas' },
   { id: 'groups', label: 'Grupos' },
+  { id: 'shopping', label: 'Listas' },
   { id: 'security', label: 'Segurança' },
 ]
 
@@ -238,6 +240,12 @@ function Overview() {
               <Stat label="Grupos" value={number(data.totals.groups)} />
               <Stat label="Pessoas" value={number(data.totals.people)} />
               <Stat label="Lançamentos" value={number(data.totals.entries)} />
+            </div>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <Stat label="Eventos" value={number(data.totals.events)} />
+              <Stat label="Listas" value={number(data.totals.lists)} hint={`${number(data.totals.items)} ${data.totals.items === 1 ? 'item' : 'itens'}`} />
+              <Stat label="Compras" value={number(data.totals.purchases)} hint={formatBRL(data.totals.spentCents)} />
+              <Stat label="Lançado no Racha" value={formatBRL(data.totals.billedCents)} hint={data.totals.spentCents > data.totals.billedCents ? `${formatBRL(data.totals.spentCents - data.totals.billedCents)} ainda sem lançar` : undefined} />
             </div>
           </Section>
         </>
@@ -593,6 +601,17 @@ function Groups() {
     }
   }
 
+  const archive = async (id: string, value: boolean) => {
+    try {
+      await backoffice.archiveGroup(id, value)
+      toast.show(value ? 'Grupo arquivado' : 'Grupo reativado')
+      invalidateCached('groups')
+      await reload()
+    } catch (failure) {
+      toast.show(failure instanceof ApiFailure ? failure.message : 'Algo deu errado.', { tone: 'error' })
+    }
+  }
+
   if (error) {
     return (
       <p className="card p-4 text-sm text-negative" role="alert">
@@ -610,7 +629,7 @@ function Groups() {
             {group.deleted ? <span className="pill">excluído</span> : group.archived ? <span className="pill">arquivado</span> : null}
           </div>
           <p className="text-sm text-muted">
-            {group.members.length} {group.members.length === 1 ? 'pessoa' : 'pessoas'} · {group.entries} {group.entries === 1 ? 'lançamento' : 'lançamentos'} · criado em {date(group.createdAt)}
+            {group.members.length} {group.members.length === 1 ? 'pessoa' : 'pessoas'} · {group.entries} {group.entries === 1 ? 'lançamento' : 'lançamentos'} · {group.events} {group.events === 1 ? 'evento' : 'eventos'} · {group.lists} {group.lists === 1 ? 'lista' : 'listas'} · criado em {date(group.createdAt)}
           </p>
           <ul>
             {group.members.map((member) => (
@@ -638,12 +657,256 @@ function Groups() {
               onYes={() => void remove(group.id)}
             />
           ) : (
-            <button type="button" className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-negative/10 px-4 text-[13px] font-semibold whitespace-nowrap text-negative hover:bg-negative/16" onClick={() => setAsking(group.id)}>
-              <Trash2 size={14} className="shrink-0" /> Excluir grupo
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn-soft h-9 gap-1.5 px-4 text-[13px]" onClick={() => void archive(group.id, !group.archived)}>
+                {group.archived ? <ArchiveRestore size={14} className="shrink-0" /> : <Archive size={14} className="shrink-0" />} {group.archived ? 'Reativar grupo' : 'Arquivar grupo'}
+              </button>
+              <button type="button" className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-negative/10 px-4 text-[13px] font-semibold whitespace-nowrap text-negative hover:bg-negative/16" onClick={() => setAsking(group.id)}>
+                <Trash2 size={14} className="shrink-0" /> Excluir grupo
+              </button>
+            </div>
           )}
         </section>
       ))}
+    </div>
+  )
+}
+
+const actionSoft = 'btn-soft h-9 gap-1.5 px-4 text-[13px]'
+const actionDanger = 'inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-negative/10 px-4 text-[13px] font-semibold whitespace-nowrap text-negative hover:bg-negative/16'
+
+const quantity = (milli: number | null, unit: string) => (milli === null ? 'A definir' : `${(milli / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 3 })} ${unit}`)
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className="text-sm break-words">{value}</dd>
+    </div>
+  )
+}
+
+function ShoppingRow({ icon, title, pills, subtitle, dimmed, nested = false, children }: { icon: ReactNode; title: string; pills: ReactNode; subtitle: string; dimmed: boolean; nested?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <li className={`border-t border-line first:border-t-0 ${dimmed ? 'opacity-70' : ''}`}>
+      <button type="button" className="flex min-h-16 w-full items-center gap-3 py-2 text-left" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        <span className={`inline-flex shrink-0 items-center justify-center rounded-full bg-brand/10 text-brand ring-1 ring-brand/30 ${nested ? 'size-8' : 'size-10'}`}>{icon}</span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-2">
+            <span className="truncate font-semibold">{title}</span>
+            {pills}
+          </span>
+          <span className="block text-sm text-muted">{subtitle}</span>
+        </span>
+        <ChevronDown size={18} className={`shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open ? <div className={`space-y-3 pb-4 ${nested ? '' : 'pl-[52px]'}`}>{children}</div> : null}
+    </li>
+  )
+}
+
+function ListItems({ listId }: { listId: string }) {
+  const { data, error } = useCached(`shopping-items:${listId}`, () => backoffice.shoppingItems(listId), { ttl: 30000 })
+  if (error) return <p className="text-sm text-negative">{error}</p>
+  if (!data) return <div className="skeleton h-20 rounded-2xl" aria-busy="true" />
+  if (data.items.length === 0) return <p className="text-sm text-muted">Nenhum item nesta lista.</p>
+  return (
+    <div>
+      <p className="mb-1 text-xs text-muted">Itens</p>
+      <ul className="max-h-64 overflow-y-auto rounded-2xl bg-raised px-3 py-1">
+        {data.items.map((item) => (
+          <li key={item.id} className="flex items-center gap-3 border-t border-line py-2 first:border-t-0">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium">
+                {item.name}
+                {item.optional ? ' (opcional)' : ''}
+              </span>
+              <span className="block truncate text-xs text-muted">
+                {quantity(item.quantityMilli, item.unit)}
+                {item.assignees.length > 0 ? ` · ${item.assignees.join(', ')}` : ' · sem responsável'}
+              </span>
+            </span>
+            <span className="shrink-0 text-right text-xs text-muted">{item.purchases === 0 ? 'Não comprado' : item.spentCents > 0 ? formatBRL(item.spentCents) : 'Sem preço'}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+type ShoppingActions = {
+  asking: string | null
+  setAsking: (id: string | null) => void
+  act: (run: () => Promise<void>, message: string) => Promise<void>
+}
+
+function ListNode({ list, events, actions, nested = false }: { list: AdminShoppingList; events: { value: string; label: string }[]; actions: ShoppingActions; nested?: boolean }) {
+  const { asking, setAsking, act } = actions
+  const pending = list.spentCents - list.billedCents
+  const eventOptions = [{ value: '', label: 'Sem evento' }, ...events]
+  return (
+    <ShoppingRow
+      icon={<ShoppingCart size={18} aria-hidden="true" />}
+      title={list.name}
+      pills={list.deleted ? <span className="pill shrink-0">excluída</span> : list.archived ? <span className="pill shrink-0">arquivada</span> : null}
+      subtitle={`${list.bought}/${list.items} ${list.items === 1 ? 'item comprado' : 'itens comprados'} · ${formatBRL(list.spentCents)}`}
+      dimmed={list.deleted}
+      nested={nested}
+    >
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+        <Fact label="Gasto" value={formatBRL(list.spentCents)} />
+        <Fact label="Lançado no Racha" value={list.billedCents > 0 ? `${formatBRL(list.billedCents)}${pending > 0 ? ` (faltam ${formatBRL(pending)})` : ''}` : 'Nada ainda'} />
+        <Fact label="Criada em" value={date(list.createdAt)} />
+        <Fact label="Prazo" value={list.dueDate ? date(list.dueDate) : 'Sem prazo'} />
+        {list.description ? <Fact label="Descrição" value={list.description} /> : null}
+      </dl>
+      {list.deleted ? null : (
+        <div>
+          <label htmlFor={`move-${list.id}`} className="mb-1 block text-xs text-muted">
+            Evento
+          </label>
+          <Select
+            id={`move-${list.id}`}
+            label="Evento da lista"
+            value={list.eventId ?? ''}
+            options={eventOptions}
+            onChange={(value) => void act(() => backoffice.moveShoppingList(list.id, value || null), 'Lista movida')}
+          />
+        </div>
+      )}
+      <ListItems listId={list.id} />
+      {asking === list.id ? (
+        <Confirm label={`Excluir a lista "${list.name}" com ${list.items} ${list.items === 1 ? 'item' : 'itens'}? Some para o grupo, mas dá para restaurar aqui.`} onNo={() => setAsking(null)} onYes={() => void act(() => backoffice.deleteShopping('lists', list.id), 'Lista excluída')} />
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {list.deleted ? (
+            <button type="button" className={actionSoft} onClick={() => void act(() => backoffice.restoreShopping('lists', list.id), 'Lista restaurada')}>
+              <Undo2 size={14} className="shrink-0" /> Restaurar lista
+            </button>
+          ) : (
+            <>
+              <button type="button" className={actionSoft} onClick={() => void act(() => backoffice.archiveShopping('lists', list.id, !list.archived), list.archived ? 'Lista desarquivada' : 'Lista arquivada')}>
+                {list.archived ? <ArchiveRestore size={14} className="shrink-0" /> : <Archive size={14} className="shrink-0" />} {list.archived ? 'Desarquivar' : 'Arquivar'}
+              </button>
+              <button type="button" className={actionDanger} onClick={() => setAsking(list.id)}>
+                <Trash2 size={14} className="shrink-0" /> Excluir lista
+              </button>
+            </>
+          )}
+        </div>
+      )}
+    </ShoppingRow>
+  )
+}
+
+function Shopping() {
+  const toast = useToast()
+  const { data, error, reload } = useCached('shopping', () => backoffice.shopping(), { ttl: 60000 })
+  const [asking, setAsking] = useState<string | null>(null)
+
+  const act = async (run: () => Promise<void>, message: string) => {
+    try {
+      await run()
+      toast.show(message)
+      setAsking(null)
+      invalidateCached('shopping')
+      invalidateCached('groups')
+      await reload()
+    } catch (failure) {
+      toast.show(failure instanceof ApiFailure ? failure.message : 'Algo deu errado.', { tone: 'error' })
+    }
+  }
+  const actions: ShoppingActions = { asking, setAsking, act }
+
+  if (error) {
+    return (
+      <p className="card p-4 text-sm text-negative" role="alert">
+        {error}
+      </p>
+    )
+  }
+  if (!data) return <div className="skeleton h-40 rounded-2xl" aria-busy="true" />
+  if (data.groups.length === 0) return <p className="card p-6 text-center text-sm text-muted">Nenhum evento ou lista criado ainda.</p>
+
+  return (
+    <div className="space-y-4">
+      {data.groups.map((group) => {
+        const lists = [...group.events.flatMap((event) => (event.deleted ? [] : event.lists)), ...group.loose].filter((list) => !list.deleted)
+        const spent = lists.reduce((sum, list) => sum + list.spentCents, 0)
+        const events = group.events.filter((event) => !event.deleted).map((event) => ({ value: event.id, label: event.name }))
+        return (
+          <section key={group.id} className="card space-y-3 p-5" aria-label={group.name}>
+            <div className="flex items-center gap-2">
+              <h2 className="min-w-0 flex-1 truncate text-lg font-bold">{group.name}</h2>
+              {group.archived ? <span className="pill">arquivado</span> : null}
+            </div>
+            <p className="text-sm text-muted">
+              {events.length} {events.length === 1 ? 'evento' : 'eventos'} · {lists.length} {lists.length === 1 ? 'lista' : 'listas'} · {formatBRL(spent)} gastos
+            </p>
+            <ul>
+              {group.events.map((event) => {
+                const eventSpent = event.lists.reduce((sum, list) => sum + (list.deleted ? 0 : list.spentCents), 0)
+                const period = [event.startDate, event.endDate].filter((value): value is string => value !== null).map(date).join(' a ')
+                return (
+                  <ShoppingRow
+                    key={event.id}
+                    icon={<CalendarCheck size={18} aria-hidden="true" />}
+                    title={event.name}
+                    pills={event.deleted ? <span className="pill shrink-0">excluído</span> : event.archived ? <span className="pill shrink-0">arquivado</span> : null}
+                    subtitle={`Evento · ${event.lists.length} ${event.lists.length === 1 ? 'lista' : 'listas'} · ${formatBRL(eventSpent)}`}
+                    dimmed={event.deleted}
+                  >
+                    <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+                      <Fact label="Período" value={period || 'Sem datas'} />
+                      <Fact label="Local" value={event.location ?? 'Sem local'} />
+                      <Fact label="Orçamento" value={event.budgetCents === null ? 'Sem orçamento' : `${formatBRL(event.budgetCents)} (usado ${formatBRL(eventSpent)})`} />
+                      <Fact label="Criado em" value={date(event.createdAt)} />
+                    </dl>
+                    {event.lists.length > 0 ? (
+                      <div>
+                        <p className="mb-1 text-xs text-muted">Listas</p>
+                        <ul className="rounded-2xl bg-raised px-3">
+                          {event.lists.map((list) => (
+                            <ListNode key={list.id} list={list} events={events} actions={actions} nested />
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+                    {asking === event.id ? (
+                      <Confirm
+                        label={`Excluir o evento "${event.name}"? As ${event.lists.length} ${event.lists.length === 1 ? 'lista fica' : 'listas ficam'} soltas, sem evento. Dá para restaurar o evento aqui.`}
+                        onNo={() => setAsking(null)}
+                        onYes={() => void act(() => backoffice.deleteShopping('events', event.id), 'Evento excluído')}
+                      />
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {event.deleted ? (
+                          <button type="button" className={actionSoft} onClick={() => void act(() => backoffice.restoreShopping('events', event.id), 'Evento restaurado')}>
+                            <Undo2 size={14} className="shrink-0" /> Restaurar evento
+                          </button>
+                        ) : (
+                          <>
+                            <button type="button" className={actionSoft} onClick={() => void act(() => backoffice.archiveShopping('events', event.id, !event.archived), event.archived ? 'Evento desarquivado' : 'Evento arquivado')}>
+                              {event.archived ? <ArchiveRestore size={14} className="shrink-0" /> : <Archive size={14} className="shrink-0" />} {event.archived ? 'Desarquivar' : 'Arquivar'}
+                            </button>
+                            <button type="button" className={actionDanger} onClick={() => setAsking(event.id)}>
+                              <Trash2 size={14} className="shrink-0" /> Excluir evento
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </ShoppingRow>
+                )
+              })}
+              {group.loose.map((list) => (
+                <ListNode key={list.id} list={list} events={events} actions={actions} />
+              ))}
+            </ul>
+          </section>
+        )
+      })}
     </div>
   )
 }
@@ -767,6 +1030,7 @@ export function BackOffice() {
         {tab === 'overview' ? <Overview key={refreshKey} /> : null}
         {tab === 'accounts' ? <Accounts key={refreshKey} /> : null}
         {tab === 'groups' ? <Groups key={refreshKey} /> : null}
+        {tab === 'shopping' ? <Shopping key={refreshKey} /> : null}
         {tab === 'security' ? <Security key={refreshKey} /> : null}
       </main>
       </div>

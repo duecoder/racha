@@ -216,12 +216,12 @@ describe('invite labels and stored links', () => {
     expect((await api(`/invites/${link.token}`, {}, dona.cookie)).status).toBe(200)
   })
 
-  it('hides the link from members and old invites without a sealed copy', async () => {
+  it('lets members see the link and hides old invites without a sealed copy', async () => {
     const dona = await owned()
     const created = (await (await post(`/groups/${dona.id}/invites`, {}, dona.cookie)).json()) as InviteCreated
     const ana = await loginAs('ana@example.com', 'Ana')
     await claim({ newName: 'Ana' }, ana.cookie, dona.id)
-    expect((await api(`/groups/${dona.id}/invites/${created.id}/link`, {}, ana.cookie)).status).toBe(403)
+    expect((await api(`/groups/${dona.id}/invites/${created.id}/link`, {}, ana.cookie)).status).toBe(200)
     await env.DB.prepare('UPDATE group_invites SET token_sealed = NULL WHERE id = ?').bind(created.id).run()
     expect((await api(`/groups/${dona.id}/invites/${created.id}/link`, {}, dona.cookie)).status).toBe(404)
     const list = ((await (await api(`/groups/${dona.id}/invites`, {}, dona.cookie)).json()) as { invites: { copyable?: boolean }[] }).invites
@@ -250,14 +250,17 @@ describe('invites', () => {
     expect((await api(`/invites/${invite.token}`, {}, dona.cookie)).status).toBe(404)
   })
 
-  it('restricts management to the owner and app admins and caps active invites', async () => {
+  it('lets any member manage invites, caps active invites and keeps outsiders out', async () => {
     const dona = await owned()
     const token = await inviteToken(dona.id)
     const ana = await loginAs('ana@example.com', 'Ana')
     await post(`/invites/${token}/join`, { newName: 'Ana' }, ana.cookie)
-    expect((await post(`/groups/${dona.id}/invites`, {}, ana.cookie)).status).toBe(403)
-    expect((await api(`/groups/${dona.id}/invites`, {}, ana.cookie)).status).toBe(403)
-    expect((await remove(`/groups/${dona.id}/invites/x`, ana.cookie)).status).toBe(403)
+    const bySelf = await post(`/groups/${dona.id}/invites`, {}, ana.cookie)
+    expect(bySelf.status).toBe(201)
+    expect(((await (await api(`/groups/${dona.id}/invites`, {}, ana.cookie)).json()) as { invites: unknown[] }).invites.length).toBeGreaterThan(0)
+    expect((await remove(`/groups/${dona.id}/invites/${((await bySelf.json()) as InviteCreated).id}`, ana.cookie)).status).toBe(204)
+    const outsider = await loginAs('fora@example.com', 'Fora')
+    expect((await post(`/groups/${dona.id}/invites`, {}, outsider.cookie)).status).toBe(404)
     for (let i = 0; i < 9; i++) expect((await post(`/groups/${dona.id}/invites`, {}, dona.cookie)).status).toBe(201)
     const over = await post(`/groups/${dona.id}/invites`, {}, dona.cookie)
     expect(over.status).toBe(422)

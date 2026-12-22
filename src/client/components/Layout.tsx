@@ -1,4 +1,4 @@
-import { BarChart3, LayoutDashboard, Download, Home, ListChecks, MessageSquare, MoreVertical, Plus, RefreshCw, Settings, Share2, Users, LayoutGrid } from 'lucide-react'
+import { BarChart3, LayoutDashboard, Download, Home, ListChecks, MessageSquare, MoreVertical, Plus, RefreshCw, Settings, Share2, CalendarCheck, Users, LayoutGrid } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -11,13 +11,13 @@ import { GroupSwitcher } from './GroupSwitcher'
 import { Logo } from './Logo'
 import { OnlineBubbles } from './OnlineBubbles'
 import { RefreshIndicator } from './RefreshIndicator'
-import { ListSkeleton, SummarySkeleton } from './Skeleton'
+import { ListSkeleton, ShoppingHomeSkeleton, SummarySkeleton } from './Skeleton'
 import { usePullToRefresh } from './usePullToRefresh'
 import { Wordmark } from './Wordmark'
 
 const TABS: { path: string; label: string; icon: LucideIcon }[] = [
   { path: '/', label: 'Resumo', icon: Home },
-  { path: '/atividade', label: 'Atividade', icon: ListChecks },
+  { path: '/listas', label: 'Listas', icon: CalendarCheck },
   { path: '/pessoas', label: 'Pessoas', icon: Users },
 ]
 
@@ -126,6 +126,20 @@ function Menu({ global }: { global: boolean }) {
                   <BarChart3 size={20} />
                 </span>
                 Painel do grupo
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className={item}
+                onClick={() => {
+                  setOpen(false)
+                  navigate(inGroup('/atividade'))
+                }}
+              >
+                <span className="inline-flex size-7 shrink-0 items-center justify-center">
+                  <ListChecks size={20} />
+                </span>
+                Atividade
               </button>
               <button
                 type="button"
@@ -269,6 +283,17 @@ export function Layout({ activeTab, children, global = false }: Props) {
               </a>
             )
           })}
+          {noGroup ? null : (
+            <a
+              href={tabHref('/atividade')}
+              aria-current={activeTab === '/atividade' ? 'page' : undefined}
+              className={`flex min-h-12 items-center gap-3 rounded-full px-4 text-[15px] font-semibold ${
+                activeTab === '/atividade' ? 'bg-brand/12 text-brand' : 'text-muted hover:bg-ink/6 hover:text-ink'
+              }`}
+            >
+              <ListChecks size={20} /> Atividade
+            </a>
+          )}
           <a
             href="#/"
             aria-current={global ? 'page' : undefined}
@@ -337,7 +362,7 @@ export function Layout({ activeTab, children, global = false }: Props) {
 
         <main className={`mx-auto max-w-[640px] px-4 pt-4 md:pt-6 lg:max-w-[1100px] lg:px-8 lg:pb-12 ${noGroup ? 'pb-8' : 'pb-36'}`}>
           {global ? null : <GroupSwitcher className="mb-3 lg:hidden" />}
-          {busy ? activeTab === '/' || global ? <SummarySkeleton /> : <ListSkeleton /> : null}
+          {busy ? activeTab === '/' || global ? <SummarySkeleton /> : activeTab === '/listas' ? <ShoppingHomeSkeleton /> : <ListSkeleton /> : null}
           <div className={busy ? 'hidden' : undefined}>{children}</div>
         </main>
       </div>

@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AdminGroup, AdminUser, OverviewResponse } from '../../src/shared/contract'
+import type { AdminGroup, AdminShoppingGroup, AdminShoppingItem, AdminUser, OverviewResponse } from '../../src/shared/contract'
 import { recordRequest } from '../../src/worker/telemetry'
 import { ADMIN_EMAIL, addGroup, addMember, api, loginAs, memberFor, post, resetDb } from './helpers'
 
@@ -312,5 +312,115 @@ describe('adding an account to a group', () => {
     const again = await link(daniel.userId, livre)
     expect(again.status).toBe(409)
     expect(((await again.json()) as { error: { code: string } }).error.code).toBe('already_member')
+  })
+})
+
+describe('back-office shopping', () => {
+  async function seed() {
+    const admin = await loginAs(ADMIN_EMAIL, 'Admin')
+    const ana = await memberFor('ana@example.com', 'Ana', 'g1', 'owner')
+    const event = (await (await post('/shopping/events', { name: 'Viagem' }, ana.cookie)).json()) as { id: string }
+    const inEvent = (await (await post('/shopping/lists', { name: 'Mercado', eventId: event.id }, ana.cookie)).json()) as { id: string }
+    const loose = (await (await post('/shopping/lists', { name: 'Churrasco' }, ana.cookie)).json()) as { id: string }
+    const item = (await (await post(`/shopping/lists/${inEvent.id}/items`, { name: 'Arroz', category: 'mercearia', quantity: 1000, unit: 'kg' }, ana.cookie)).json()) as { id: string }
+    await post(`/shopping/lists/${loose.id}/items`, { name: 'Carvao', category: 'outros', quantity: 1000, unit: 'un' }, ana.cookie)
+    await post(`/shopping/items/${item.id}/purchases`, { quantity: 1000, total: 1500 }, ana.cookie)
+    return { admin, ana, event, inEvent, loose }
+  }
+
+  const listing = async (cookie: string) => ((await (await api('/backoffice/shopping', {}, cookie)).json()) as { groups: AdminShoppingGroup[] }).groups
+
+  it('is hidden from non-admins', async () => {
+    const plain = await loginAs('comum@example.com', 'Comum')
+    expect((await api('/backoffice/shopping', {}, plain.cookie)).status).toBe(404)
+    expect((await api('/backoffice/shopping/lists/x', { method: 'DELETE' }, plain.cookie)).status).toBe(404)
+    expect((await api('/backoffice/groups/g1/archive', { method: 'POST' }, plain.cookie)).status).toBe(404)
+  })
+
+  it('summarizes events, lists, items and spending per group', async () => {
+    const { admin, ana, event, inEvent, loose } = await seed()
+    await post(`/shopping/lists/${inEvent.id}/bill`, { memberIds: [ana.id], date: '2026-12-31' }, ana.cookie)
+    const groups = await listing(admin.cookie)
+    const group = groups.find((item) => item.id === 'g1')!
+    expect(group.events).toHaveLength(1)
+    expect(group.events[0]).toMatchObject({ id: event.id, name: 'Viagem', deleted: false })
+    expect(group.events[0]?.lists[0]).toMatchObject({ id: inEvent.id, items: 1, bought: 1, purchases: 1, spentCents: 1500, billedCents: 1500 })
+    expect(group.loose).toHaveLength(1)
+    expect(group.loose[0]).toMatchObject({ id: loose.id, items: 1, bought: 0, spentCents: 0 })
+  })
+
+  it('reports shopping totals in the overview and counts in the group list', async () => {
+    const { admin } = await seed()
+    const body = (await (await overview(admin.cookie)).json()) as OverviewResponse
+    expect(body.totals).toMatchObject({ events: 1, lists: 2, items: 2, purchases: 1, spentCents: 1500, billedCents: 0 })
+    const groups = (await (await api('/backoffice/groups', {}, admin.cookie)).json()) as { groups: AdminGroup[] }
+    expect(groups.groups.find((item) => item.id === 'g1')).toMatchObject({ events: 1, lists: 2 })
+  })
+
+  it('soft deletes and restores lists and events', async () => {
+    const { admin, ana, event, inEvent } = await seed()
+    expect((await api(`/backoffice/shopping/lists/${inEvent.id}`, { method: 'DELETE' }, admin.cookie)).status).toBe(204)
+    expect((await api('/backoffice/shopping/lists/nope', { method: 'DELETE' }, admin.cookie)).status).toBe(404)
+    let group = (await listing(admin.cookie)).find((item) => item.id === 'g1')!
+    expect(group.events[0]?.lists).toHaveLength(1)
+    expect(group.events[0]?.lists[0]?.deleted).toBe(true)
+    expect(((await (await api('/shopping', {}, ana.cookie)).json()) as { lists: { id: string }[] }).lists.map((item) => item.id)).not.toContain(inEvent.id)
+    expect((await api(`/backoffice/shopping/lists/${inEvent.id}/restore`, { method: 'POST' }, admin.cookie)).status).toBe(204)
+    expect((await api(`/backoffice/shopping/lists/${inEvent.id}/restore`, { method: 'POST' }, admin.cookie)).status).toBe(404)
+
+    expect((await api(`/backoffice/shopping/events/${event.id}`, { method: 'DELETE' }, admin.cookie)).status).toBe(204)
+    expect((await api('/backoffice/shopping/events/nope', { method: 'DELETE' }, admin.cookie)).status).toBe(404)
+    group = (await listing(admin.cookie)).find((item) => item.id === 'g1')!
+    expect(group.events[0]?.deleted).toBe(true)
+    expect(group.loose).toHaveLength(2)
+    expect((await api(`/backoffice/shopping/events/${event.id}/restore`, { method: 'POST' }, admin.cookie)).status).toBe(204)
+    expect((await api(`/backoffice/shopping/events/${event.id}/restore`, { method: 'POST' }, admin.cookie)).status).toBe(404)
+  })
+
+  it('archives, moves and inspects lists and events', async () => {
+    const { admin, event, inEvent, loose } = await seed()
+    const put = (path: string, body: unknown) => api(path, { method: 'PUT', body: JSON.stringify(body) }, admin.cookie)
+    const act = (path: string) => api(path, { method: 'POST' }, admin.cookie)
+
+    const items = (await (await api(`/backoffice/shopping/lists/${inEvent.id}/items`, {}, admin.cookie)).json()) as { items: AdminShoppingItem[] }
+    expect(items.items).toHaveLength(1)
+    expect(items.items[0]).toMatchObject({ name: 'Arroz', purchases: 1, spentCents: 1500, assignees: [] })
+    expect((await api('/backoffice/shopping/lists/nope/items', {}, admin.cookie)).status).toBe(404)
+
+    expect((await act(`/backoffice/shopping/lists/${loose.id}/archive`)).status).toBe(204)
+    expect((await act(`/backoffice/shopping/lists/${loose.id}/unarchive`)).status).toBe(204)
+    expect((await act('/backoffice/shopping/lists/nope/archive')).status).toBe(404)
+    expect((await act('/backoffice/shopping/lists/nope/unarchive')).status).toBe(404)
+    expect((await act(`/backoffice/shopping/events/${event.id}/archive`)).status).toBe(204)
+    expect((await act(`/backoffice/shopping/events/${event.id}/unarchive`)).status).toBe(204)
+    expect((await act('/backoffice/shopping/events/nope/archive')).status).toBe(404)
+    expect((await act('/backoffice/shopping/events/nope/unarchive')).status).toBe(404)
+
+    expect((await put(`/backoffice/shopping/lists/${loose.id}/event`, { eventId: event.id })).status).toBe(204)
+    let group = (await listing(admin.cookie)).find((item) => item.id === 'g1')!
+    expect(group.events[0]?.lists.map((item) => item.id)).toContain(loose.id)
+    expect(group.loose).toHaveLength(0)
+    expect((await put(`/backoffice/shopping/lists/${loose.id}/event`, { eventId: null })).status).toBe(204)
+    group = (await listing(admin.cookie)).find((item) => item.id === 'g1')!
+    expect(group.loose.map((item) => item.id)).toEqual([loose.id])
+    expect((await put(`/backoffice/shopping/lists/${loose.id}/event`, { eventId: 'nope' })).status).toBe(404)
+    expect((await put('/backoffice/shopping/lists/nope/event', { eventId: null })).status).toBe(404)
+
+    await addGroup('g2')
+    await env.DB.prepare("INSERT INTO shopping_events (id, group_id, name, created_at) VALUES ('foreign', 'g2', 'Outro', 'x')").run()
+    expect((await put(`/backoffice/shopping/lists/${loose.id}/event`, { eventId: 'foreign' })).status).toBe(404)
+  })
+
+  it('archives and reactivates a group', async () => {
+    const { admin, ana } = await seed()
+    expect((await api('/backoffice/groups/g1/archive', { method: 'POST' }, admin.cookie)).status).toBe(204)
+    expect((await api('/backoffice/groups/g1/archive', { method: 'POST' }, admin.cookie)).status).toBe(204)
+    expect((await post('/shopping/lists', { name: 'Nova' }, ana.cookie)).status).toBe(409)
+    const archived = (await (await api('/backoffice/groups', {}, admin.cookie)).json()) as { groups: AdminGroup[] }
+    expect(archived.groups.find((item) => item.id === 'g1')?.archived).toBe(true)
+    expect((await api('/backoffice/groups/g1/unarchive', { method: 'POST' }, admin.cookie)).status).toBe(204)
+    expect((await post('/shopping/lists', { name: 'Nova' }, ana.cookie)).status).toBe(201)
+    expect((await api('/backoffice/groups/nope/archive', { method: 'POST' }, admin.cookie)).status).toBe(404)
+    expect((await api('/backoffice/groups/nope/unarchive', { method: 'POST' }, admin.cookie)).status).toBe(404)
   })
 })

@@ -34,7 +34,7 @@ export function replaceRoute(path: string): void {
   window.dispatchEvent(new HashChangeEvent('hashchange'))
 }
 
-export const TAB_PATHS = ['/', '/atividade', '/pessoas'] as const
+export const TAB_PATHS = ['/', '/listas', '/pessoas'] as const
 
 export function isTab(path: string): boolean {
   return (TAB_PATHS as readonly string[]).includes(path)
@@ -97,4 +97,49 @@ export function closeAdmin(): void {
     return
   }
   replaceRoute('/')
+}
+
+export type ListasView = { screen: 'home' } | { screen: 'evento'; id: string } | { screen: 'lista'; id: string }
+
+export type ListasSheet =
+  | { kind: 'lista-nova' }
+  | { kind: 'evento-novo' }
+  | { kind: 'modelo' }
+  | { kind: 'lista-config'; id: string }
+  | { kind: 'evento-config'; id: string }
+  | { kind: 'item-novo'; listId: string }
+  | { kind: 'item'; listId: string; itemId: string }
+  | { kind: 'compra'; listId: string; itemId: string }
+  | { kind: 'lancar'; listId: string }
+  | { kind: 'preco'; listId: string; itemId: string }
+
+export type ListasRoute = { view: ListasView; sheet: ListasSheet | null; parent: string }
+
+export function parseListas(inner: string): ListasRoute | null {
+  if (inner !== '/listas' && !inner.startsWith('/listas/')) return null
+  const parts = inner.split('/').slice(2).map(decodeURIComponent)
+  const [head, id, action, itemId] = parts
+  if (head === undefined) return { view: { screen: 'home' }, sheet: null, parent: '/listas' }
+  if (head === 'nova') return { view: { screen: 'home' }, sheet: { kind: 'lista-nova' }, parent: '/listas' }
+  if (head === 'evento-novo') return { view: { screen: 'home' }, sheet: { kind: 'evento-novo' }, parent: '/listas' }
+  if (head === 'modelo') return { view: { screen: 'home' }, sheet: { kind: 'modelo' }, parent: '/listas' }
+  if (head === 'e' && id) {
+    const parent = `/listas/e/${encodeURIComponent(id)}`
+    const view: ListasView = { screen: 'evento', id }
+    if (action === 'config') return { view, sheet: { kind: 'evento-config', id }, parent }
+    if (action === 'nova') return { view, sheet: { kind: 'lista-nova' }, parent }
+    return { view, sheet: null, parent }
+  }
+  if (head === 'l' && id) {
+    const parent = `/listas/l/${encodeURIComponent(id)}`
+    const view: ListasView = { screen: 'lista', id }
+    if (action === 'config') return { view, sheet: { kind: 'lista-config', id }, parent }
+    if (action === 'preco' && itemId) return { view, sheet: { kind: 'preco', listId: id, itemId }, parent }
+    if (action === 'lancar') return { view, sheet: { kind: 'lancar', listId: id }, parent }
+    if (action === 'item' && itemId) return { view, sheet: { kind: 'item', listId: id, itemId }, parent }
+    if (action === 'item') return { view, sheet: { kind: 'item-novo', listId: id }, parent }
+    if (action === 'compra' && itemId) return { view, sheet: { kind: 'compra', listId: id, itemId }, parent }
+    return { view, sheet: null, parent }
+  }
+  return { view: { screen: 'home' }, sheet: null, parent: '/listas' }
 }
