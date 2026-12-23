@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { GroupState, GroupSummary } from '../../src/shared/contract'
-import { api, claim, loginAs, post, put, resetDb } from './helpers'
+import { api, avatarOf, claim, loginAs, post, put, resetDb } from './helpers'
 
 beforeEach(resetDb)
 
@@ -19,8 +19,8 @@ describe('group avatar', () => {
   it('lets the owner set and remove it, showing in state and in the list', async () => {
     const owner = await owned()
     expect((await put(`/groups/${owner.id}/avatar`, { image: IMAGE }, owner.cookie)).status).toBe(204)
-    expect((await stateOf(owner.id, owner.cookie)).groupAvatar).toBe(IMAGE)
-    expect((await listOf(owner.cookie))[0]?.avatar).toBe(IMAGE)
+    expect(await avatarOf((await stateOf(owner.id, owner.cookie)).groupAvatar)).toBe(IMAGE)
+    expect(await avatarOf((await listOf(owner.cookie))[0]?.avatar)).toBe(IMAGE)
     expect((await api(`/groups/${owner.id}/avatar`, { method: 'DELETE' }, owner.cookie)).status).toBe(204)
     expect((await stateOf(owner.id, owner.cookie)).groupAvatar).toBeUndefined()
     expect((await listOf(owner.cookie))[0]?.avatar).toBeUndefined()
@@ -44,6 +44,6 @@ describe('group avatar', () => {
     expect((await put(`/groups/${owner.id}/avatar`, { image: IMAGE }, owner.cookie)).status).toBe(409)
     await post(`/groups/${owner.id}/unarchive`, {}, owner.cookie)
     expect((await put(`/groups/${owner.id}/avatar`, { image: IMAGE })).status).toBe(204)
-    expect((await stateOf(owner.id, owner.cookie)).groupAvatar).toBe(IMAGE)
+    expect(await avatarOf((await stateOf(owner.id, owner.cookie)).groupAvatar)).toBe(IMAGE)
   })
 })

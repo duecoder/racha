@@ -1,6 +1,7 @@
 import type { D1Database } from '@cloudflare/workers-types'
 import { LIMITS } from '../shared/contract'
 import type { GroupSummary, InviteInfo } from '../shared/contract'
+import { linkAvatars } from './avatars'
 import { isUniqueViolation, memberKey, nameKey } from './db'
 
 export type GroupRow = { id: string; name: string; currency: string; archived_at: string | null }
@@ -44,7 +45,7 @@ export async function listGroups(db: D1Database, userId: string): Promise<GroupS
     )
     .bind(userId)
     .all<{ id: string; name: string; avatar: string | null; role: string; archived_at: string | null; members: number; balance: number }>()
-  return results.map((row) => ({
+  const groups = results.map((row): GroupSummary => ({
     id: row.id,
     name: row.name,
     currency: 'BRL',
@@ -54,6 +55,7 @@ export async function listGroups(db: D1Database, userId: string): Promise<GroupS
     archived: row.archived_at !== null,
     ...(row.avatar ? { avatar: row.avatar } : {}),
   }))
+  return linkAvatars('groups', groups)
 }
 
 export async function createGroup(db: D1Database, userId: string, name: string, memberName: string, nowIso: string): Promise<string> {
@@ -148,7 +150,7 @@ export async function unclaimedMembers(db: D1Database, groupId: string): Promise
     .prepare('SELECT id, name, avatar FROM members WHERE group_id = ? AND user_id IS NULL ORDER BY created_at, id')
     .bind(groupId)
     .all<{ id: string; name: string; avatar: string | null }>()
-  return results.map((row) => ({ id: row.id, name: row.name, ...(row.avatar ? { avatar: row.avatar } : {}) }))
+  return linkAvatars('members', results.map((row) => ({ id: row.id, name: row.name, ...(row.avatar ? { avatar: row.avatar } : {}) })))
 }
 
 export type ClaimResult = 'ok' | 'missing' | 'taken' | 'has_member'

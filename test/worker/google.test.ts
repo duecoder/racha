@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetGoogleKeys } from '../../src/worker/google'
 import app from '../../src/worker/index'
-import { resetDb } from './helpers'
+import { avatarOf, resetDb } from './helpers'
 
 const CLIENT_ID = 'teste.apps.googleusercontent.com'
 const ALGORITHM = { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }
@@ -110,7 +110,8 @@ describe('google login', () => {
     expect(fetchMock).toHaveBeenCalledWith('https://www.googleapis.com/oauth2/v3/certs')
     expect(res.headers.get('Set-Cookie')).toMatch(/^racha_session=[0-9a-f]{64}; .*HttpOnly/)
     const body = (await res.json()) as { user: { email: string; name: string; avatar: string }; googleClientId: string }
-    expect(body.user).toMatchObject({ email: 'gente@example.com', name: 'Gente Boa', avatar: PHOTO_URL })
+    expect(body.user).toMatchObject({ email: 'gente@example.com', name: 'Gente Boa' })
+    expect(await avatarOf(body.user.avatar)).toBe(PHOTO_URL)
     expect(body.googleClientId).toBe(CLIENT_ID)
     const row = await env.DB.prepare("SELECT google_sub, email_verified_at FROM users WHERE email = 'gente@example.com'").first<{ google_sub: string; email_verified_at: string }>()
     expect(row!.google_sub).toBe('sub-123')

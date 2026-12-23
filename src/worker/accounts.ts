@@ -5,6 +5,7 @@ import type { ZodType } from 'zod'
 import { LIMITS } from '../shared/contract'
 import type { Account, MeResponse } from '../shared/contract'
 import { normalizePixKey } from '../shared/pix'
+import { avatarUrl } from './avatars'
 import { clearFailures, clientId, readAttempt, recordFailure } from './attempts'
 import { tooManyAttempts } from './auth'
 import { equalBytes, hmacHex, randomDigits } from './crypto'
@@ -53,12 +54,12 @@ function pepperOf(c: Context<AppEnv>): string {
 
 type AccountSource = { id: string; email: string; name: string; avatar: string | null; pix_key?: string | null; googlePhoto: boolean; googleLinked: boolean; onboarded: boolean }
 
-function accountFrom(c: Context<AppEnv>, user: AccountSource): Account {
+async function accountFrom(c: Context<AppEnv>, user: AccountSource): Promise<Account> {
   return {
     id: user.id,
     email: user.email,
     name: user.name,
-    ...(user.avatar ? { avatar: user.avatar } : {}),
+    ...(user.avatar ? { avatar: await avatarUrl('users', user.id, user.avatar) } : {}),
     ...(user.pix_key ? { pixKey: user.pix_key } : {}),
     isAdmin: parseAdminEmails(c.env.ADMIN_EMAILS).has(user.email.toLowerCase()),
     googlePhoto: user.googlePhoto,
@@ -81,7 +82,7 @@ async function startSession(c: Context<AppEnv>, user: UserRow) {
   writeSessionCookie(c, token)
   const row = await loadAccountRow(c.env.DB, user.id)
   const body: MeResponse = {
-    user: row ? accountFrom(c, accountSource(row)) : null,
+    user: row ? await accountFrom(c, accountSource(row)) : null,
     googleClientId: googleClientId(c),
   }
   return c.json(body)
@@ -89,9 +90,9 @@ async function startSession(c: Context<AppEnv>, user: UserRow) {
 
 export const authRoutes = new Hono<AppEnv>()
 
-authRoutes.get('/me', (c) => {
+authRoutes.get('/me', async (c) => {
   const auth = c.get('auth')
-  const user: Account | null = auth ? accountFrom(c, { ...auth, id: auth.userId, pix_key: auth.pixKey }) : null
+  const user: Account | null = auth ? await accountFrom(c, { ...auth, id: auth.userId, pix_key: auth.pixKey }) : null
   const body: MeResponse = { user, googleClientId: googleClientId(c) }
   return c.json(body)
 })
