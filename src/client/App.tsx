@@ -137,7 +137,7 @@ function Shell() {
     if (phase === 'ready') selectGroup(wantedGroup)
   }, [phase, wantedGroup, selectGroup])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (phase !== 'ready' || groups === null || entered.current) return
     if (route.path === '/' || route.path === '/entrar') {
       entered.current = true
