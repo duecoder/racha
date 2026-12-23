@@ -2,7 +2,7 @@ import { Camera, LogOut, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiFailure, api } from '../api'
-import { Avatar } from '../components/Avatar'
+import { PhotoAvatar } from '../components/PhotoAvatar'
 import { Sheet, useSheetClose } from '../components/Sheet'
 import { ImageError, toAvatar } from '../image'
 import { PIX_KIND_LABEL, formatPixKey, normalizePixKey } from '../../shared/pix'
@@ -98,7 +98,7 @@ export function PerfilSheet({ fallback }: { fallback: string }) {
     <Sheet title="Meu perfil" onClose={close} closing={closing} onClosed={onClosed} footer={footer}>
       <div className="space-y-5">
         <div className="flex flex-col items-center gap-3">
-          <Avatar name={account.name} src={account.avatar} size={88} />
+          <PhotoAvatar name={account.name} src={account.avatar} size={144} />
           <div className="flex flex-wrap justify-center gap-2">
             <button type="button" className="btn-soft" disabled={busy} onClick={() => inputRef.current?.click()}>
               <Camera size={18} /> {account.avatar ? 'Trocar foto' : 'Enviar foto'}

@@ -103,6 +103,8 @@ export type GroupState = {
 
 export type ApiError = { error: { code: string; message: string } }
 
+export type AvatarUpload = { image: string; full?: string }
+
 export const LIMITS = {
   nameMax: 40,
   inviteLabelMax: 30,
@@ -130,6 +132,8 @@ export const LIMITS = {
   authMaxFailures: 5,
   authLockoutSeconds: 2 * 60 * 60,
   avatarMaxChars: 14_000,
+  avatarFullMaxChars: 200_000,
+  avatarBodyMaxBytes: 256 * 1024,
   receiptMaxChars: 700_000,
   receiptBodyMaxBytes: 800 * 1024,
   presenceWindowSeconds: 100,

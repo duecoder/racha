@@ -120,13 +120,13 @@ describe('google login', () => {
 
   it('downloads the photo at 128px, keeps it as avatar and as google copy', async () => {
     await loginWith(await sign(pair, claims()))
-    expect(photoCalls()).toEqual(['https://lh3.googleusercontent.com/a/abc=s128-c'])
+    expect(photoCalls()).toEqual(['https://lh3.googleusercontent.com/a/abc=s128-c', 'https://lh3.googleusercontent.com/a/abc=s640-c'])
     expect(await userRow()).toEqual({ avatar: PHOTO_URL, avatar_google: PHOTO_URL })
   })
 
   it('adds the size suffix when the url has none', async () => {
     await loginWith(await sign(pair, claims({ picture: 'https://lh3.googleusercontent.com/a/abc' })))
-    expect(photoCalls()).toEqual(['https://lh3.googleusercontent.com/a/abc=s128-c'])
+    expect(photoCalls()).toEqual(['https://lh3.googleusercontent.com/a/abc=s128-c', 'https://lh3.googleusercontent.com/a/abc=s640-c'])
   })
 
   it('updates only the google copy on later logins', async () => {
@@ -161,7 +161,7 @@ describe('google login', () => {
           : photo(),
     )
     await loginWith(await sign(pair, claims()))
-    expect(photoCalls()).toEqual(['https://lh3.googleusercontent.com/a/abc=s128-c', 'https://lh3.googleusercontent.com/a/abc=s96-c'])
+    expect(photoCalls().slice(0, 2)).toEqual(['https://lh3.googleusercontent.com/a/abc=s128-c', 'https://lh3.googleusercontent.com/a/abc=s96-c'])
     expect((await userRow())!.avatar).toBe(PHOTO_URL)
 
     await env.DB.batch([env.DB.prepare('DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE email = ?)').bind('gente@example.com'), env.DB.prepare('DELETE FROM users WHERE email = ?').bind('gente@example.com')])

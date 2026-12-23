@@ -4,6 +4,7 @@ import { LIMITS } from '../shared/contract'
 import type { InviteCreated, InvitePreview, JoinInput } from '../shared/contract'
 import { clearFailures, clientId, readAttempt, recordFailure } from './attempts'
 import { tooManyAttempts } from './auth'
+import { syncPhotos } from './avatars'
 import { openText, randomToken, sealText, sha256Hex } from './crypto'
 import { countMembers, insertMember, isUniqueViolation, loadAll } from './db'
 import { computeBalances } from '../shared/balances'
@@ -79,12 +80,14 @@ manageRoutes.patch('/', json(groupSchema), async (c) => {
 manageRoutes.put('/avatar', json(avatarSchema), async (c) => {
   assertMember(c)
   await setGroupAvatar(c.env.DB, ctxOf(c).group.id, c.req.valid('json').image)
+  await syncPhotos(c.env.DB, ctxOf(c).group.id, c.req.valid('json'))
   return c.body(null, 204)
 })
 
 manageRoutes.delete('/avatar', async (c) => {
   assertMember(c)
   await setGroupAvatar(c.env.DB, ctxOf(c).group.id, null)
+  await syncPhotos(c.env.DB)
   return c.body(null, 204)
 })
 

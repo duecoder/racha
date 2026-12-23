@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import type { Context } from 'hono'
+import { memberOwner, syncPhotos } from './avatars'
 import { loadShoppingState } from './shopping'
 import { LIMITS } from '../shared/contract'
 import type { Entry, EntryInput, Member } from '../shared/contract'
@@ -97,6 +98,7 @@ dataRoutes.put('/members/:id/avatar', json(avatarSchema), async (c) => {
   if (!(await setAvatar(c.env.DB, gid(c), c.req.param('id'), c.req.valid('json').image))) {
     throw new HttpError(404, 'not_found', 'Pessoa não encontrada')
   }
+  await syncPhotos(c.env.DB, await memberOwner(c.env.DB, c.req.param('id')), c.req.valid('json'))
   return c.body(null, 204)
 })
 
@@ -105,6 +107,7 @@ dataRoutes.delete('/members/:id/avatar', async (c) => {
   if (!(await setAvatar(c.env.DB, gid(c), c.req.param('id'), null))) {
     throw new HttpError(404, 'not_found', 'Pessoa não encontrada')
   }
+  await syncPhotos(c.env.DB)
   return c.body(null, 204)
 })
 

@@ -17,11 +17,15 @@ const cents = z.number().int()
 
 export const memberSchema = z.object({ name: z.string() })
 
-export const avatarSchema = z.object({
-  image: z
+const dataImage = (max: number) =>
+  z
     .string()
-    .max(LIMITS.avatarMaxChars)
-    .regex(/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/, 'imagem inválida'),
+    .max(max)
+    .regex(/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/, 'imagem inválida')
+
+export const avatarSchema = z.object({
+  image: dataImage(LIMITS.avatarMaxChars),
+  full: dataImage(LIMITS.avatarFullMaxChars).optional(),
 })
 
 export const receiptSchema = z.object({
