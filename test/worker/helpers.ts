@@ -49,6 +49,7 @@ export async function resetDb(): Promise<void> {
     env.DB.prepare('DELETE FROM feedback_log'),
     env.DB.prepare('DELETE FROM sessions'),
     env.DB.prepare('DELETE FROM users'),
+    env.DB.prepare('DELETE FROM avatar_photos'),
   ])
   await env.DB.prepare("INSERT INTO groups (id, name, created_at) VALUES (?, 'Racha', ?)").bind(GROUP, new Date().toISOString()).run()
   defaultCookie = (await loginAs(DEFAULT_EMAIL, 'Padrão')).cookie

@@ -6,7 +6,8 @@ type Props = { name: string; size?: number; src?: string | null; online?: boolea
 export function Avatar({ name, size = 40, src, online = false }: Props) {
   const [broken, setBroken] = useState<string | null>(null)
   const { background, color } = avatarColors(name)
-  const dot = Math.max(8, Math.round(size * 0.28))
+  const dot = Math.min(24, Math.max(8, Math.round(size * 0.28)))
+  const inset = Math.max(0, Math.round(size * 0.146 - dot / 2))
   return (
     <span aria-hidden="true" className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
       <span
@@ -17,8 +18,8 @@ export function Avatar({ name, size = 40, src, online = false }: Props) {
       </span>
       {online ? (
         <span
-          className="absolute right-0 bottom-0 rounded-full bg-positive ring-2 ring-(--avatar-ring,var(--color-surface))"
-          style={{ width: dot, height: dot }}
+          className="absolute rounded-full bg-positive ring-2 ring-(--avatar-ring,var(--color-surface))"
+          style={{ width: dot, height: dot, right: inset, bottom: inset }}
         />
       ) : null}
     </span>

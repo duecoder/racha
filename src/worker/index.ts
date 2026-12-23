@@ -110,11 +110,13 @@ app.use('*', csrf)
 const tooLarge = (c: Context) => c.json(errorBody('payload_too_large', 'Requisição grande demais'), 413)
 const smallBody = bodyLimit({ maxSize: LIMITS.bodyMaxBytes, onError: tooLarge })
 const entryBody = bodyLimit({ maxSize: LIMITS.entryBodyMaxBytes, onError: tooLarge })
+const avatarBody = bodyLimit({ maxSize: LIMITS.avatarBodyMaxBytes, onError: tooLarge })
 const receiptBody = bodyLimit({ maxSize: LIMITS.receiptBodyMaxBytes, onError: tooLarge })
 
 app.use('*', (c, next) => {
   if (/^\/api\/groups\/[^/]+\/entries\/[^/]+\/receipt$/.test(c.req.path)) return receiptBody(c, next)
   if (/^\/api\/groups\/[^/]+\/entries(?:\/[^/]+)?$/.test(c.req.path)) return entryBody(c, next)
+  if (c.req.method === 'PUT' && /\/avatar$/.test(c.req.path)) return avatarBody(c, next)
   return smallBody(c, next)
 })
 

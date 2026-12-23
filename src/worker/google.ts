@@ -108,28 +108,36 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(binary)
 }
 
-async function downloadPhoto(url: string): Promise<string | null> {
+async function downloadPhoto(url: string, maxChars: number): Promise<string | null> {
   const response = await fetch(url)
   if (!response.ok) return null
   const type = (response.headers.get('Content-Type') ?? '').split(';')[0]!.trim()
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(type)) return null
   const bytes = new Uint8Array(await response.arrayBuffer())
-  if (bytes.length === 0 || bytes.length > LIMITS.avatarMaxChars) return null
+  if (bytes.length === 0 || bytes.length > maxChars) return null
   const dataUrl = `data:${type};base64,${toBase64(bytes)}`
-  return dataUrl.length <= LIMITS.avatarMaxChars ? dataUrl : null
+  return dataUrl.length <= maxChars ? dataUrl : null
 }
 
-export async function fetchGooglePhoto(picture: string | null): Promise<string | null> {
+async function fetchSized(picture: string | null, sizes: number[], maxChars: number): Promise<string | null> {
   if (!picture) return null
-  for (const size of [128, 96]) {
+  for (const size of sizes) {
     const url = photoUrl(picture, size)
     if (!url) return null
     try {
-      const photo = await downloadPhoto(url)
+      const photo = await downloadPhoto(url, maxChars)
       if (photo) return photo
     } catch {
       return null
     }
   }
   return null
+}
+
+export function fetchGooglePhoto(picture: string | null): Promise<string | null> {
+  return fetchSized(picture, [128, 96], LIMITS.avatarMaxChars)
+}
+
+export function fetchGoogleFullPhoto(picture: string | null): Promise<string | null> {
+  return fetchSized(picture, [640, 384], LIMITS.avatarFullMaxChars)
 }

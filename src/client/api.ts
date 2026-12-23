@@ -1,4 +1,4 @@
-import type { ShoppingBillInput, ShoppingBillResult, ShoppingEvent, ShoppingEventInput, ShoppingItem, ShoppingItemInput, ShoppingList, ShoppingListInput, ShoppingPurchase, ShoppingPurchaseInput, ShoppingState, AdminGroup, AdminLock, AdminShoppingGroup, AdminShoppingItem, AdminUser, Entry, EntryInput, GroupState, GroupSummary, InviteCreated, InviteInfo, InvitePreview, JoinInput, MeResponse, Member, OverviewResponse } from '../shared/contract'
+import type { AvatarUpload, ShoppingBillInput, ShoppingBillResult, ShoppingEvent, ShoppingEventInput, ShoppingItem, ShoppingItemInput, ShoppingList, ShoppingListInput, ShoppingPurchase, ShoppingPurchaseInput, ShoppingState, AdminGroup, AdminLock, AdminShoppingGroup, AdminShoppingItem, AdminUser, Entry, EntryInput, GroupState, GroupSummary, InviteCreated, InviteInfo, InvitePreview, JoinInput, MeResponse, Member, OverviewResponse } from '../shared/contract'
 
 export class ApiFailure extends Error {
   readonly status: number
@@ -116,8 +116,8 @@ export const api = {
     await send('POST', '/me/onboarding', { name, pixKey })
   },
   setMyPix: (pixKey: string | null) => json<{ pixKey: string | null }>('PUT', '/me/pix', { pixKey }),
-  setMyAvatar: async (image: string) => {
-    await send('PUT', '/me/avatar', { image })
+  setMyAvatar: async (photo: AvatarUpload) => {
+    await send('PUT', '/me/avatar', photo)
   },
   removeMyAvatar: async () => {
     await send('DELETE', '/me/avatar')
@@ -132,8 +132,8 @@ export const api = {
   createGroup: (name: string, memberName: string) => json<GroupSummary>('POST', '/groups', { name, memberName }),
   invitePreview: (token: string) => json<InvitePreview>('GET', `/invites/${token}`),
   joinInvite: (token: string, input: JoinInput) => json<{ groupId: string; memberId: string }>('POST', `/invites/${token}/join`, input),
-  setGroupAvatar: async (image: string) => {
-    await send('PUT', g('/avatar'), { image })
+  setGroupAvatar: async (photo: AvatarUpload) => {
+    await send('PUT', g('/avatar'), photo)
   },
   removeGroupAvatar: async () => {
     await send('DELETE', g('/avatar'))
@@ -201,8 +201,8 @@ export const api = {
   billShoppingList: (id: string, input: ShoppingBillInput) => json<ShoppingBillResult>('POST', g(`/shopping/lists/${id}/bill`), input),
   applyShoppingTemplate: (key: string) => json<{ eventId: string }>('POST', g(`/shopping/templates/${key}`), {}),
   renameMember: (id: string, name: string) => json<Member>('PATCH', g(`/members/${id}`), { name }),
-  setAvatar: async (id: string, image: string) => {
-    await send('PUT', g(`/members/${id}/avatar`), { image })
+  setAvatar: async (id: string, photo: AvatarUpload) => {
+    await send('PUT', g(`/members/${id}/avatar`), photo)
   },
   removeAvatar: async (id: string) => {
     await send('DELETE', g(`/members/${id}/avatar`))
