@@ -86,7 +86,7 @@ export function Listas() {
     return (
       <div className="card space-y-3 p-6 text-center">
         <p className="text-muted">Não foi possível carregar as listas.</p>
-        <button type="button" className="btn-soft" onClick={() => void reload()}>
+        <button type="button" className="btn-soft min-h-10 px-4" onClick={() => void reload()}>
           Tentar de novo
         </button>
       </div>

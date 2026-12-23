@@ -72,7 +72,7 @@ export function GruposHome() {
             <button type="button" className="btn-primary w-full px-3" onClick={() => openGlobalSheet('/novo')}>
               <Plus size={18} /> Criar grupo
             </button>
-            <button type="button" className="btn-soft min-h-12! w-full px-3" onClick={() => setPasting((value) => !value)}>
+            <button type="button" className="btn-soft w-full px-3" onClick={() => setPasting((value) => !value)}>
               <Link2 size={18} /> Usar convite
             </button>
           </div>
@@ -128,7 +128,7 @@ export function GruposHome() {
           <button type="button" className="btn-primary w-full px-3" onClick={() => openGlobalSheet('/novo')}>
             <Plus size={18} /> Criar grupo
           </button>
-          <button type="button" className="btn-soft min-h-12! w-full px-3" onClick={() => setPasting((value) => !value)}>
+          <button type="button" className="btn-soft w-full px-3" onClick={() => setPasting((value) => !value)}>
             <Link2 size={18} /> Usar convite
           </button>
         </div>
