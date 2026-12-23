@@ -21,7 +21,8 @@ import {
   touchPresence,
 } from './db'
 import { buildEntry, normalizeInput, referencedIds } from './entries'
-import { HttpError } from './errors'
+import type { NormalizedInput } from './entries'
+import { HttpError, alreadyRemoved } from './errors'
 import { canEditEntry, canEditMember } from './permissions'
 import { avatarSchema, entrySchema, memberSchema, prioritySchema, receiptSchema } from './schemas'
 import { ctxOf, viewerOf } from './session'
@@ -127,16 +128,42 @@ dataRoutes.post('/presence', async (c) => {
   return c.json({ online })
 })
 
+async function overwriteOwnEntry(c: Context<AppEnv>, input: NormalizedInput, id: string): Promise<Entry | null> {
+  const saved = await findEntryOwnership(c.env.DB, gid(c), id)
+  if (!saved || saved.created_by_user !== viewerOf(c).userId) return null
+  const entry = buildEntry(input, id, saved.created_at, new Date().toISOString())
+  await replaceEntry(c.env.DB, gid(c), entry)
+  return entry
+}
+
 dataRoutes.post('/entries', json(entrySchema), async (c) => {
-  const input = normalizeInput(c.req.valid('json'))
-  const [total, found] = await Promise.all([countEntries(c.env.DB, gid(c)), existingMemberIds(c.env.DB, gid(c), referencedIds(input))])
+  const body = c.req.valid('json')
+  const input = normalizeInput(body)
+  const db = c.env.DB
+  const [total, found, saved] = await Promise.all([
+    countEntries(db, gid(c)),
+    existingMemberIds(db, gid(c), referencedIds(input)),
+    body.id ? findEntryOwnership(db, gid(c), body.id) : null,
+  ])
+  assertMembersExist(input, found)
+  if (body.id && saved) {
+    const entry = await overwriteOwnEntry(c, input, body.id)
+    if (!entry) throw alreadyRemoved()
+    return c.json({ ...entry, canEdit: true })
+  }
   if (total >= LIMITS.maxEntries) {
     throw new HttpError(422, 'too_many_entries', `O grupo aceita até ${LIMITS.maxEntries} lançamentos`)
   }
-  assertMembersExist(input, found)
   const now = new Date().toISOString()
-  const entry: Entry = buildEntry(input, crypto.randomUUID(), now, now)
-  await insertEntry(c.env.DB, gid(c), entry, viewerOf(c).userId)
+  const entry: Entry = buildEntry(input, body.id ?? crypto.randomUUID(), now, now)
+  try {
+    await insertEntry(db, gid(c), entry, viewerOf(c).userId)
+  } catch (error) {
+    if (!body.id || !isUniqueViolation(error)) throw error
+    const replayed = await overwriteOwnEntry(c, input, body.id)
+    if (!replayed) throw alreadyRemoved()
+    return c.json({ ...replayed, canEdit: true })
+  }
   return c.json({ ...entry, canEdit: true }, 201)
 })
 

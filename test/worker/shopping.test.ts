@@ -560,3 +560,90 @@ describe('billing a list into expenses', () => {
     expect((await post(`/shopping/lists/${list.id}/bill`, { memberIds: [ana.id], date: '2026-12-31' }, ana.cookie)).status).toBe(409)
   })
 })
+
+describe('resending the same purchase', () => {
+  it('keeps a single purchase, with the latest content', async () => {
+    const { ana, bia } = await setup()
+    const list = await newList(ana.cookie)
+    const item = await newItem(ana.cookie, list.id)
+    const other = await newItem(ana.cookie, list.id, { name: 'Feijão' })
+    const id = crypto.randomUUID()
+    const path = `/shopping/items/${item.id}/purchases`
+    expect((await post(path, { id, quantity: 2000, total: null }, ana.cookie)).status).toBe(201)
+    const again = await post(path, { id, quantity: 2000, total: 1500 }, ana.cookie)
+    expect(again.status).toBe(200)
+    expect(await again.json()).toMatchObject({ id, itemId: item.id, total: 1500, canEdit: true })
+    expect((await state()).purchases).toHaveLength(1)
+    expect(await errorCode(await post(path, { id, quantity: 1, total: 1 }, bia.cookie))).toBe('already_removed')
+    expect(await errorCode(await post(`/shopping/items/${other.id}/purchases`, { id, quantity: 1, total: 1 }, ana.cookie))).toBe('already_removed')
+    const together = crypto.randomUUID()
+    const results = await Promise.all([1, 2, 3].map(() => post(path, { id: together, quantity: 1, total: 1 }, ana.cookie)))
+    expect(results.every((res) => res.ok)).toBe(true)
+    expect((await state()).purchases).toHaveLength(2)
+    expect((await del(`/shopping/purchases/${id}`, ana.cookie)).status).toBe(204)
+    expect(await errorCode(await post(path, { id, quantity: 2000, total: null }, ana.cookie))).toBe('already_removed')
+  })
+
+  it('refuses to change a purchase that already became an expense', async () => {
+    const { ana } = await setup()
+    const list = await newList(ana.cookie)
+    const item = await newItem(ana.cookie, list.id)
+    const id = crypto.randomUUID()
+    const body = { id, quantity: 2000, total: 1500 }
+    await post(`/shopping/items/${item.id}/purchases`, body, ana.cookie)
+    await post(`/shopping/lists/${list.id}/bill`, { memberIds: [ana.id], date: '2026-12-31' }, ana.cookie)
+    expect(await errorCode(await post(`/shopping/items/${item.id}/purchases`, { ...body, total: 9 }, ana.cookie))).toBe('purchase_changed')
+    expect((await state(ana.cookie)).purchases).toMatchObject([{ id, total: 1500, billed: true }])
+  })
+})
+
+describe('archived events are read only', () => {
+  async function archivedEvent() {
+    const people = await setup()
+    const { ana, owner } = people
+    const event = (await (await post('/shopping/events', { name: 'Viagem' }, ana.cookie)).json()) as ShoppingEvent
+    const list = await newList(ana.cookie, { eventId: event.id })
+    const item = await newItem(ana.cookie, list.id)
+    const purchase = (await (await post(`/shopping/items/${item.id}/purchases`, { quantity: 1000, total: 900 }, ana.cookie)).json()) as ShoppingPurchase
+    const loose = await newList(ana.cookie, { name: 'Solta' })
+    const looseItem = await newItem(ana.cookie, loose.id)
+    expect((await post(`/shopping/events/${event.id}/archive`, {}, owner.cookie)).status).toBe(204)
+    return { ...people, event, list, item, purchase, loose, looseItem }
+  }
+
+  it('blocks items, assignees, purchases and billing', async () => {
+    const { ana, event, list, item, purchase, loose, looseItem } = await archivedEvent()
+    const blocked = [
+      post(`/shopping/lists/${list.id}/items`, itemBody(), ana.cookie),
+      patch(`/shopping/items/${item.id}`, { name: 'Outro' }, ana.cookie),
+      del(`/shopping/items/${item.id}`, ana.cookie),
+      put(`/shopping/items/${item.id}/assignees/me`, ana.cookie),
+      del(`/shopping/items/${item.id}/assignees/me`, ana.cookie),
+      post(`/shopping/items/${item.id}/purchases`, { quantity: 1, total: 1 }, ana.cookie),
+      patch(`/shopping/purchases/${purchase.id}`, { total: 1 }, ana.cookie),
+      del(`/shopping/purchases/${purchase.id}`, ana.cookie),
+      post(`/shopping/lists/${list.id}/bill`, { memberIds: [ana.id], date: '2026-12-31' }, ana.cookie),
+      patch(`/shopping/items/${looseItem.id}`, { listId: list.id }, ana.cookie),
+      post('/shopping/lists', { name: 'Nova', eventId: event.id }, ana.cookie),
+      patch(`/shopping/lists/${loose.id}`, { eventId: event.id }, ana.cookie),
+    ]
+    for (const res of await Promise.all(blocked)) {
+      expect(res.status).toBe(409)
+      expect(await errorCode(res)).toBe('archived')
+    }
+    expect((await state()).purchases).toMatchObject([{ id: purchase.id, total: 900 }])
+  })
+
+  it('still lets a list leave the event, be copied and be used again', async () => {
+    const { ana, owner, event, list, item } = await archivedEvent()
+    const copy = (await (await post(`/shopping/lists/${list.id}/duplicate`, {}, ana.cookie)).json()) as ShoppingList
+    expect(copy.eventId).toBeNull()
+    expect((await patch(`/shopping/lists/${list.id}`, { name: 'Renomeada', eventId: event.id }, ana.cookie)).status).toBe(200)
+    expect((await patch(`/shopping/lists/${list.id}`, { eventId: null }, ana.cookie)).status).toBe(200)
+    expect((await patch(`/shopping/items/${item.id}`, { name: 'Outro' }, ana.cookie)).status).toBe(200)
+    expect((await patch(`/shopping/lists/${list.id}`, { eventId: event.id }, ana.cookie)).status).toBe(409)
+    expect((await post(`/shopping/events/${event.id}/unarchive`, {}, owner.cookie)).status).toBe(204)
+    expect((await patch(`/shopping/lists/${list.id}`, { eventId: event.id }, ana.cookie)).status).toBe(200)
+    expect((await patch(`/shopping/items/${item.id}`, { name: 'De volta' }, ana.cookie)).status).toBe(200)
+  })
+})

@@ -5,7 +5,7 @@ import type { ShoppingBillResult, ShoppingPurchase } from '../shared/contract'
 import { findTemplate } from '../shared/shoppingTemplates'
 import { countEntries, existingMemberIds, isUniqueViolation } from './db'
 import { buildEntry, normalizeInput } from './entries'
-import { HttpError } from './errors'
+import { HttpError, alreadyRemoved } from './errors'
 import {
   applyTemplate,
   billPurchases,
@@ -17,12 +17,12 @@ import {
   deleteList,
   deletePurchase,
   duplicateList,
-  eventBelongsTo,
   findEvent,
   findItem,
   findList,
   findPurchase,
   findPurchaseView,
+  findWritableList,
   insertEvent,
   insertItem,
   insertList,
@@ -46,8 +46,8 @@ import {
   shoppingItemSchema,
   shoppingListPatchSchema,
   shoppingListSchema,
+  shoppingPurchaseCreateSchema,
   shoppingPurchasePatchSchema,
-  shoppingPurchaseSchema,
 } from './schemas'
 import { authOf, ctxOf, viewerOf } from './session'
 import type { AppEnv } from './session'
@@ -78,8 +78,8 @@ function tooMany(what: string, limit: number): HttpError {
   return new HttpError(422, `too_many_${what}`, `O limite é de ${limit} por ${what === 'items' ? 'lista' : what === 'purchases' ? 'item' : 'grupo'}`)
 }
 
-function archived(): HttpError {
-  return new HttpError(409, 'archived', 'Este item está arquivado e só pode ser lido')
+function archived(message = 'Este item está arquivado e só pode ser lido'): HttpError {
+  return new HttpError(409, 'archived', message)
 }
 
 function changedMeanwhile(): HttpError {
@@ -167,7 +167,10 @@ shoppingRoutes.delete('/events/:id', async (c) => {
 })
 
 async function assertEventInGroup(c: Ctx, eventId: string | null | undefined): Promise<void> {
-  if (eventId && !(await eventBelongsTo(c.env.DB, gid(c), eventId))) throw new HttpError(422, 'invalid_event', 'O evento informado não pertence a este grupo')
+  if (!eventId) return
+  const event = await findEvent(c.env.DB, gid(c), eventId)
+  if (!event) throw new HttpError(422, 'invalid_event', 'O evento informado não pertence a este grupo')
+  if (event.archived) throw archived('Este evento está arquivado e não aceita listas')
 }
 
 shoppingRoutes.post('/lists', json(shoppingListSchema), async (c) => {
@@ -186,7 +189,7 @@ shoppingRoutes.patch('/lists/:id', json(shoppingListPatchSchema), async (c) => {
   if (!list) throw notFound('Lista')
   if (list.archived) throw archived()
   const input = c.req.valid('json')
-  await assertEventInGroup(c, input.eventId)
+  if (input.eventId !== list.eventId) await assertEventInGroup(c, input.eventId)
   const sets: Writable = {}
   if (input.name !== undefined) sets.name = cleanName(input.name)
   if (input.description !== undefined) sets.description = text(input.description, LIMITS.shoppingTextMax)
@@ -234,9 +237,10 @@ shoppingRoutes.post('/lists/:id/duplicate', json(shoppingDuplicateSchema), async
 
 shoppingRoutes.post('/lists/:id/items', json(shoppingItemSchema), async (c) => {
   const db = c.env.DB
-  const list = await findList(db, gid(c), c.req.param('id'))
-  if (!list) throw notFound('Lista')
-  if (list.archived) throw archived()
+  const target = await findWritableList(db, gid(c), c.req.param('id'))
+  if (!target) throw notFound('Lista')
+  if (target.readOnly) throw archived()
+  const list = target.list
   const input = c.req.valid('json')
   const values = {
     name: itemName(input.name),
@@ -257,7 +261,7 @@ shoppingRoutes.patch('/items/:id', json(shoppingItemPatchSchema), async (c) => {
   const id = c.req.param('id')
   const found = await findItem(db, gid(c), id)
   if (!found) throw notFound('Item')
-  if (found.listArchived) throw archived()
+  if (found.readOnly) throw archived()
   const input = c.req.valid('json')
   const sets: Writable = {}
   if (input.name !== undefined) sets.name = itemName(input.name)
@@ -268,12 +272,12 @@ shoppingRoutes.patch('/items/:id', json(shoppingItemPatchSchema), async (c) => {
   if (input.optional !== undefined) sets.optional = input.optional ? 1 : 0
   if (input.state !== undefined) sets.state = input.state
   if (input.listId !== undefined && input.listId !== found.item.listId) {
-    const target = await findList(db, gid(c), input.listId)
+    const target = await findWritableList(db, gid(c), input.listId)
     if (!target) throw notFound('Lista')
-    if (target.archived) throw archived()
-    if ((await countListItems(db, target.id)) >= LIMITS.shoppingItemsPerList) throw tooMany('items', LIMITS.shoppingItemsPerList)
-    sets.list_id = target.id
-    sets.sort_order = await nextSortOrder(db, target.id)
+    if (target.readOnly) throw archived()
+    if ((await countListItems(db, target.list.id)) >= LIMITS.shoppingItemsPerList) throw tooMany('items', LIMITS.shoppingItemsPerList)
+    sets.list_id = target.list.id
+    sets.sort_order = await nextSortOrder(db, target.list.id)
   }
   sets.updated_at = now()
   await updateRow(db, 'shopping_items', gid(c), id, sets)
@@ -283,7 +287,7 @@ shoppingRoutes.patch('/items/:id', json(shoppingItemPatchSchema), async (c) => {
 shoppingRoutes.delete('/items/:id', async (c) => {
   const found = await findItem(c.env.DB, gid(c), c.req.param('id'))
   if (!found) throw notFound('Item')
-  if (found.listArchived) throw archived()
+  if (found.readOnly) throw archived()
   await deleteItem(c.env.DB, gid(c), c.req.param('id'), now())
   return c.body(null, 204)
 })
@@ -298,7 +302,7 @@ shoppingRoutes.put('/items/:id/assignees/me', async (c) => {
   const memberId = memberOf(c)
   const found = await findItem(c.env.DB, gid(c), c.req.param('id'))
   if (!found) throw notFound('Item')
-  if (found.listArchived) throw archived()
+  if (found.readOnly) throw archived()
   await setAssignee(c.env.DB, found.item.id, memberId, now())
   return c.body(null, 204)
 })
@@ -307,7 +311,7 @@ shoppingRoutes.delete('/items/:id/assignees/me', async (c) => {
   const memberId = memberOf(c)
   const found = await findItem(c.env.DB, gid(c), c.req.param('id'))
   if (!found) throw notFound('Item')
-  if (found.listArchived) throw archived()
+  if (found.readOnly) throw archived()
   await clearAssignee(c.env.DB, found.item.id, memberId)
   return c.body(null, 204)
 })
@@ -323,21 +327,40 @@ function assertPurchaseMember(memberId: string | null, found: Set<string>): stri
   return memberId
 }
 
-shoppingRoutes.post('/items/:id/purchases', json(shoppingPurchaseSchema), async (c) => {
+async function overwriteOwnPurchase(c: Ctx, itemId: string, id: string, values: { memberId: string; quantity: number | null; total: number | null }): Promise<ShoppingPurchase | null> {
+  const { viewer, isOwner } = ctxOf(c)
+  const saved = await findPurchase(c.env.DB, gid(c), id, viewer, isOwner)
+  if (!saved || saved.itemId !== itemId || saved.createdByUser !== viewer.userId) throw alreadyRemoved()
+  const sets: Writable = { quantity_milli: values.quantity, total_cents: values.total, member_id: values.memberId }
+  if (!(await updatePurchase(c.env.DB, gid(c), id, sets))) throw changedMeanwhile()
+  return findPurchaseView(c.env.DB, gid(c), id, viewer, isOwner)
+}
+
+shoppingRoutes.post('/items/:id/purchases', json(shoppingPurchaseCreateSchema), async (c) => {
   const db = c.env.DB
   const { viewer, isOwner } = ctxOf(c)
   const input = c.req.valid('json')
   const requested = input.memberId ?? viewer.memberId
-  const [found, members] = await Promise.all([findItem(db, gid(c), c.req.param('id')), existingMemberIds(db, gid(c), requested ? [requested] : [])])
+  const [found, members, saved] = await Promise.all([
+    findItem(db, gid(c), c.req.param('id')),
+    existingMemberIds(db, gid(c), requested ? [requested] : []),
+    input.id ? findPurchase(db, gid(c), input.id, viewer, isOwner) : null,
+  ])
   if (!found) throw notFound('Item')
-  if (found.listArchived) throw archived()
+  if (found.readOnly) throw archived()
   if (found.item.state !== 'active') throw new HttpError(409, 'item_not_active', 'Este item está marcado como já temos ou cancelado')
   const memberId = assertPurchaseMember(requested, members)
   const createdAt = now()
   const userId = authOf(c).userId
-  const id = crypto.randomUUID()
+  const id = input.id ?? crypto.randomUUID()
   const values = { memberId, quantity: input.quantity, total: input.total }
-  if (!(await insertPurchase(db, gid(c), found.item.id, id, values, userId, createdAt))) throw tooMany('purchases', LIMITS.shoppingPurchasesPerItem)
+  if (saved) return c.json(await overwriteOwnPurchase(c, found.item.id, id, values))
+  try {
+    if (!(await insertPurchase(db, gid(c), found.item.id, id, values, userId, createdAt))) throw tooMany('purchases', LIMITS.shoppingPurchasesPerItem)
+  } catch (error) {
+    if (!input.id || !isUniqueViolation(error)) throw error
+    return c.json(await overwriteOwnPurchase(c, found.item.id, id, values))
+  }
   const created: ShoppingPurchase = {
     id,
     itemId: found.item.id,
@@ -353,7 +376,7 @@ async function loadEditablePurchase(c: Ctx) {
   const { viewer, isOwner } = ctxOf(c)
   const found = await findPurchase(c.env.DB, gid(c), c.req.param('id') ?? '', viewer, isOwner)
   if (!found) throw notFound('Compra')
-  if (found.listArchived) throw archived()
+  if (found.readOnly) throw archived()
   if (found.billed) throw new HttpError(409, 'purchase_billed', 'Esta compra já foi lançada no Racha. Edite ou exclua a despesa lá.')
   if (!canEditPurchase({ created_by_user: found.createdByUser, member_id: found.purchase.memberId }, viewer, isOwner)) {
     throw new HttpError(403, 'forbidden', 'Você não tem permissão para fazer isso')
@@ -381,9 +404,10 @@ shoppingRoutes.delete('/purchases/:id', async (c) => {
 
 shoppingRoutes.post('/lists/:id/bill', json(shoppingBillSchema), async (c) => {
   const db = c.env.DB
-  const list = await findList(db, gid(c), c.req.param('id'))
-  if (!list) throw notFound('Lista')
-  if (list.archived) throw archived()
+  const target = await findWritableList(db, gid(c), c.req.param('id'))
+  if (!target) throw notFound('Lista')
+  if (target.readOnly) throw archived()
+  const list = target.list
   const input = c.req.valid('json')
   const participants = [...new Set(input.memberIds)]
   const [found, groups, total] = await Promise.all([existingMemberIds(db, gid(c), participants), listBillable(db, gid(c), list.id), countEntries(db, gid(c))])
