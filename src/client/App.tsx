@@ -51,14 +51,14 @@ function Main({ groupId, inner }: { groupId: string; inner: string }) {
   const lastTab = useRef('/')
   const lastListas = useRef<ListasRoute>({ view: { screen: 'home' }, sheet: null, parent: '/listas' })
 
-  if (isTab(inner)) lastTab.current = inner
+  if (isTab(inner) || inner === '/painel' || inner === '/atividade') lastTab.current = inner
   const listas = parseListas(inner)
   if (listas) {
     lastTab.current = '/listas'
     lastListas.current = { ...listas, sheet: null }
     rememberListas(groupId, listas.parent)
   }
-  const activeTab = inner === '/painel' || inner === '/atividade' ? inner : lastTab.current
+  const activeTab = lastTab.current
   const route = useRoute()
   const fallback = groupPath(groupId, listas ? listas.parent : activeTab === '/listas' ? lastListas.current.parent : activeTab)
 
