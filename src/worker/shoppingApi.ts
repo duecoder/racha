@@ -1,13 +1,14 @@
 import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { LIMITS } from '../shared/contract'
-import type { ShoppingBillResult } from '../shared/contract'
+import type { ShoppingBillResult, ShoppingPurchase } from '../shared/contract'
 import { findTemplate } from '../shared/shoppingTemplates'
-import { countEntries, existingMemberIds, insertEntry, isUniqueViolation } from './db'
+import { countEntries, existingMemberIds, isUniqueViolation } from './db'
 import { buildEntry, normalizeInput } from './entries'
 import { HttpError } from './errors'
 import {
   applyTemplate,
+  billPurchases,
   unarchiveEvent,
   clearAssignee,
   countListItems,
@@ -28,7 +29,6 @@ import {
   insertPurchase,
   listBillable,
   loadShoppingState,
-  markBilled,
   nextSortOrder,
   setArchived,
   setAssignee,
@@ -80,6 +80,10 @@ function tooMany(what: string, limit: number): HttpError {
 
 function archived(): HttpError {
   return new HttpError(409, 'archived', 'Este item está arquivado e só pode ser lido')
+}
+
+function changedMeanwhile(): HttpError {
+  return new HttpError(409, 'purchase_changed', 'As compras mudaram enquanto você salvava. Confira e tente de novo.')
 }
 
 function text(raw: string | null | undefined, max: number): string | null {
@@ -186,7 +190,10 @@ shoppingRoutes.patch('/lists/:id', json(shoppingListPatchSchema), async (c) => {
   const sets: Writable = {}
   if (input.name !== undefined) sets.name = cleanName(input.name)
   if (input.description !== undefined) sets.description = text(input.description, LIMITS.shoppingTextMax)
-  if (input.eventId !== undefined) sets.event_id = input.eventId
+  if (input.eventId !== undefined && input.eventId !== list.eventId) {
+    sets.event_id = input.eventId
+    sets.template_key = null
+  }
   if (input.dueDate !== undefined) sets.due_date = input.dueDate
   await updateRow(db, 'shopping_lists', gid(c), id, sets)
   return c.json(await findList(db, gid(c), id))
@@ -307,8 +314,11 @@ shoppingRoutes.delete('/items/:id/assignees/me', async (c) => {
 
 async function purchaseMember(c: Ctx, requested: string | undefined): Promise<string> {
   const memberId = requested ?? viewerOf(c).memberId
-  if (memberId === null || memberId === undefined) throw new HttpError(400, 'member_required', 'Informe quem comprou')
-  const found = await existingMemberIds(c.env.DB, gid(c), [memberId])
+  return assertPurchaseMember(memberId, await existingMemberIds(c.env.DB, gid(c), memberId ? [memberId] : []))
+}
+
+function assertPurchaseMember(memberId: string | null, found: Set<string>): string {
+  if (memberId === null) throw new HttpError(400, 'member_required', 'Informe quem comprou')
   if (!found.has(memberId)) throw new HttpError(400, 'unknown_member', 'Alguma pessoa informada não existe')
   return memberId
 }
@@ -316,16 +326,27 @@ async function purchaseMember(c: Ctx, requested: string | undefined): Promise<st
 shoppingRoutes.post('/items/:id/purchases', json(shoppingPurchaseSchema), async (c) => {
   const db = c.env.DB
   const { viewer, isOwner } = ctxOf(c)
-  const found = await findItem(db, gid(c), c.req.param('id'))
+  const input = c.req.valid('json')
+  const requested = input.memberId ?? viewer.memberId
+  const [found, members] = await Promise.all([findItem(db, gid(c), c.req.param('id')), existingMemberIds(db, gid(c), requested ? [requested] : [])])
   if (!found) throw notFound('Item')
   if (found.listArchived) throw archived()
   if (found.item.state !== 'active') throw new HttpError(409, 'item_not_active', 'Este item está marcado como já temos ou cancelado')
-  const input = c.req.valid('json')
-  const memberId = await purchaseMember(c, input.memberId)
+  const memberId = assertPurchaseMember(requested, members)
+  const createdAt = now()
+  const userId = authOf(c).userId
   const id = crypto.randomUUID()
   const values = { memberId, quantity: input.quantity, total: input.total }
-  if (!(await insertPurchase(db, gid(c), found.item.id, id, values, authOf(c).userId, now()))) throw tooMany('purchases', LIMITS.shoppingPurchasesPerItem)
-  return c.json(await findPurchaseView(db, gid(c), id, viewer, isOwner), 201)
+  if (!(await insertPurchase(db, gid(c), found.item.id, id, values, userId, createdAt))) throw tooMany('purchases', LIMITS.shoppingPurchasesPerItem)
+  const created: ShoppingPurchase = {
+    id,
+    itemId: found.item.id,
+    ...values,
+    createdAt,
+    billed: false,
+    canEdit: canEditPurchase({ created_by_user: userId, member_id: memberId }, viewer, isOwner),
+  }
+  return c.json(created, 201)
 })
 
 async function loadEditablePurchase(c: Ctx) {
@@ -348,13 +369,13 @@ shoppingRoutes.patch('/purchases/:id', json(shoppingPurchasePatchSchema), async 
   if (input.quantity !== undefined) sets.quantity_milli = input.quantity
   if (input.total !== undefined) sets.total_cents = input.total
   if (input.memberId !== undefined) sets.member_id = await purchaseMember(c, input.memberId)
-  await updatePurchase(c.env.DB, gid(c), found.purchase.id, sets)
+  if (!(await updatePurchase(c.env.DB, gid(c), found.purchase.id, sets))) throw changedMeanwhile()
   return c.json(await findPurchaseView(c.env.DB, gid(c), found.purchase.id, viewer, isOwner))
 })
 
 shoppingRoutes.delete('/purchases/:id', async (c) => {
   const found = await loadEditablePurchase(c)
-  await deletePurchase(c.env.DB, gid(c), found.purchase.id, now())
+  if (!(await deletePurchase(c.env.DB, gid(c), found.purchase.id, now()))) throw changedMeanwhile()
   return c.body(null, 204)
 })
 
@@ -365,29 +386,26 @@ shoppingRoutes.post('/lists/:id/bill', json(shoppingBillSchema), async (c) => {
   if (list.archived) throw archived()
   const input = c.req.valid('json')
   const participants = [...new Set(input.memberIds)]
-  const found = await existingMemberIds(db, gid(c), participants)
+  const [found, groups, total] = await Promise.all([existingMemberIds(db, gid(c), participants), listBillable(db, gid(c), list.id), countEntries(db, gid(c))])
   if (participants.some((memberId) => !found.has(memberId))) throw new HttpError(400, 'unknown_member', 'Alguma pessoa informada não existe')
-  const groups = await listBillable(db, gid(c), list.id)
   if (groups.length === 0) throw new HttpError(409, 'nothing_to_bill', 'Não há compras com preço para lançar')
-  if ((await countEntries(db, gid(c))) + groups.length > LIMITS.maxEntries) {
+  if (total + groups.length > LIMITS.maxEntries) {
     throw new HttpError(422, 'too_many_entries', `O grupo aceita até ${LIMITS.maxEntries} lançamentos`)
   }
-  let amount = 0
-  for (const group of groups) {
+  const stamp = now()
+  const bills = groups.map((billable) => {
     const normalized = normalizeInput({
       kind: 'expense',
       description: `Compras: ${list.name}`.slice(0, LIMITS.descriptionMax),
-      amount: group.total,
-      paidBy: group.memberId,
+      amount: billable.total,
+      paidBy: billable.memberId,
       date: input.date,
       split: { mode: 'equal', memberIds: participants },
     })
-    const stamp = now()
-    const entry = buildEntry(normalized, crypto.randomUUID(), stamp, stamp)
-    await insertEntry(db, gid(c), entry, authOf(c).userId)
-    await markBilled(db, gid(c), group.purchaseIds, entry.id)
-    amount += group.total
-  }
+    return { entry: buildEntry(normalized, crypto.randomUUID(), stamp, stamp), billable }
+  })
+  if (!(await billPurchases(db, gid(c), bills, authOf(c).userId))) throw changedMeanwhile()
+  const amount = groups.reduce((sum, group) => sum + group.total, 0)
   const result: ShoppingBillResult = { entries: groups.length, amount }
   return c.json(result, 201)
 })

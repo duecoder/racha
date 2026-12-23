@@ -195,14 +195,18 @@ function entryValues(entry: Entry) {
     : [null, entry.amount, null, entry.from, entry.to, null, entry.date, null, null, null]
 }
 
-export async function insertEntry(db: D1Database, groupId: string, entry: Entry, createdBy: string | null = null): Promise<void> {
+export function entryStatements(db: D1Database, groupId: string, entry: Entry, createdBy: string | null): D1PreparedStatement[] {
   const insert = db
     .prepare(
       `INSERT INTO entries (id, kind, description, amount, paid_by, from_id, to_id, split_mode, date, service_fee, discount, category, created_at, updated_at, created_by_user, group_id)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(entry.id, entry.kind, ...entryValues(entry), entry.createdAt, entry.updatedAt, createdBy, groupId)
-  await db.batch([insert, ...shareStatements(db, entry), ...itemStatements(db, entry)])
+  return [insert, ...shareStatements(db, entry), ...itemStatements(db, entry)]
+}
+
+export async function insertEntry(db: D1Database, groupId: string, entry: Entry, createdBy: string | null = null): Promise<void> {
+  await db.batch(entryStatements(db, groupId, entry, createdBy))
 }
 
 export async function replaceEntry(db: D1Database, groupId: string, entry: Entry): Promise<void> {

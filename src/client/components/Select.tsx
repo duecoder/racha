@@ -11,9 +11,10 @@ type Props = {
   options: SelectOption[]
   onChange: (value: string) => void
   label: string
+  disabled?: boolean
 }
 
-export function Select({ id, value, options, onChange, label }: Props) {
+export function Select({ id, value, options, onChange, label, disabled = false }: Props) {
   const triggerRef = useRef<HTMLButtonElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
@@ -80,9 +81,10 @@ export function Select({ id, value, options, onChange, label }: Props) {
     <>
       <button
         ref={triggerRef}
+        disabled={disabled}
         id={id}
         type="button"
-        className="field flex items-center justify-between gap-2 text-left"
+        className="field flex items-center justify-between gap-2 text-left disabled:cursor-not-allowed disabled:opacity-50"
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={`${label}: ${selected?.label ?? ''}`}

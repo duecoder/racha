@@ -3,6 +3,7 @@
   "name": "racha",
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-12-04",
+  "placement": { "region": "aws:us-east-1" },
   "assets": {
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]

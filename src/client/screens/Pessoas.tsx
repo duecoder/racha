@@ -1,4 +1,4 @@
-import { Check, ChevronRight, UserPlus, X } from 'lucide-react'
+import { Check, ChevronRight, LoaderCircle, UserPlus, X } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useInvite } from '../actions'
@@ -59,7 +59,15 @@ export function RenameRow({ id, name, onDone }: { id: string; name: string; onDo
 export function Pessoas() {
   const { state, mutate, meId, online } = useApp()
   const [choosing, setChoosing] = useState<string | null>(null)
+  const [saving, setSaving] = useState<string | null>(null)
   const invite = useInvite()
+
+  const prioritize = async (memberId: string, receiverId: string | null) => {
+    setChoosing(null)
+    setSaving(memberId)
+    await mutate(() => api.setPriority(memberId, receiverId))
+    setSaving(null)
+  }
 
   if (!state) return <ListSkeleton />
 
@@ -114,11 +122,14 @@ export function Pessoas() {
                 <div className="px-5 pb-3 pl-[78px] lg:pl-[82px]">
                   <button
                     type="button"
-                    className="block max-w-full truncate text-xs font-semibold text-brand-text"
+                    className="flex max-w-full items-center gap-1.5 text-xs font-semibold text-brand-text"
+                    aria-busy={saving === member.id}
+                    disabled={saving !== null}
                     onClick={() => setChoosing(choosing === member.id ? null : member.id)}
                     aria-expanded={choosing === member.id}
                   >
-                    {priorityName ? `Paga primeiro a ${priorityName}` : 'Definir recebedor prioritário'}
+                    {saving === member.id ? <LoaderCircle size={14} className="shrink-0 animate-spin" aria-hidden="true" /> : null}
+                    <span className="truncate">{saving === member.id ? 'Salvando...' : priorityName ? `Paga primeiro a ${priorityName}` : 'Definir recebedor prioritário'}</span>
                   </button>
                   {choosing === member.id ? (
                     <div className="pt-2">
@@ -133,10 +144,7 @@ export function Pessoas() {
                           { value: '', label: 'Ninguém (automático)' },
                           ...state.members.filter((item) => item.id !== member.id).map((item) => ({ value: item.id, label: item.name })),
                         ]}
-                        onChange={(value) => {
-                          setChoosing(null)
-                          void mutate(() => api.setPriority(member.id, value === '' ? null : value))
-                        }}
+                        onChange={(value) => void prioritize(member.id, value === '' ? null : value)}
                       />
                       <p className="mt-1.5 text-xs text-muted">Em "Como acertar", o maior valor que {member.name} paga vai para essa pessoa, quando ela tiver a receber.</p>
                     </div>

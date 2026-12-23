@@ -1,10 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Account, GroupState, GroupSummary, JoinInput, MeResponse } from '../shared/contract'
-import { ApiFailure, api, setApiGroup, setUnauthorizedHandler } from './api'
+import { ApiFailure, api, isStale, setApiGroup, setUnauthorizedHandler } from './api'
 import { navigate, setActiveGroup } from './router'
 import { clearShoppingCache } from './shoppingCache'
-import { clearLegacyStorage, writeLastGroup } from './storage'
+import { clearLegacyStorage, readLastGroup, writeLastGroup } from './storage'
 import { useToast } from './toast'
 
 const PRESENCE_INTERVAL_MS = 45_000
@@ -89,13 +89,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   )
 
   const enter = useCallback(
-    async (me: MeResponse) => {
+    async (me: MeResponse, early?: Promise<GroupSummary[]>) => {
       setGoogleClientId(me.googleClientId)
       if (!me.user) {
         leave(null)
         return
       }
-      const list = await api.groups()
+      const list = await (early ?? api.groups())
       setAccount(me.user)
       setGroups(list)
       setNotice(null)
@@ -108,7 +108,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     clearLegacyStorage()
     updatePhase('boot')
     try {
-      await enter(await api.me())
+      const early = readLastGroup() ? api.groups() : undefined
+      early?.catch(() => undefined)
+      await enter(await api.me(), early)
     } catch (error) {
       if (error instanceof ApiFailure && error.status === 401) leave(null)
       else updatePhase('offline')
@@ -185,6 +187,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     else await refreshGroups()
   }, [loadState, refreshGroups])
 
+  const settle = useCallback(async () => {
+    const id = groupRef.current
+    if (phaseRef.current !== 'ready' || !id) return refresh()
+    void refreshGroups()
+    void extraRefresh.current?.()
+    await loadState(id)
+  }, [loadState, refresh, refreshGroups])
+
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === 'visible') void refresh()
@@ -254,9 +264,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [leave, toast])
 
   const reloadAccount = useCallback(async () => {
-    const me = await api.me()
+    const [me] = await Promise.all([api.me(), refresh()])
     if (me.user) setAccount(me.user)
-    await refresh()
   }, [refresh])
 
   const deleteAccount = useCallback(async () => {
@@ -268,7 +277,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     async <T,>(action: () => Promise<T>, retry?: () => void): Promise<T | undefined> => {
       try {
         const result = await action()
-        await refresh()
+        await settle()
         return result
       } catch (error) {
         if (error instanceof ApiFailure && error.status === 401) return undefined
@@ -279,10 +288,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
           actionLabel: network && retry ? 'Tentar de novo' : undefined,
           onAction: network ? retry : undefined,
         })
+        if (isStale(error)) void refresh()
         return undefined
       }
     },
-    [refresh, toast],
+    [refresh, settle, toast],
   )
 
   const value = useMemo<AppValue>(
