@@ -99,6 +99,16 @@ export function closeAdmin(): void {
   replaceRoute('/')
 }
 
+const listasPlaces = new Map<string, string>()
+
+export function rememberListas(groupId: string, inner: string): void {
+  listasPlaces.set(groupId, inner)
+}
+
+export function lastListasPlace(groupId: string): string {
+  return listasPlaces.get(groupId) ?? '/listas'
+}
+
 export type ListasView = { screen: 'home' } | { screen: 'evento'; id: string } | { screen: 'lista'; id: string }
 
 export type ListasSheet =
