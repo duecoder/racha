@@ -119,13 +119,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       >
         {open ? (
           <div className="pointer-events-auto flex w-full max-w-md flex-col gap-2">
-            <div className="flex items-center justify-between px-1 text-xs text-muted">
-              <span>{items.length} avisos</span>
+            <div className="toast flex items-center justify-between rounded-full border border-line bg-overlay py-0.5 pr-1.5 pl-4 text-sm text-white shadow-float">
+              <span className="font-semibold">{items.length} avisos</span>
               <span className="flex gap-1">
-                <button type="button" className="min-h-11 rounded-lg px-3 font-semibold text-ink" onClick={clearAll}>
+                <button type="button" className="min-h-11 rounded-lg px-3 font-semibold text-white focus-visible:outline-2 focus-visible:outline-white" onClick={clearAll}>
                   Limpar
                 </button>
-                <button type="button" className="min-h-11 rounded-lg px-3 font-semibold text-ink" onClick={collapse}>
+                <button type="button" className="min-h-11 rounded-lg px-3 font-semibold text-white focus-visible:outline-2 focus-visible:outline-white" onClick={collapse}>
                   Recolher
                 </button>
               </span>
