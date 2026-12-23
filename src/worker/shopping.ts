@@ -1,10 +1,10 @@
 import type { D1Database } from '@cloudflare/workers-types'
 import { LIMITS } from '../shared/contract'
-import type { ShoppingEvent, ShoppingItem, ShoppingList, ShoppingPurchase, ShoppingState } from '../shared/contract'
+import type { Entry, ShoppingEvent, ShoppingItem, ShoppingList, ShoppingPurchase, ShoppingState } from '../shared/contract'
 import { categoryOf, unitOf } from '../shared/shopping'
 import type { ShoppingItemState } from '../shared/shopping'
 import type { ShoppingTemplate } from '../shared/shoppingTemplates'
-import { isUniqueViolation } from './db'
+import { entryStatements, isUniqueViolation } from './db'
 import { canEditPurchase } from './permissions'
 import type { Viewer } from './permissions'
 
@@ -183,20 +183,25 @@ export async function findList(db: D1Database, groupId: string, id: string): Pro
 }
 
 export async function findItem(db: D1Database, groupId: string, id: string): Promise<{ item: ShoppingItem; listArchived: boolean } | null> {
-  const row = await db
-    .prepare(
-      `SELECT i.id, i.list_id, i.name, i.category, i.quantity_milli, i.unit, i.notes, i.optional, i.state, i.sort_order, l.archived_at AS list_archived_at
-       FROM shopping_items i JOIN shopping_lists l ON l.id = i.list_id
-       WHERE i.id = ? AND i.group_id = ? AND i.deleted_at IS NULL AND l.deleted_at IS NULL`,
-    )
-    .bind(id, groupId)
-    .first<ItemRow & { list_archived_at: string | null }>()
+  const [found, assignees] = await db.batch([
+    db
+      .prepare(
+        `SELECT i.id, i.list_id, i.name, i.category, i.quantity_milli, i.unit, i.notes, i.optional, i.state, i.sort_order, l.archived_at AS list_archived_at
+         FROM shopping_items i JOIN shopping_lists l ON l.id = i.list_id
+         WHERE i.id = ? AND i.group_id = ? AND i.deleted_at IS NULL AND l.deleted_at IS NULL`,
+      )
+      .bind(id, groupId),
+    db.prepare('SELECT member_id FROM shopping_item_assignees WHERE item_id = ? ORDER BY assigned_at, rowid').bind(id),
+  ])
+  const row = (found?.results as (ItemRow & { list_archived_at: string | null })[] | undefined)?.[0]
   if (!row) return null
-  const { results } = await db.prepare('SELECT member_id FROM shopping_item_assignees WHERE item_id = ? ORDER BY assigned_at, rowid').bind(id).all<{ member_id: string }>()
-  return { item: itemOf(row, results.map((entry) => entry.member_id)), listArchived: row.list_archived_at !== null }
+  const memberIds = ((assignees?.results ?? []) as { member_id: string }[]).map((entry) => entry.member_id)
+  return { item: itemOf(row, memberIds), listArchived: row.list_archived_at !== null }
 }
 
-export type Billable = { memberId: string; total: number; purchaseIds: string[] }
+const UNBILLED = 'NOT EXISTS (SELECT 1 FROM entries e WHERE e.id = entry_id AND e.deleted_at IS NULL)'
+
+export type Billable = { memberId: string; total: number; purchases: { id: string; total: number }[] }
 
 export async function listBillable(db: D1Database, groupId: string, listId: string): Promise<Billable[]> {
   const { results } = await db
@@ -210,19 +215,43 @@ export async function listBillable(db: D1Database, groupId: string, listId: stri
     .all<{ id: string; member_id: string; total_cents: number }>()
   const byMember = new Map<string, Billable>()
   for (const row of results) {
-    const current = byMember.get(row.member_id) ?? { memberId: row.member_id, total: 0, purchaseIds: [] }
+    const current = byMember.get(row.member_id) ?? { memberId: row.member_id, total: 0, purchases: [] }
     current.total += row.total_cents
-    current.purchaseIds.push(row.id)
+    current.purchases.push({ id: row.id, total: row.total_cents })
     byMember.set(row.member_id, current)
   }
   return [...byMember.values()]
 }
 
-export async function markBilled(db: D1Database, groupId: string, purchaseIds: string[], entryId: string): Promise<void> {
-  await db
-    .prepare('UPDATE shopping_purchases SET entry_id = ?1 WHERE group_id = ?2 AND id IN (SELECT value FROM json_each(?3))')
-    .bind(entryId, groupId, JSON.stringify(purchaseIds))
-    .run()
+const STALE_PURCHASES = /malformed JSON/i
+
+export async function billPurchases(db: D1Database, groupId: string, bills: { entry: Entry; billable: Billable }[], userId: string): Promise<boolean> {
+  const expected = JSON.stringify(bills.flatMap(({ billable }) => billable.purchases.map((purchase) => ({ ...purchase, memberId: billable.memberId }))))
+  const abortWhenStale = db
+    .prepare(
+      `SELECT CASE WHEN (
+         SELECT COUNT(*) FROM json_each(?1) w
+         JOIN shopping_purchases p ON p.id = json_extract(w.value, '$.id')
+         JOIN shopping_items i ON i.id = p.item_id
+         WHERE p.group_id = ?2 AND p.deleted_at IS NULL AND i.deleted_at IS NULL
+           AND p.total_cents = json_extract(w.value, '$.total') AND p.member_id = json_extract(w.value, '$.memberId')
+           AND ${UNBILLED}
+       ) = json_array_length(?1) THEN 1 ELSE json('stale') END AS ok`,
+    )
+    .bind(expected, groupId)
+  const statements = bills.flatMap(({ entry, billable }) => [
+    ...entryStatements(db, groupId, entry, userId),
+    db
+      .prepare('UPDATE shopping_purchases SET entry_id = ?1 WHERE group_id = ?2 AND id IN (SELECT value FROM json_each(?3))')
+      .bind(entry.id, groupId, JSON.stringify(billable.purchases.map((purchase) => purchase.id))),
+  ])
+  try {
+    await db.batch([abortWhenStale, ...statements])
+    return true
+  } catch (error) {
+    if (error instanceof Error && STALE_PURCHASES.test(error.message)) return false
+    throw error
+  }
 }
 
 export type PurchaseLookup = { purchase: ShoppingPurchase; billed: boolean; createdByUser: string | null; itemId: string; listArchived: boolean }
@@ -318,22 +347,27 @@ export async function insertPurchase(
   return result.meta.changes > 0
 }
 
-export async function updatePurchase(db: D1Database, groupId: string, id: string, sets: Writable): Promise<void> {
+export async function updatePurchase(db: D1Database, groupId: string, id: string, sets: Writable): Promise<boolean> {
   const keys = Object.keys(sets)
-  if (keys.length === 0) return
+  if (keys.length === 0) return true
   const assignments = keys.map((key, index) => `${key} = ?${index + 1}`).join(', ')
-  await db
-    .prepare(`UPDATE shopping_purchases SET ${assignments} WHERE id = ?${keys.length + 1} AND group_id = ?${keys.length + 2}`)
+  const result = await db
+    .prepare(`UPDATE shopping_purchases SET ${assignments} WHERE id = ?${keys.length + 1} AND group_id = ?${keys.length + 2} AND deleted_at IS NULL AND ${UNBILLED}`)
     .bind(...keys.map((key) => sets[key] ?? null), id, groupId)
     .run()
+  return result.meta.changes > 0
 }
 
 export async function findPurchaseView(db: D1Database, groupId: string, id: string, viewer: Viewer, isOwner: boolean): Promise<ShoppingPurchase | null> {
   return (await findPurchase(db, groupId, id, viewer, isOwner))?.purchase ?? null
 }
 
-export async function deletePurchase(db: D1Database, groupId: string, id: string, nowIso: string): Promise<void> {
-  await db.prepare('UPDATE shopping_purchases SET deleted_at = ? WHERE id = ? AND group_id = ? AND deleted_at IS NULL').bind(nowIso, id, groupId).run()
+export async function deletePurchase(db: D1Database, groupId: string, id: string, nowIso: string): Promise<boolean> {
+  const result = await db
+    .prepare(`UPDATE shopping_purchases SET deleted_at = ? WHERE id = ? AND group_id = ? AND deleted_at IS NULL AND ${UNBILLED}`)
+    .bind(nowIso, id, groupId)
+    .run()
+  return result.meta.changes > 0
 }
 
 export async function deleteItem(db: D1Database, groupId: string, id: string, nowIso: string): Promise<void> {
@@ -367,6 +401,16 @@ export async function deleteEvent(db: D1Database, groupId: string, id: string, n
     db.prepare('UPDATE shopping_events SET deleted_at = ? WHERE id = ? AND group_id = ? AND deleted_at IS NULL').bind(nowIso, id, groupId),
     db.prepare('UPDATE shopping_lists SET event_id = NULL, template_key = NULL WHERE event_id = ? AND group_id = ?').bind(id, groupId),
   ])
+}
+
+export async function restoreEvent(db: D1Database, id: string): Promise<'ok' | 'missing' | 'template_in_use'> {
+  try {
+    const result = await db.prepare('UPDATE shopping_events SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL').bind(id).run()
+    return result.meta.changes > 0 ? 'ok' : 'missing'
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error
+    return 'template_in_use'
+  }
 }
 
 export async function setAssignee(db: D1Database, itemId: string, memberId: string, nowIso: string): Promise<void> {

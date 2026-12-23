@@ -11,7 +11,7 @@ import { countMembers, isUniqueViolation } from './db'
 import { HttpError } from './errors'
 import { claimMember, countUserGroups, createJoinedMember, deleteGroup, findGroup, findMembership, restoreGroup, setArchived, uniqueMemberName } from './groups'
 import { parseAdminEmails } from './permissions'
-import { deleteEvent, deleteList, moveList, setArchived as setShoppingArchived, unarchiveEvent } from './shopping'
+import { deleteEvent, deleteList, moveList, restoreEvent, setArchived as setShoppingArchived, unarchiveEvent } from './shopping'
 import { adminJoinSchema, shoppingMoveSchema } from './schemas'
 import { authOf } from './session'
 import type { AppEnv } from './session'
@@ -422,8 +422,9 @@ backoffice.delete('/shopping/events/:id', async (c) => {
 })
 
 backoffice.post('/shopping/events/:id/restore', async (c) => {
-  const result = await c.env.DB.prepare('UPDATE shopping_events SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL').bind(c.req.param('id')).run()
-  if (result.meta.changes === 0) throw new HttpError(404, 'not_found', 'Evento excluído não encontrado')
+  const restored = await restoreEvent(c.env.DB, c.req.param('id'))
+  if (restored === 'template_in_use') throw new HttpError(409, 'template_in_use', 'Já existe um evento ativo criado a partir deste modelo')
+  if (restored === 'missing') throw new HttpError(404, 'not_found', 'Evento excluído não encontrado')
   return c.body(null, 204)
 })
 

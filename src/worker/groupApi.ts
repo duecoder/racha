@@ -53,8 +53,8 @@ function assertManager(c: Parameters<typeof ctxOf>[0]): void {
 
 export const groupAccess = createMiddleware<AppEnv>(async (c, next) => {
   const auth = authOf(c)
-  const group = await findGroup(c.env.DB, c.req.param('gid') ?? '')
-  const membership = group ? await findMembership(c.env.DB, group.id, auth.userId) : null
+  const groupId = c.req.param('gid') ?? ''
+  const [group, membership] = await Promise.all([findGroup(c.env.DB, groupId), findMembership(c.env.DB, groupId, auth.userId)])
   if (!group || (!membership && !auth.isAdmin)) throw new HttpError(404, 'not_found', 'Grupo não encontrado')
   const archived = group.archived_at !== null
   c.set('ctx', {

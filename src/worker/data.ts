@@ -20,7 +20,6 @@ import {
   setPriorityReceiver,
   touchPresence,
 } from './db'
-import type { Env } from './env'
 import { buildEntry, normalizeInput, referencedIds } from './entries'
 import { HttpError } from './errors'
 import { canEditEntry, canEditMember } from './permissions'
@@ -32,10 +31,8 @@ import { cleanName, json } from './validate'
 
 export const dataRoutes = new Hono<AppEnv>()
 
-async function assertMembersExist(db: Env['DB'], groupId: string, input: EntryInput): Promise<void> {
-  const ids = referencedIds(input)
-  const found = await existingMemberIds(db, groupId, ids)
-  if (ids.some((id) => !found.has(id))) {
+function assertMembersExist(input: EntryInput, found: Set<string>): void {
+  if (referencedIds(input).some((id) => !found.has(id))) {
     throw new HttpError(400, 'unknown_member', 'Alguma pessoa informada não existe')
   }
 }
@@ -132,10 +129,11 @@ dataRoutes.post('/presence', async (c) => {
 
 dataRoutes.post('/entries', json(entrySchema), async (c) => {
   const input = normalizeInput(c.req.valid('json'))
-  if ((await countEntries(c.env.DB, gid(c))) >= LIMITS.maxEntries) {
+  const [total, found] = await Promise.all([countEntries(c.env.DB, gid(c)), existingMemberIds(c.env.DB, gid(c), referencedIds(input))])
+  if (total >= LIMITS.maxEntries) {
     throw new HttpError(422, 'too_many_entries', `O grupo aceita até ${LIMITS.maxEntries} lançamentos`)
   }
-  await assertMembersExist(c.env.DB, gid(c), input)
+  assertMembersExist(input, found)
   const now = new Date().toISOString()
   const entry: Entry = buildEntry(input, crypto.randomUUID(), now, now)
   await insertEntry(c.env.DB, gid(c), entry, viewerOf(c).userId)
@@ -145,8 +143,8 @@ dataRoutes.post('/entries', json(entrySchema), async (c) => {
 dataRoutes.put('/entries/:id', json(entrySchema), async (c) => {
   const id = c.req.param('id')
   const input = normalizeInput(c.req.valid('json'))
-  const owned = await loadEditableEntry(c, id)
-  await assertMembersExist(c.env.DB, gid(c), input)
+  const [owned, found] = await Promise.all([loadEditableEntry(c, id), existingMemberIds(c.env.DB, gid(c), referencedIds(input))])
+  assertMembersExist(input, found)
   const entry = buildEntry(input, id, owned.created_at, new Date().toISOString())
   await replaceEntry(c.env.DB, gid(c), entry)
   return c.json({ ...entry, canEdit: true })
