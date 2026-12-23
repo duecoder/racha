@@ -11,6 +11,10 @@ export class ApiFailure extends Error {
   }
 }
 
+export function isStale(error: unknown): boolean {
+  return error instanceof ApiFailure && (error.status === 404 || error.status === 409)
+}
+
 let currentGroup = ''
 
 export function setApiGroup(id: string | null): void {

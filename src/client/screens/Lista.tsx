@@ -1,8 +1,8 @@
-import { ChevronLeft, Plus, Receipt, Search, Settings, ShoppingBasket, UserX } from 'lucide-react'
+import { ChevronLeft, LoaderCircle, Plus, Receipt, Search, Settings, ShoppingBasket, UserX } from 'lucide-react'
 import { useState } from 'react'
 import type { ShoppingItem, ShoppingList, ShoppingPurchase } from '../../shared/contract'
 import { formatBRL } from '../../shared/money'
-import { filterItems, formatQuantityUnit, groupByCategory, itemRemaining, itemStatus, listStats, purchasesOf } from '../../shared/shopping'
+import { filterItems, formatQuantityUnit, groupByCategory, itemRemaining, itemStatus, listStats, purchasesOf, withItemState, withPurchase, withoutPurchase } from '../../shared/shopping'
 import type { ItemFilter, ShoppingStatus } from '../../shared/shopping'
 import { Avatar } from '../components/Avatar'
 import { Select } from '../components/Select'
@@ -34,17 +34,18 @@ function quantityText(item: ShoppingItem, status: ShoppingStatus, remaining: num
 
 function Row({ item, list, purchases, readOnly, market }: { item: ShoppingItem; list: ShoppingList; purchases: ShoppingPurchase[]; readOnly: boolean; market: boolean }) {
   const { state } = useApp()
-  const { mutate } = useShopping()
+  const { changeItem, savingItems } = useShopping()
   const toast = useToast()
   const own = purchasesOf(item, purchases)
   const status = itemStatus(item, own)
   const remaining = itemRemaining(item, own)
   const members = state?.members ?? []
   const assignees = item.assigneeIds.map((id) => members.find((member) => member.id === id)).filter((member) => member !== undefined)
+  const saving = savingItems.has(item.id)
   const done = status === 'purchased' || status === 'already_have' || status === 'cancelled'
   const open = () => openSheet(`/listas/l/${encodeURIComponent(list.id)}/item/${encodeURIComponent(item.id)}`)
   const buy = async (quantity: number | null) => {
-    const created = await mutate(() => api.createShoppingPurchase(item.id, { quantity, total: null }))
+    const created = await changeItem({ itemId: item.id, action: () => api.createShoppingPurchase(item.id, { quantity, total: null }), apply: withPurchase })
     if (created) {
       toast.show(`${item.name} marcado como comprado`, {
         actionLabel: 'Informar preço',
@@ -53,9 +54,9 @@ function Row({ item, list, purchases, readOnly, market }: { item: ShoppingItem; 
     }
   }
   const toggle = async () => {
-    if (readOnly) return
+    if (readOnly || saving) return
     if (status === 'already_have' || status === 'cancelled') {
-      await mutate(() => api.updateShoppingItem(item.id, { state: 'active' }))
+      await changeItem({ itemId: item.id, action: () => api.updateShoppingItem(item.id, { state: 'active' }), apply: (current) => withItemState(current, item.id, 'active') })
       return
     }
     if ((status === 'pending' || status === 'partial') && market) {
@@ -71,11 +72,20 @@ function Row({ item, list, purchases, readOnly, market }: { item: ShoppingItem; 
       toast.show('Só quem registrou a compra pode desfazer.', { tone: 'error' })
       return
     }
-    const removed = await mutate(() => api.deleteShoppingPurchase(mine.id).then(() => true))
+    const removed = await changeItem({
+      itemId: item.id,
+      action: () => api.deleteShoppingPurchase(mine.id).then(() => true),
+      apply: (current) => withoutPurchase(current, mine.id),
+    })
     if (removed) {
       toast.show(`Compra de ${item.name} desfeita`, {
         actionLabel: 'Desfazer',
-        onAction: () => void mutate(() => api.createShoppingPurchase(item.id, { quantity: mine.quantity, total: mine.total })),
+        onAction: () =>
+          void changeItem({
+            itemId: item.id,
+            action: () => api.createShoppingPurchase(item.id, { quantity: mine.quantity, total: mine.total }),
+            apply: withPurchase,
+          }),
       })
     }
   }
@@ -85,12 +95,13 @@ function Row({ item, list, purchases, readOnly, market }: { item: ShoppingItem; 
       <button
         type="button"
         className="inline-flex size-12 shrink-0 items-center justify-center rounded-full hover:bg-ink/6 disabled:cursor-not-allowed disabled:opacity-60"
-        aria-label={status === 'purchased' ? `Desfazer compra de ${item.name}` : status === 'already_have' || status === 'cancelled' ? `Reativar ${item.name}` : `Marcar ${item.name} como comprado`}
+        aria-label={saving ? `Salvando ${item.name}` : status === 'purchased' ? `Desfazer compra de ${item.name}` : status === 'already_have' || status === 'cancelled' ? `Reativar ${item.name}` : `Marcar ${item.name} como comprado`}
         aria-pressed={status === 'purchased'}
+        aria-busy={saving}
         disabled={readOnly}
         onClick={() => void toggle()}
       >
-        <StatusMark status={status} size={market ? 32 : 28} />
+        {saving ? <LoaderCircle size={market ? 32 : 28} className="animate-spin text-brand" aria-hidden="true" /> : <StatusMark status={status} size={market ? 32 : 28} />}
       </button>
       <button type="button" className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-control py-1.5 pl-1 text-left" onClick={open}>
         <span className="min-w-0 flex-1">
