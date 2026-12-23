@@ -126,11 +126,13 @@
 - Evento pertence a um grupo; grupo tem N eventos. Lista pertence a um grupo e, opcionalmente, a um evento do mesmo grupo.
 - Sem papéis novos: qualquer membro cria e edita eventos, listas, itens e registra compras; a compra é editável por quem a criou, pelo dono do grupo ou pelo admin; arquivar e excluir é do dono ou admin. Grupo arquivado é somente leitura.
 - Sem tempo real: recarrega após cada mudança, pull-to-refresh e polling de cerca de 30 s.
+- Marcar, desmarcar e reativar um item: o próprio marcador vira um indicador de carregamento na hora do toque e ignora toques repetidos. A resposta da API é aplicada direto na tela (`changeItem`) e a recarga completa roda em segundo plano. Não é otimista: o item só muda depois da confirmação do servidor, para não sumir da lista e voltar em caso de falha.
 - Quantidade em milésimos inteiros (`null` = "A definir"). Status do item é calculado, não gravado. Progresso conta só itens obrigatórios não cancelados. Preço zero significa "sem preço".
 - Modelos prontos ficam em `src/shared/shoppingTemplates.ts` e são aplicados de forma atômica e idempotente por grupo.
 - Navegação: Resumo, Listas, +, Pessoas e Grupos; Atividade foi para o menu ⋮.
 - Avisos (toasts) empilham em pilha recolhida; tocar expande todos.
 - Adicionar ao Racha: por lista, as compras com preço ainda não lançadas viram uma despesa por pessoa que pagou, divididas igualmente entre quem o usuário marcar (`POST /shopping/lists/:id/bill`, migration `0019`). A compra guarda `entry_id`; apagar a despesa libera as compras para lançar de novo. Compra lançada não pode ser editada nem removida pela lista.
+- Lançar compras no Racha é uma única transação: ela é abortada (409 `purchase_changed`) se alguma compra foi lançada, editada ou removida depois da leitura. Editar e remover compra também conferem, no próprio UPDATE, se ela ainda não foi lançada.
 - Fora da POC: estoque, cardápio, conquistas e exportação CSV/PDF.
 
 ## Tom de voz
@@ -144,3 +146,9 @@
 
 ## Posicionamento
 - O Racha deixou de ser um app de vida curta (10 dias, exportar e apagar) e é um produto em evolução contínua. Consequências: dados duradouros, migrations só aditivas e testadas, qualidade de interface e de back-office tratadas como produto, e decisões antes justificadas por "só dura 10 dias" (como convites sem expiração e vários links ativos) devem ser reavaliadas pelo mérito, não pelo prazo.
+
+## Latência e acesso ao banco
+- O D1 fica no leste dos EUA (ENAM). Medido em produção em 22/12/2026, com o Worker rodando perto do usuário no Brasil: cerca de 140 ms por ida ao banco (`/auth/me` 161 ms, `/groups` 296 ms, `/state` 590 ms, registrar compra 1.092 ms).
+- `placement.region` em `wrangler.jsonc` pede que o Worker rode perto do banco. Os arquivos estáticos continuam saindo do ponto mais próximo do usuário.
+- Consultas independentes vão em paralelo ou em `batch`, nunca em série.
+- Depois de uma mudança, o app espera só o estado do grupo; a lista de grupos e as compras recarregam em segundo plano. Respostas 404 e 409 também disparam recarga, porque indicam tela desatualizada.

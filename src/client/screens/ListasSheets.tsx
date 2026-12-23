@@ -1,10 +1,10 @@
-import { Check, Minus, Plus, Sparkles, UserCheck } from 'lucide-react'
+import { Check, LoaderCircle, Minus, Plus, Sparkles, UserCheck } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { LIMITS } from '../../shared/contract'
 import type { ShoppingItem, ShoppingItemInput } from '../../shared/contract'
 import { formatBRL } from '../../shared/money'
-import { SHOPPING_CATEGORIES, SHOPPING_UNITS, formatQuantity, formatQuantityUnit, itemRemaining, itemStatus, parseQuantity, purchasesOf, quantityToInput, unitOf } from '../../shared/shopping'
+import { SHOPPING_CATEGORIES, SHOPPING_UNITS, formatQuantity, formatQuantityUnit, itemRemaining, itemStatus, parseQuantity, purchasesOf, quantityToInput, unitOf, withPurchase } from '../../shared/shopping'
 import type { ShoppingCategoryId, ShoppingUnit } from '../../shared/shopping'
 import { findTemplate } from '../../shared/shoppingTemplates'
 import { api } from '../api'
@@ -22,6 +22,10 @@ import { useApp } from '../store'
 import { useToast } from '../toast'
 
 type SheetProps = { fallback: string }
+
+function Spinner() {
+  return <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />
+}
 
 function Missing({ title, fallback }: { title: string; fallback: string }) {
   const { closing, close, onClosed } = useSheetClose(fallback)
@@ -208,7 +212,8 @@ function ItemSheetForm({ listId, itemId, fallback }: SheetProps & { listId: stri
   const [optional, setOptional] = useState(existing?.optional ?? false)
   const [target, setTarget] = useState(existing?.listId ?? listId)
   const [owner, setOwner] = useState<'none' | 'me'>('none')
-  const [busy, setBusy] = useState(false)
+  const [pending, setPending] = useState<string | null>(null)
+  const busy = pending !== null
 
   if (itemId && !existing) return <Missing title="Item" fallback={fallback} />
 
@@ -222,14 +227,14 @@ function ItemSheetForm({ listId, itemId, fallback }: SheetProps & { listId: stri
   const lists = (data?.lists ?? []).filter((list) => !list.archived || list.id === existing?.listId)
   const itemPath = `/listas/l/${encodeURIComponent(existing?.listId ?? listId)}`
 
-  const run = async (action: () => Promise<unknown>, after?: () => void) => {
+  const run = async (key: string, action: () => Promise<unknown>, after?: () => void) => {
     if (busy) return
-    setBusy(true)
+    setPending(key)
     const result = await mutate(async () => {
       await action()
       return true
     })
-    setBusy(false)
+    setPending(null)
     if (result && after) after()
   }
 
@@ -238,9 +243,9 @@ function ItemSheetForm({ listId, itemId, fallback }: SheetProps & { listId: stri
   const submit = (submitEvent: FormEvent) => {
     submitEvent.preventDefault()
     if (!valid) return
-    if (existing) void run(() => api.updateShoppingItem(existing.id, { ...input(), ...(target !== existing.listId ? { listId: target } : {}) }), close)
+    if (existing) void run('save', () => api.updateShoppingItem(existing.id, { ...input(), ...(target !== existing.listId ? { listId: target } : {}) }), close)
     else {
-      void run(async () => {
+      void run('save', async () => {
         const created = await api.createShoppingItem(listId, input())
         if (owner === 'me') await api.assumeShoppingItem(created.id)
       }, close)
@@ -249,7 +254,7 @@ function ItemSheetForm({ listId, itemId, fallback }: SheetProps & { listId: stri
 
   const footer = (
     <button type="submit" form="item-form" className="btn-primary w-full" disabled={busy || !valid}>
-      {busy ? 'Salvando...' : existing ? 'Salvar' : 'Adicionar item'}
+      {pending === 'save' ? 'Salvando...' : existing ? 'Salvar' : 'Adicionar item'}
     </button>
   )
 
@@ -325,21 +330,21 @@ function ItemSheetForm({ listId, itemId, fallback }: SheetProps & { listId: stri
       {existing ? (
         <div className="mt-6 space-y-4 border-t border-line pt-4">
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn-soft" disabled={busy || meId === null} onClick={() => void run(() => (mine ? api.leaveShoppingItem(existing.id) : api.assumeShoppingItem(existing.id)))}>
-              {mine ? <Minus size={16} /> : <UserCheck size={16} />} {mine ? 'Largar item' : 'Assumir item'}
+            <button type="button" className="btn-soft" disabled={busy || meId === null} onClick={() => void run('assignee', () => (mine ? api.leaveShoppingItem(existing.id) : api.assumeShoppingItem(existing.id)))}>
+              {pending === 'assignee' ? <Spinner /> : mine ? <Minus size={16} /> : <UserCheck size={16} />} {mine ? 'Largar item' : 'Assumir item'}
             </button>
             {existing.state === 'active' ? (
               <>
-                <button type="button" className="btn-soft" disabled={busy} onClick={() => void run(() => api.updateShoppingItem(existing.id, { state: 'already_have' }), close)}>
-                  Já temos
+                <button type="button" className="btn-soft" disabled={busy} onClick={() => void run('already_have', () => api.updateShoppingItem(existing.id, { state: 'already_have' }), close)}>
+                  {pending === 'already_have' ? <Spinner /> : null} Já temos
                 </button>
-                <button type="button" className="btn-soft" disabled={busy} onClick={() => void run(() => api.updateShoppingItem(existing.id, { state: 'cancelled' }), close)}>
-                  Cancelar item
+                <button type="button" className="btn-soft" disabled={busy} onClick={() => void run('cancelled', () => api.updateShoppingItem(existing.id, { state: 'cancelled' }), close)}>
+                  {pending === 'cancelled' ? <Spinner /> : null} Cancelar item
                 </button>
               </>
             ) : (
-              <button type="button" className="btn-soft" disabled={busy} onClick={() => void run(() => api.updateShoppingItem(existing.id, { state: 'active' }), close)}>
-                Reativar
+              <button type="button" className="btn-soft" disabled={busy} onClick={() => void run('active', () => api.updateShoppingItem(existing.id, { state: 'active' }), close)}>
+                {pending === 'active' ? <Spinner /> : null} Reativar
               </button>
             )}
           </div>
@@ -375,8 +380,8 @@ function ItemSheetForm({ listId, itemId, fallback }: SheetProps & { listId: stri
                       <button type="button" className="min-h-11 px-2 text-sm font-semibold text-brand" onClick={() => openSheet(`${itemPath}/compra/${encodeURIComponent(existing.id)}?c=${encodeURIComponent(purchase.id)}`)}>
                         Editar
                       </button>
-                      <button type="button" className="min-h-11 px-2 text-sm font-semibold text-negative" disabled={busy} onClick={() => void run(() => api.deleteShoppingPurchase(purchase.id))}>
-                        Remover
+                      <button type="button" className="min-h-11 px-2 text-sm font-semibold text-negative" disabled={busy} onClick={() => void run(purchase.id, () => api.deleteShoppingPurchase(purchase.id))}>
+                        {pending === purchase.id ? 'Removendo...' : 'Remover'}
                       </button>
                     </>
                   ) : null}
@@ -385,7 +390,7 @@ function ItemSheetForm({ listId, itemId, fallback }: SheetProps & { listId: stri
             </ul>
           </div>
 
-          <ConfirmAction label="Excluir item" confirmLabel="Excluir de vez" disabled={busy} onConfirm={() => void run(() => api.deleteShoppingItem(existing.id), close)} />
+          <ConfirmAction label="Excluir item" confirmLabel={pending === 'delete' ? 'Excluindo...' : 'Excluir de vez'} disabled={busy} onConfirm={() => void run('delete', () => api.deleteShoppingItem(existing.id), close)} />
         </div>
       ) : null}
     </Sheet>
@@ -535,8 +540,8 @@ function Loading({ fallback }: SheetProps) {
 }
 
 function LancarForm({ listId, fallback }: SheetProps & { listId: string }) {
-  const { data, mutate } = useShopping()
-  const { state, refresh } = useApp()
+  const { data } = useShopping()
+  const { state, mutate } = useApp()
   const toast = useToast()
   const { closing, close, onClosed } = useSheetClose(fallback)
   const members = state?.members ?? []
@@ -559,7 +564,6 @@ function LancarForm({ listId, fallback }: SheetProps & { listId: string }) {
     const result = await mutate(() => api.billShoppingList(list.id, { memberIds: picked, date }))
     setBusy(false)
     if (!result) return
-    await refresh()
     toast.show(result.entries === 1 ? 'Despesa lançada no Racha' : `${result.entries} despesas lançadas no Racha`)
     close()
   }
@@ -623,7 +627,7 @@ function LancarForm({ listId, fallback }: SheetProps & { listId: string }) {
 }
 
 function PrecoForm({ itemId, fallback }: SheetProps & { itemId: string }) {
-  const { data, mutate } = useShopping()
+  const { data, changeItem } = useShopping()
   const { state, meId } = useApp()
   const { closing, close, onClosed } = useSheetClose(fallback)
   const item = data?.items.find((candidate) => candidate.id === itemId)
@@ -641,9 +645,10 @@ function PrecoForm({ itemId, fallback }: SheetProps & { itemId: string }) {
   const save = async (price: number | null) => {
     if (busy || !parsed.valid) return
     setBusy(true)
-    const result = await mutate(async () => {
-      await api.createShoppingPurchase(item.id, { quantity: parsed.value, total: price, memberId: payerId || undefined })
-      return true
+    const result = await changeItem({
+      itemId: item.id,
+      action: () => api.createShoppingPurchase(item.id, { quantity: parsed.value, total: price, memberId: payerId || undefined }),
+      apply: withPurchase,
     })
     setBusy(false)
     if (result) close()

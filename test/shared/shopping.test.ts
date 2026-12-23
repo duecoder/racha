@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ShoppingItem, ShoppingPurchase } from '../../src/shared/contract'
+import type { ShoppingItem, ShoppingPurchase, ShoppingState } from '../../src/shared/contract'
 import {
   boughtQuantity,
   eventPhase,
@@ -15,6 +15,9 @@ import {
   progressOf,
   quantityToInput,
   spendingOf,
+  withItemState,
+  withPurchase,
+  withoutPurchase,
 } from '../../src/shared/shopping'
 import { SHOPPING_TEMPLATES, findTemplate } from '../../src/shared/shoppingTemplates'
 
@@ -250,5 +253,30 @@ describe('template Réveillon 2027', () => {
 
   it('stores a quantity that is an exact thousandth for every decimal', () => {
     for (const entry of [...initial!.items, ...restock!.items]) if (entry.quantity !== null) expect(Number.isInteger(entry.quantity)).toBe(true)
+  })
+})
+
+describe('local state changes', () => {
+  const first = item({ assigneeIds: ['m1'], state: 'already_have' })
+  const second = item()
+  const bought = purchase(second.id)
+  const base: ShoppingState = { events: [], lists: [], items: [first, second], purchases: [bought], canManage: false }
+
+  it('adds a purchase once and replaces it when it is already known', () => {
+    const added = purchase(first.id)
+    const once = withPurchase(base, added)
+    expect(once.purchases).toEqual([bought, added])
+    expect(withPurchase(once, { ...added, total: 2500 }).purchases).toEqual([bought, { ...added, total: 2500 }])
+    expect(base.purchases).toEqual([bought])
+  })
+
+  it('removes only the given purchase', () => {
+    expect(withoutPurchase(base, bought.id).purchases).toEqual([])
+    expect(withoutPurchase(base, 'other').purchases).toEqual([bought])
+  })
+
+  it('changes the item state and keeps its assignees', () => {
+    const next = withItemState(base, first.id, 'active')
+    expect(next.items).toEqual([{ ...first, state: 'active' }, second])
   })
 })

@@ -1,4 +1,4 @@
-import type { ShoppingItem, ShoppingList, ShoppingPurchase } from './contract'
+import type { ShoppingItem, ShoppingList, ShoppingPurchase, ShoppingState } from './contract'
 import { normalizeText } from './search'
 
 export const SHOPPING_CATEGORIES = [
@@ -94,6 +94,19 @@ export function formatQuantityUnit(milli: number | null, unit: string): string {
 
 export function purchasesOf(item: Pick<ShoppingItem, 'id'>, purchases: readonly ShoppingPurchase[]): ShoppingPurchase[] {
   return purchases.filter((purchase) => purchase.itemId === item.id)
+}
+
+export function withPurchase(state: ShoppingState, purchase: ShoppingPurchase): ShoppingState {
+  const known = state.purchases.some((candidate) => candidate.id === purchase.id)
+  return { ...state, purchases: known ? state.purchases.map((candidate) => (candidate.id === purchase.id ? purchase : candidate)) : [...state.purchases, purchase] }
+}
+
+export function withoutPurchase(state: ShoppingState, purchaseId: string): ShoppingState {
+  return { ...state, purchases: state.purchases.filter((purchase) => purchase.id !== purchaseId) }
+}
+
+export function withItemState(state: ShoppingState, itemId: string, itemState: ShoppingItem['state']): ShoppingState {
+  return { ...state, items: state.items.map((candidate) => (candidate.id === itemId ? { ...candidate, state: itemState } : candidate)) }
 }
 
 export function boughtQuantity(itemPurchases: readonly ShoppingPurchase[]): number {

@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { ShoppingEvent, ShoppingItem, ShoppingList, ShoppingPurchase, ShoppingState } from '../../src/shared/contract'
 import { itemStatus } from '../../src/shared/shopping'
 import { SHOPPING_TEMPLATES } from '../../src/shared/shoppingTemplates'
+import { buildEntry } from '../../src/worker/entries'
+import { billPurchases, deletePurchase, listBillable, updatePurchase } from '../../src/worker/shopping'
 import { addGroup, api, memberFor, post, resetDb } from './helpers'
 
 beforeEach(resetDb)
@@ -300,6 +302,16 @@ describe('purchases', () => {
     expect((await post('/shopping/items/nope/purchases', { quantity: 1, total: 1 }, ana.cookie)).status).toBe(404)
   })
 
+  it('answers a new purchase exactly as the state shows it', async () => {
+    const { ana, bia, owner } = await setup()
+    const list = await newList(ana.cookie)
+    const item = await newItem(ana.cookie, list.id)
+    for (const cookie of [ana.cookie, owner.cookie]) {
+      const created = (await (await post(`/shopping/items/${item.id}/purchases`, { quantity: 500, total: null, memberId: bia.id }, cookie)).json()) as ShoppingPurchase
+      expect((await state(cookie)).purchases.find((entry) => entry.id === created.id)).toEqual(created)
+    }
+  })
+
   it('refuses purchases on items already owned or cancelled', async () => {
     const { ana } = await setup()
     const list = await newList(ana.cookie)
@@ -502,6 +514,38 @@ describe('billing a list into expenses', () => {
     expect((await del(`/entries/${state1.entries[0]?.id}`, ana.cookie)).status).toBe(204)
     const res = await post(`/shopping/lists/${list.id}/bill`, { memberIds: [ana.id], date: '2026-12-31' }, ana.cookie)
     expect(res.status).toBe(201)
+  })
+
+  it('never bills the same purchases twice when two people submit together', async () => {
+    const { ana, bia } = await setup()
+    const list = await newList(ana.cookie)
+    const item = await newItem(ana.cookie, list.id)
+    await post(`/shopping/items/${item.id}/purchases`, { quantity: 1000, total: 1000 }, ana.cookie)
+    await post(`/shopping/items/${item.id}/purchases`, { quantity: 1000, total: 700 }, bia.cookie)
+    const body = { memberIds: [ana.id, bia.id], date: '2026-12-31' }
+    const results = await Promise.all([ana, bia, ana].map((person) => post(`/shopping/lists/${list.id}/bill`, body, person.cookie)))
+    expect(results.map((res) => res.status).sort()).toEqual([201, 409, 409])
+    const entries = await entriesOf(ana.cookie)
+    expect(entries.map((entry) => entry.amount).sort()).toEqual([1000, 700])
+    expect((await state(ana.cookie)).purchases.every((purchase) => purchase.billed)).toBe(true)
+  })
+
+  it('refuses to bill or change purchases that changed after they were read', async () => {
+    const { ana } = await setup()
+    const list = await newList(ana.cookie)
+    const item = await newItem(ana.cookie, list.id)
+    const purchase = (await (await post(`/shopping/items/${item.id}/purchases`, { quantity: 1000, total: 1000 }, ana.cookie)).json()) as ShoppingPurchase
+    const [stale] = await listBillable(env.DB, 'g1', list.id)
+    await patch(`/shopping/purchases/${purchase.id}`, { total: 1500 }, ana.cookie)
+    const stamp = new Date().toISOString()
+    const entry = buildEntry({ kind: 'expense', description: 'Compras', amount: 1000, paidBy: ana.id, date: '2026-12-31', split: { mode: 'equal', memberIds: [ana.id] } }, 'e1', stamp, stamp)
+    expect(await billPurchases(env.DB, 'g1', [{ entry, billable: stale! }], ana.userId)).toBe(false)
+    expect(await entriesOf(ana.cookie)).toHaveLength(0)
+
+    await post(`/shopping/lists/${list.id}/bill`, { memberIds: [ana.id], date: '2026-12-31' }, ana.cookie)
+    expect(await updatePurchase(env.DB, 'g1', purchase.id, { total_cents: 1 })).toBe(false)
+    expect(await deletePurchase(env.DB, 'g1', purchase.id, stamp)).toBe(false)
+    expect((await state(ana.cookie)).purchases).toMatchObject([{ id: purchase.id, total: 1500, billed: true }])
   })
 
   it('validates members, archived lists and unknown lists', async () => {

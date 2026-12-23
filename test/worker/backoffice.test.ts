@@ -1,3 +1,4 @@
+import { SHOPPING_TEMPLATES } from '../../src/shared/shoppingTemplates'
 import { env } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AdminGroup, AdminShoppingGroup, AdminShoppingItem, AdminUser, OverviewResponse } from '../../src/shared/contract'
@@ -375,6 +376,30 @@ describe('back-office shopping', () => {
     expect(group.loose).toHaveLength(2)
     expect((await api(`/backoffice/shopping/events/${event.id}/restore`, { method: 'POST' }, admin.cookie)).status).toBe(204)
     expect((await api(`/backoffice/shopping/events/${event.id}/restore`, { method: 'POST' }, admin.cookie)).status).toBe(404)
+  })
+
+  it('refuses to restore a template event while another one is active', async () => {
+    const { admin, ana } = await seed()
+    const key = SHOPPING_TEMPLATES[0]!.key
+    const create = async () => ((await (await post(`/shopping/templates/${key}`, {}, ana.cookie)).json()) as { eventId: string }).eventId
+    const first = await create()
+    expect((await api(`/backoffice/shopping/events/${first}`, { method: 'DELETE' }, admin.cookie)).status).toBe(204)
+    expect(await create()).not.toBe(first)
+    expect((await api(`/backoffice/shopping/events/${first}/restore`, { method: 'POST' }, admin.cookie)).status).toBe(409)
+  })
+
+  it('moves a template list into another event of the same template', async () => {
+    const { ana } = await seed()
+    const key = SHOPPING_TEMPLATES[0]!.key
+    const create = async () => ((await (await post(`/shopping/templates/${key}`, {}, ana.cookie)).json()) as { eventId: string }).eventId
+    const first = await create()
+    await post(`/shopping/events/${first}/archive`, {}, ana.cookie)
+    const second = await create()
+    const data = (await (await api('/shopping', {}, ana.cookie)).json()) as { lists: { id: string; eventId: string | null }[] }
+    const moved = data.lists.find((list) => list.eventId === first)!
+    const res = await api(`/shopping/lists/${moved.id}`, { method: 'PATCH', body: JSON.stringify({ eventId: second }) }, ana.cookie)
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ id: moved.id, eventId: second })
   })
 
   it('archives, moves and inspects lists and events', async () => {

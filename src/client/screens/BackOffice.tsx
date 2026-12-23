@@ -1,5 +1,5 @@
-import { AlertTriangle, Archive, ArchiveRestore, ArrowLeft, CalendarCheck, CheckCircle2, ChevronDown, Cloud, Crown, Info, LayoutDashboard, Lock, LogOut, RefreshCw, Search, ShoppingCart, Trash2, Undo2, UserPlus, UserX } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { AlertTriangle, Archive, ArchiveRestore, ArrowLeft, CalendarCheck, CheckCircle2, ChevronDown, Cloud, Crown, Info, LayoutDashboard, LoaderCircle, Lock, LogOut, RefreshCw, Search, ShoppingCart, Trash2, Undo2, UserPlus, UserX } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { AdminShoppingList, AdminUser, OverviewResponse } from '../../shared/contract'
 import { formatBRL } from '../../shared/money'
@@ -344,7 +344,36 @@ function CloudflareSection({ data, skip, chartAbove }: { data: OverviewResponse;
   )
 }
 
-function Confirm({ label, onYes, onNo }: { label: string; onYes: () => void; onNo: () => void }) {
+type RunAction = (key: string, action: () => Promise<void>) => Promise<void>
+
+function useAction(): { pending: string | null; run: RunAction } {
+  const toast = useToast()
+  const locked = useRef(false)
+  const [pending, setPending] = useState<string | null>(null)
+  const run = useCallback<RunAction>(
+    async (key, action) => {
+      if (locked.current) return
+      locked.current = true
+      setPending(key)
+      try {
+        await action()
+      } catch (failure) {
+        toast.show(failure instanceof ApiFailure ? failure.message : 'Algo deu errado.', { tone: 'error' })
+      } finally {
+        locked.current = false
+        setPending(null)
+      }
+    },
+    [toast],
+  )
+  return { pending, run }
+}
+
+function Spinner({ size = 14 }: { size?: number }) {
+  return <LoaderCircle size={size} className="shrink-0 animate-spin" aria-hidden="true" />
+}
+
+function Confirm({ label, busy, onYes, onNo }: { label: string; busy: boolean; onYes: () => void; onNo: () => void }) {
   return (
     <div role="alertdialog" aria-label={label} className="w-full space-y-3 rounded-2xl bg-negative/10 p-4 ring-1 ring-negative/25">
       <div className="flex items-start gap-3">
@@ -354,23 +383,24 @@ function Confirm({ label, onYes, onNo }: { label: string; onYes: () => void; onN
         <p className="min-w-0 flex-1 text-[15px] leading-snug font-medium">{label}</p>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" className="btn-soft h-11" onClick={onNo}>
+        <button type="button" className="btn-soft h-11" disabled={busy} onClick={onNo}>
           Cancelar
         </button>
-        <button type="button" className="btn h-11 bg-negative-solid text-white hover:bg-negative-solid/90" onClick={onYes}>
-          Confirmar
+        <button type="button" className="btn h-11 bg-negative-solid text-white hover:bg-negative-solid/90" disabled={busy} aria-busy={busy} onClick={onYes}>
+          {busy ? <Spinner size={16} /> : null} Confirmar
         </button>
       </div>
     </div>
   )
 }
 
-function AddToGroup({ user, onDone, onCancel }: { user: AdminUser; onDone: () => void; onCancel: () => void }) {
+function AddToGroup({ user, onDone, onCancel }: { user: AdminUser; onDone: () => Promise<void>; onCancel: () => void }) {
   const toast = useToast()
   const { data, error } = useCached('groups', () => backoffice.groups(), { ttl: 60000 })
   const [groupId, setGroupId] = useState('')
   const [memberId, setMemberId] = useState('')
-  const [busy, setBusy] = useState(false)
+  const { pending, run } = useAction()
+  const busy = pending !== null
   const taken = new Set(user.groups.map((group) => group.id))
   const options = [
     { value: '', label: 'Escolher grupo' },
@@ -384,17 +414,13 @@ function AddToGroup({ user, onDone, onCancel }: { user: AdminUser; onDone: () =>
   ]
 
   const add = async () => {
-    if (!groupId || busy) return
-    setBusy(true)
-    try {
+    if (!groupId) return
+    await run('add', async () => {
       const added = await backoffice.addToGroup(user.id, groupId, memberId || undefined)
       invalidateCached('groups')
       toast.show(`${user.name} entrou como ${added.name}`)
-      onDone()
-    } catch (failure) {
-      toast.show(failure instanceof ApiFailure ? failure.message : 'Algo deu errado.', { tone: 'error' })
-      setBusy(false)
-    }
+      await onDone()
+    })
   }
 
   return (
@@ -421,34 +447,32 @@ function AddToGroup({ user, onDone, onCancel }: { user: AdminUser; onDone: () =>
       ) : null}
       {data && options.length === 1 ? <p className="text-sm text-muted">Não há grupos ativos disponíveis para esta conta.</p> : null}
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" className="btn-soft h-11" onClick={onCancel}>
+        <button type="button" className="btn-soft h-11" disabled={busy} onClick={onCancel}>
           Cancelar
         </button>
-        <button type="button" className="btn-primary min-h-11" disabled={!groupId || busy} onClick={() => void add()}>
-          Adicionar
+        <button type="button" className="btn-primary min-h-11" disabled={!groupId || busy} aria-busy={busy} onClick={() => void add()}>
+          {busy ? <Spinner size={16} /> : null} Adicionar
         </button>
       </div>
     </div>
   )
 }
 
-function AccountRow({ user, onChange }: { user: AdminUser; onChange: () => void }) {
+function AccountRow({ user, onChange }: { user: AdminUser; onChange: () => Promise<void> }) {
   const { account } = useApp()
   const toast = useToast()
   const [open, setOpen] = useState(false)
   const [ask, setAsk] = useState<'signout' | 'delete' | 'group' | null>(null)
+  const { pending, run } = useAction()
   const self = account?.id === user.id
 
-  const run = async (action: () => Promise<unknown>, done: string) => {
-    try {
+  const confirm = (action: () => Promise<unknown>, done: string) =>
+    run('confirm', async () => {
       await action()
       toast.show(done)
+      await onChange()
       setAsk(null)
-      onChange()
-    } catch (failure) {
-      toast.show(failure instanceof ApiFailure ? failure.message : 'Algo deu errado.', { tone: 'error' })
-    }
-  }
+    })
 
   return (
     <li className="border-t border-line first:border-t-0">
@@ -499,17 +523,17 @@ function AccountRow({ user, onChange }: { user: AdminUser; onChange: () => void 
               </ul>
             )}
           </div>
-          {ask === 'signout' ? <Confirm label={`Deslogar ${user.name} de todos os aparelhos?`} onNo={() => setAsk(null)} onYes={() => void run(() => backoffice.signOut(user.id), 'Sessões encerradas')} /> : null}
+          {ask === 'signout' ? <Confirm label={`Deslogar ${user.name} de todos os aparelhos?`} busy={pending !== null} onNo={() => setAsk(null)} onYes={() => void confirm(() => backoffice.signOut(user.id), 'Sessões encerradas')} /> : null}
           {ask === 'delete' ? (
-            <Confirm label={`Excluir a conta de ${user.name}? Os lançamentos ficam como "Ex-participante".`} onNo={() => setAsk(null)} onYes={() => void run(() => backoffice.deleteUser(user.id), 'Conta excluída')} />
+            <Confirm label={`Excluir a conta de ${user.name}? Os lançamentos ficam como "Ex-participante".`} busy={pending !== null} onNo={() => setAsk(null)} onYes={() => void confirm(() => backoffice.deleteUser(user.id), 'Conta excluída')} />
           ) : null}
           {ask === 'group' ? (
             <AddToGroup
               user={user}
               onCancel={() => setAsk(null)}
-              onDone={() => {
+              onDone={async () => {
+                await onChange()
                 setAsk(null)
-                onChange()
               }}
             />
           ) : null}
@@ -572,7 +596,7 @@ function Accounts() {
         ) : (
           <ul>
             {users.map((user) => (
-              <AccountRow key={user.id} user={user} onChange={() => void load()} />
+              <AccountRow key={user.id} user={user} onChange={load} />
             ))}
           </ul>
         )}
@@ -588,29 +612,25 @@ function Groups() {
   const groups = data?.groups ?? null
   const [asking, setAsking] = useState<string | null>(null)
 
-  const remove = async (id: string, restore = false) => {
-    try {
+  const { pending, run } = useAction()
+
+  const remove = (id: string, restore = false) =>
+    run(id, async () => {
       await (restore ? backoffice.restoreGroup(id) : backoffice.deleteGroup(id))
       toast.show(restore ? 'Grupo restaurado' : 'Grupo excluído')
-      setAsking(null)
       invalidateCached('groups')
       invalidateCached('users:')
       await reload()
-    } catch (failure) {
-      toast.show(failure instanceof ApiFailure ? failure.message : 'Algo deu errado.', { tone: 'error' })
-    }
-  }
+      setAsking(null)
+    })
 
-  const archive = async (id: string, value: boolean) => {
-    try {
+  const archive = (id: string, value: boolean) =>
+    run(id, async () => {
       await backoffice.archiveGroup(id, value)
       toast.show(value ? 'Grupo arquivado' : 'Grupo reativado')
       invalidateCached('groups')
       await reload()
-    } catch (failure) {
-      toast.show(failure instanceof ApiFailure ? failure.message : 'Algo deu errado.', { tone: 'error' })
-    }
-  }
+    })
 
   if (error) {
     return (
@@ -647,21 +667,22 @@ function Groups() {
             ))}
           </ul>
           {group.deleted ? (
-            <button type="button" className="btn-soft h-9 px-4 text-[13px]" onClick={() => void remove(group.id, true)}>
-              Restaurar grupo
+            <button type="button" className="btn-soft h-9 px-4 text-[13px]" disabled={pending !== null} aria-busy={pending === group.id} onClick={() => void remove(group.id, true)}>
+              {pending === group.id ? <Spinner /> : null} Restaurar grupo
             </button>
           ) : asking === group.id ? (
             <Confirm
               label={`Excluir "${group.name}" com ${group.members.length} ${group.members.length === 1 ? 'pessoa' : 'pessoas'} e ${group.entries} ${group.entries === 1 ? 'lançamento' : 'lançamentos'}? O grupo some para todos, mas os dados ficam guardados e dá para restaurar aqui.`}
+              busy={pending !== null}
               onNo={() => setAsking(null)}
               onYes={() => void remove(group.id)}
             />
           ) : (
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="btn-soft h-9 gap-1.5 px-4 text-[13px]" onClick={() => void archive(group.id, !group.archived)}>
-                {group.archived ? <ArchiveRestore size={14} className="shrink-0" /> : <Archive size={14} className="shrink-0" />} {group.archived ? 'Reativar grupo' : 'Arquivar grupo'}
+              <button type="button" className="btn-soft h-9 gap-1.5 px-4 text-[13px]" disabled={pending !== null} aria-busy={pending === group.id} onClick={() => void archive(group.id, !group.archived)}>
+                {pending === group.id ? <Spinner /> : group.archived ? <ArchiveRestore size={14} className="shrink-0" /> : <Archive size={14} className="shrink-0" />} {group.archived ? 'Reativar grupo' : 'Arquivar grupo'}
               </button>
-              <button type="button" className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-negative/10 px-4 text-[13px] font-semibold whitespace-nowrap text-negative hover:bg-negative/16" onClick={() => setAsking(group.id)}>
+              <button type="button" className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-negative/10 px-4 text-[13px] font-semibold whitespace-nowrap text-negative hover:bg-negative/16 disabled:cursor-not-allowed disabled:opacity-50" disabled={pending !== null} onClick={() => setAsking(group.id)}>
                 <Trash2 size={14} className="shrink-0" /> Excluir grupo
               </button>
             </div>
@@ -673,7 +694,7 @@ function Groups() {
 }
 
 const actionSoft = 'btn-soft h-9 gap-1.5 px-4 text-[13px]'
-const actionDanger = 'inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-negative/10 px-4 text-[13px] font-semibold whitespace-nowrap text-negative hover:bg-negative/16'
+const actionDanger = 'inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-negative/10 px-4 text-[13px] font-semibold whitespace-nowrap text-negative hover:bg-negative/16 disabled:cursor-not-allowed disabled:opacity-50'
 
 const quantity = (milli: number | null, unit: string) => (milli === null ? 'A definir' : `${(milli / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 3 })} ${unit}`)
 
@@ -738,12 +759,13 @@ function ListItems({ listId }: { listId: string }) {
 type ShoppingActions = {
   asking: string | null
   setAsking: (id: string | null) => void
-  act: (run: () => Promise<void>, message: string) => Promise<void>
+  pending: string | null
+  act: (id: string, action: () => Promise<void>, message: string) => Promise<void>
 }
 
 function ListNode({ list, events, actions, nested = false }: { list: AdminShoppingList; events: { value: string; label: string }[]; actions: ShoppingActions; nested?: boolean }) {
-  const { asking, setAsking, act } = actions
-  const pending = list.spentCents - list.billedCents
+  const { asking, setAsking, pending, act } = actions
+  const unbilled = list.spentCents - list.billedCents
   const eventOptions = [{ value: '', label: 'Sem evento' }, ...events]
   return (
     <ShoppingRow
@@ -756,7 +778,7 @@ function ListNode({ list, events, actions, nested = false }: { list: AdminShoppi
     >
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
         <Fact label="Gasto" value={formatBRL(list.spentCents)} />
-        <Fact label="Lançado no Racha" value={list.billedCents > 0 ? `${formatBRL(list.billedCents)}${pending > 0 ? ` (faltam ${formatBRL(pending)})` : ''}` : 'Nada ainda'} />
+        <Fact label="Lançado no Racha" value={list.billedCents > 0 ? `${formatBRL(list.billedCents)}${unbilled > 0 ? ` (faltam ${formatBRL(unbilled)})` : ''}` : 'Nada ainda'} />
         <Fact label="Criada em" value={date(list.createdAt)} />
         <Fact label="Prazo" value={list.dueDate ? date(list.dueDate) : 'Sem prazo'} />
         {list.description ? <Fact label="Descrição" value={list.description} /> : null}
@@ -764,32 +786,33 @@ function ListNode({ list, events, actions, nested = false }: { list: AdminShoppi
       {list.deleted ? null : (
         <div>
           <label htmlFor={`move-${list.id}`} className="mb-1 block text-xs text-muted">
-            Evento
+            {pending === list.id ? 'Evento · salvando...' : 'Evento'}
           </label>
           <Select
             id={`move-${list.id}`}
             label="Evento da lista"
+            disabled={pending !== null}
             value={list.eventId ?? ''}
             options={eventOptions}
-            onChange={(value) => void act(() => backoffice.moveShoppingList(list.id, value || null), 'Lista movida')}
+            onChange={(value) => void act(list.id, () => backoffice.moveShoppingList(list.id, value || null), 'Lista movida')}
           />
         </div>
       )}
       <ListItems listId={list.id} />
       {asking === list.id ? (
-        <Confirm label={`Excluir a lista "${list.name}" com ${list.items} ${list.items === 1 ? 'item' : 'itens'}? Some para o grupo, mas dá para restaurar aqui.`} onNo={() => setAsking(null)} onYes={() => void act(() => backoffice.deleteShopping('lists', list.id), 'Lista excluída')} />
+        <Confirm label={`Excluir a lista "${list.name}" com ${list.items} ${list.items === 1 ? 'item' : 'itens'}? Some para o grupo, mas dá para restaurar aqui.`} busy={pending !== null} onNo={() => setAsking(null)} onYes={() => void act(list.id, () => backoffice.deleteShopping('lists', list.id), 'Lista excluída')} />
       ) : (
         <div className="flex flex-wrap gap-2">
           {list.deleted ? (
-            <button type="button" className={actionSoft} onClick={() => void act(() => backoffice.restoreShopping('lists', list.id), 'Lista restaurada')}>
-              <Undo2 size={14} className="shrink-0" /> Restaurar lista
+            <button type="button" className={actionSoft} disabled={pending !== null} aria-busy={pending === list.id} onClick={() => void act(list.id, () => backoffice.restoreShopping('lists', list.id), 'Lista restaurada')}>
+              {pending === list.id ? <Spinner /> : <Undo2 size={14} className="shrink-0" />} Restaurar lista
             </button>
           ) : (
             <>
-              <button type="button" className={actionSoft} onClick={() => void act(() => backoffice.archiveShopping('lists', list.id, !list.archived), list.archived ? 'Lista desarquivada' : 'Lista arquivada')}>
-                {list.archived ? <ArchiveRestore size={14} className="shrink-0" /> : <Archive size={14} className="shrink-0" />} {list.archived ? 'Desarquivar' : 'Arquivar'}
+              <button type="button" className={actionSoft} disabled={pending !== null} aria-busy={pending === list.id} onClick={() => void act(list.id, () => backoffice.archiveShopping('lists', list.id, !list.archived), list.archived ? 'Lista desarquivada' : 'Lista arquivada')}>
+                {pending === list.id ? <Spinner /> : list.archived ? <ArchiveRestore size={14} className="shrink-0" /> : <Archive size={14} className="shrink-0" />} {list.archived ? 'Desarquivar' : 'Arquivar'}
               </button>
-              <button type="button" className={actionDanger} onClick={() => setAsking(list.id)}>
+              <button type="button" className={actionDanger} disabled={pending !== null} onClick={() => setAsking(list.id)}>
                 <Trash2 size={14} className="shrink-0" /> Excluir lista
               </button>
             </>
@@ -805,19 +828,17 @@ function Shopping() {
   const { data, error, reload } = useCached('shopping', () => backoffice.shopping(), { ttl: 60000 })
   const [asking, setAsking] = useState<string | null>(null)
 
-  const act = async (run: () => Promise<void>, message: string) => {
-    try {
-      await run()
+  const { pending, run } = useAction()
+  const act: ShoppingActions['act'] = (id, action, message) =>
+    run(id, async () => {
+      await action()
       toast.show(message)
-      setAsking(null)
       invalidateCached('shopping')
       invalidateCached('groups')
       await reload()
-    } catch (failure) {
-      toast.show(failure instanceof ApiFailure ? failure.message : 'Algo deu errado.', { tone: 'error' })
-    }
-  }
-  const actions: ShoppingActions = { asking, setAsking, act }
+      setAsking(null)
+    })
+  const actions: ShoppingActions = { asking, setAsking, pending, act }
 
   if (error) {
     return (
@@ -876,21 +897,22 @@ function Shopping() {
                     {asking === event.id ? (
                       <Confirm
                         label={`Excluir o evento "${event.name}"? As ${event.lists.length} ${event.lists.length === 1 ? 'lista fica' : 'listas ficam'} soltas, sem evento. Dá para restaurar o evento aqui.`}
+                        busy={pending !== null}
                         onNo={() => setAsking(null)}
-                        onYes={() => void act(() => backoffice.deleteShopping('events', event.id), 'Evento excluído')}
+                        onYes={() => void act(event.id, () => backoffice.deleteShopping('events', event.id), 'Evento excluído')}
                       />
                     ) : (
                       <div className="flex flex-wrap gap-2">
                         {event.deleted ? (
-                          <button type="button" className={actionSoft} onClick={() => void act(() => backoffice.restoreShopping('events', event.id), 'Evento restaurado')}>
-                            <Undo2 size={14} className="shrink-0" /> Restaurar evento
+                          <button type="button" className={actionSoft} disabled={pending !== null} aria-busy={pending === event.id} onClick={() => void act(event.id, () => backoffice.restoreShopping('events', event.id), 'Evento restaurado')}>
+                            {pending === event.id ? <Spinner /> : <Undo2 size={14} className="shrink-0" />} Restaurar evento
                           </button>
                         ) : (
                           <>
-                            <button type="button" className={actionSoft} onClick={() => void act(() => backoffice.archiveShopping('events', event.id, !event.archived), event.archived ? 'Evento desarquivado' : 'Evento arquivado')}>
-                              {event.archived ? <ArchiveRestore size={14} className="shrink-0" /> : <Archive size={14} className="shrink-0" />} {event.archived ? 'Desarquivar' : 'Arquivar'}
+                            <button type="button" className={actionSoft} disabled={pending !== null} aria-busy={pending === event.id} onClick={() => void act(event.id, () => backoffice.archiveShopping('events', event.id, !event.archived), event.archived ? 'Evento desarquivado' : 'Evento arquivado')}>
+                              {pending === event.id ? <Spinner /> : event.archived ? <ArchiveRestore size={14} className="shrink-0" /> : <Archive size={14} className="shrink-0" />} {event.archived ? 'Desarquivar' : 'Arquivar'}
                             </button>
-                            <button type="button" className={actionDanger} onClick={() => setAsking(event.id)}>
+                            <button type="button" className={actionDanger} disabled={pending !== null} onClick={() => setAsking(event.id)}>
                               <Trash2 size={14} className="shrink-0" /> Excluir evento
                             </button>
                           </>
@@ -920,23 +942,22 @@ function Security() {
     await reload()
   }
 
-  const release = async () => {
-    try {
+  const { pending, run } = useAction()
+
+  const release = () =>
+    run('release', async () => {
       const body = await backoffice.releaseLocks()
       toast.show(`${body.released} ${body.released === 1 ? 'cliente liberado' : 'clientes liberados'}`)
       await load()
-    } catch (failure) {
-      toast.show(failure instanceof ApiFailure ? failure.message : 'Algo deu errado.', { tone: 'error' })
-    }
-  }
+    })
 
   return (
     <Section
       title="Tentativas de login"
       aside={
         clients && clients.length > 0 ? (
-          <button type="button" className="btn-soft px-3 text-sm" onClick={() => void release()}>
-            Liberar todos
+          <button type="button" className="btn-soft px-3 text-sm" disabled={pending !== null} aria-busy={pending !== null} onClick={() => void release()}>
+            {pending !== null ? <Spinner /> : null} Liberar todos
           </button>
         ) : null
       }
