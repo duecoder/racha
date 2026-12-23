@@ -3,7 +3,7 @@ import { env } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AdminGroup, AdminShoppingGroup, AdminShoppingItem, AdminUser, OverviewResponse } from '../../src/shared/contract'
 import { recordRequest } from '../../src/worker/telemetry'
-import { ADMIN_EMAIL, addGroup, addMember, api, loginAs, memberFor, post, resetDb } from './helpers'
+import { addGroup, addMember, ADMIN_EMAIL, api, avatarOf, loginAs, memberFor, post, resetDb } from './helpers'
 
 beforeEach(resetDb)
 afterEach(() => vi.restoreAllMocks())
@@ -192,23 +192,24 @@ describe('accounts and groups', () => {
 
 describe('photos', () => {
   const PHOTO = 'data:image/jpeg;base64,/9j/4AAQ'
+  const LEGACY = 'data:image/jpeg;base64,/9j/4AAR'
 
   it('returns the account photo in accounts and the person photo in groups', async () => {
     const admin = await loginAs(ADMIN_EMAIL, 'Admin')
     const ana = await memberFor('ana@example.com', 'Ana')
     const semConta = await addMember('Borinho')
     await env.DB.prepare('UPDATE users SET avatar = ? WHERE id = ?').bind(PHOTO, ana.userId).run()
-    await env.DB.prepare('UPDATE members SET avatar = ? WHERE id = ?').bind(`${PHOTO}2`, semConta).run()
+    await env.DB.prepare('UPDATE members SET avatar = ? WHERE id = ?').bind(LEGACY, semConta).run()
     const users = (await (await api('/backoffice/users?q=ana', {}, admin.cookie)).json()) as { users: AdminUser[] }
-    expect(users.users[0]!.avatar).toBe(PHOTO)
+    expect(await avatarOf(users.users[0]!.avatar)).toBe(PHOTO)
     const bruno = await loginAs('bruno@example.com', 'Bruno')
     const none = (await (await api('/backoffice/users?q=bruno', {}, admin.cookie)).json()) as { users: AdminUser[] }
     expect(none.users[0]!.id).toBe(bruno.userId)
     expect(none.users[0]).not.toHaveProperty('avatar')
     const groups = (await (await api('/backoffice/groups', {}, admin.cookie)).json()) as { groups: AdminGroup[] }
     const members = groups.groups.find((group) => group.id === 'g1')!.members
-    expect(members.find((member) => member.id === ana.id)!.avatar).toBe(PHOTO)
-    expect(members.find((member) => member.id === semConta)!.avatar).toBe(`${PHOTO}2`)
+    expect(await avatarOf(members.find((member) => member.id === ana.id)!.avatar)).toBe(PHOTO)
+    expect(await avatarOf(members.find((member) => member.id === semConta)!.avatar)).toBe(LEGACY)
   })
 })
 

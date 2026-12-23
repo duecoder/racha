@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Layout } from './components/Layout'
 import { AppSkeleton } from './components/Skeleton'
-import { groupPath, isTab, parseGroupRoute, parseListas, replaceRoute, useRoute } from './router'
+import { groupPath, isTab, parseGroupRoute, parseListas, rememberListas, replaceRoute, useRoute } from './router'
 import type { ListasRoute } from './router'
 import { readLastGroup } from './storage'
 import { BackOffice } from './screens/BackOffice'
@@ -56,6 +56,7 @@ function Main({ groupId, inner }: { groupId: string; inner: string }) {
   if (listas) {
     lastTab.current = '/listas'
     lastListas.current = { ...listas, sheet: null }
+    rememberListas(groupId, listas.parent)
   }
   const activeTab = inner === '/painel' || inner === '/atividade' ? inner : lastTab.current
   const route = useRoute()

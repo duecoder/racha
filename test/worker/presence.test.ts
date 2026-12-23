@@ -20,7 +20,7 @@ describe('avatar', () => {
   it('stores, returns in state and removes an avatar', async () => {
     const id = await addMember('Ana')
     expect((await putAvatar(id, PIXEL)).status).toBe(204)
-    expect(await members()).toEqual([{ id, name: 'Ana', avatar: PIXEL, canEdit: true }])
+    expect(await members()).toEqual([{ id, name: 'Ana', avatar: expect.stringContaining(`/api/avatars/members/${id}?v=`), canEdit: true }])
     expect((await api(`/members/${id}/avatar`, { method: 'DELETE' })).status).toBe(204)
     expect(await members()).toEqual([{ id, name: 'Ana', canEdit: true }])
   })
@@ -41,7 +41,7 @@ describe('avatar', () => {
     const id = await addMember('Ana')
     await putAvatar(id, PIXEL)
     await api(`/members/${id}`, { method: 'PATCH', body: JSON.stringify({ name: 'Ana Paula' }) })
-    expect(await members()).toEqual([{ id, name: 'Ana Paula', avatar: PIXEL, canEdit: true }])
+    expect(await members()).toEqual([{ id, name: 'Ana Paula', avatar: expect.stringContaining(`/api/avatars/members/${id}?v=`), canEdit: true }])
   })
 })
 

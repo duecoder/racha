@@ -16,7 +16,7 @@ export function Evento({ id }: { id: string }) {
     return failed ? (
       <div className="card space-y-3 p-6 text-center">
         <p className="text-muted">Não foi possível carregar o evento.</p>
-        <button type="button" className="btn-soft" onClick={() => void reload()}>
+        <button type="button" className="btn-soft min-h-10 px-4" onClick={() => void reload()}>
           Tentar de novo
         </button>
       </div>

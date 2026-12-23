@@ -16,6 +16,9 @@ import { invalidateCached, useCached } from '../useCached'
 import { RefreshIndicator } from '../components/RefreshIndicator'
 import { usePullToRefresh } from '../components/usePullToRefresh'
 
+const actionSoft = 'btn-soft min-h-10 gap-1.5 px-4 text-[13px] whitespace-nowrap'
+const actionDanger = 'btn-soft-danger min-h-10 gap-1.5 px-4 text-[13px] whitespace-nowrap'
+
 type Tab = 'overview' | 'accounts' | 'groups' | 'shopping' | 'security'
 
 const view: { tab: Tab; range: RangeId; query: string } = { tab: 'overview', range: '24h', query: '' }
@@ -383,10 +386,10 @@ function Confirm({ label, busy, onYes, onNo }: { label: string; busy: boolean; o
         <p className="min-w-0 flex-1 text-[15px] leading-snug font-medium">{label}</p>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" className="btn-soft h-11" disabled={busy} onClick={onNo}>
+        <button type="button" className="btn-soft" disabled={busy} onClick={onNo}>
           Cancelar
         </button>
-        <button type="button" className="btn h-11 bg-negative-solid text-white hover:bg-negative-solid/90" disabled={busy} aria-busy={busy} onClick={onYes}>
+        <button type="button" className="btn bg-negative-solid text-white hover:bg-negative-solid/90" disabled={busy} aria-busy={busy} onClick={onYes}>
           {busy ? <Spinner size={16} /> : null} Confirmar
         </button>
       </div>
@@ -447,10 +450,10 @@ function AddToGroup({ user, onDone, onCancel }: { user: AdminUser; onDone: () =>
       ) : null}
       {data && options.length === 1 ? <p className="text-sm text-muted">Não há grupos ativos disponíveis para esta conta.</p> : null}
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" className="btn-soft h-11" disabled={busy} onClick={onCancel}>
+        <button type="button" className="btn-soft" disabled={busy} onClick={onCancel}>
           Cancelar
         </button>
-        <button type="button" className="btn-primary min-h-11" disabled={!groupId || busy} aria-busy={busy} onClick={() => void add()}>
+        <button type="button" className="btn-primary" disabled={!groupId || busy} aria-busy={busy} onClick={() => void add()}>
           {busy ? <Spinner size={16} /> : null} Adicionar
         </button>
       </div>
@@ -539,13 +542,13 @@ function AccountRow({ user, onChange }: { user: AdminUser; onChange: () => Promi
           ) : null}
           {ask === null ? (
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-brand/12 px-4 text-[13px] font-semibold whitespace-nowrap text-brand hover:bg-brand/20" onClick={() => setAsk('group')}>
+              <button type="button" className={actionSoft} onClick={() => setAsk('group')}>
                 <UserPlus size={14} className="shrink-0" /> Adicionar a grupo
               </button>
-              <button type="button" className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-brand/12 px-4 text-[13px] font-semibold whitespace-nowrap text-brand hover:bg-brand/20 disabled:cursor-not-allowed disabled:opacity-50" disabled={user.sessions === 0} onClick={() => setAsk('signout')}>
+              <button type="button" className={actionSoft} disabled={user.sessions === 0} onClick={() => setAsk('signout')}>
                 <LogOut size={14} className="shrink-0" /> Deslogar
               </button>
-              <button type="button" className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-negative/10 px-4 text-[13px] font-semibold whitespace-nowrap text-negative hover:bg-negative/16 disabled:cursor-not-allowed disabled:opacity-50" disabled={self} onClick={() => setAsk('delete')}>
+              <button type="button" className={actionDanger} disabled={self} onClick={() => setAsk('delete')}>
                 <UserX size={14} className="shrink-0" /> Excluir conta
               </button>
             </div>
@@ -667,7 +670,7 @@ function Groups() {
             ))}
           </ul>
           {group.deleted ? (
-            <button type="button" className="btn-soft h-9 px-4 text-[13px]" disabled={pending !== null} aria-busy={pending === group.id} onClick={() => void remove(group.id, true)}>
+            <button type="button" className={actionSoft} disabled={pending !== null} aria-busy={pending === group.id} onClick={() => void remove(group.id, true)}>
               {pending === group.id ? <Spinner /> : null} Restaurar grupo
             </button>
           ) : asking === group.id ? (
@@ -679,10 +682,10 @@ function Groups() {
             />
           ) : (
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="btn-soft h-9 gap-1.5 px-4 text-[13px]" disabled={pending !== null} aria-busy={pending === group.id} onClick={() => void archive(group.id, !group.archived)}>
+              <button type="button" className={actionSoft} disabled={pending !== null} aria-busy={pending === group.id} onClick={() => void archive(group.id, !group.archived)}>
                 {pending === group.id ? <Spinner /> : group.archived ? <ArchiveRestore size={14} className="shrink-0" /> : <Archive size={14} className="shrink-0" />} {group.archived ? 'Reativar grupo' : 'Arquivar grupo'}
               </button>
-              <button type="button" className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-negative/10 px-4 text-[13px] font-semibold whitespace-nowrap text-negative hover:bg-negative/16 disabled:cursor-not-allowed disabled:opacity-50" disabled={pending !== null} onClick={() => setAsking(group.id)}>
+              <button type="button" className={actionDanger} disabled={pending !== null} onClick={() => setAsking(group.id)}>
                 <Trash2 size={14} className="shrink-0" /> Excluir grupo
               </button>
             </div>
@@ -692,9 +695,6 @@ function Groups() {
     </div>
   )
 }
-
-const actionSoft = 'btn-soft h-9 gap-1.5 px-4 text-[13px]'
-const actionDanger = 'inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-negative/10 px-4 text-[13px] font-semibold whitespace-nowrap text-negative hover:bg-negative/16 disabled:cursor-not-allowed disabled:opacity-50'
 
 const quantity = (milli: number | null, unit: string) => (milli === null ? 'A definir' : `${(milli / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 3 })} ${unit}`)
 
@@ -956,7 +956,7 @@ function Security() {
       title="Tentativas de login"
       aside={
         clients && clients.length > 0 ? (
-          <button type="button" className="btn-soft px-3 text-sm" disabled={pending !== null} aria-busy={pending !== null} onClick={() => void release()}>
+          <button type="button" className={actionSoft} disabled={pending !== null} aria-busy={pending !== null} onClick={() => void release()}>
             {pending !== null ? <Spinner /> : null} Liberar todos
           </button>
         ) : null

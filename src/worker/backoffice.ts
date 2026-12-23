@@ -5,6 +5,7 @@ import { LIMITS } from '../shared/contract'
 import type { AdminGroup, AdminShoppingEvent, AdminShoppingGroup, AdminShoppingItem, AdminShoppingList, AdminUser, OverviewResponse } from '../shared/contract'
 import { RANGES, RANGE_IDS, alignedStart, bucketCf, bucketRows, detectAnomalies } from '../shared/ops'
 import type { RangeId } from '../shared/ops'
+import { linkAvatars } from './avatars'
 import { listAttempts, releaseAttempts } from './attempts'
 import { cloudflareConfigured, fetchD1Series, fetchD1Size, fetchWorkerSeries } from './cloudflare'
 import { countMembers, isUniqueViolation } from './db'
@@ -144,7 +145,7 @@ backoffice.get('/users', async (c) => {
     for (const row of rows) memberships.set(row.user_id, [...(memberships.get(row.user_id) ?? []), { id: row.id, name: row.name, role: row.role }])
   }
   const admins = parseAdminEmails(c.env.ADMIN_EMAILS)
-  const users: AdminUser[] = results.map((row) => ({
+  const users = await linkAvatars('users', results.map((row): AdminUser => ({
     id: row.id,
     email: row.email,
     name: row.name,
@@ -156,7 +157,7 @@ backoffice.get('/users', async (c) => {
     sessions: row.sessions,
     entries: row.entries,
     groups: memberships.get(row.id) ?? [],
-  }))
+  })))
   return c.json({ users, total: await count(db, 'SELECT COUNT(*) AS n FROM users') })
 })
 
@@ -229,6 +230,7 @@ backoffice.get('/groups', async (c) => {
       )
       .all<{ id: string; group_id: string; name: string; role: 'owner' | 'member'; email: string | null; avatar: string | null; entries: number }>(),
   ])
+  const people = await linkAvatars('members', members.results.map(({ avatar, ...member }) => ({ ...member, ...(avatar ? { avatar } : {}) })))
   const out: AdminGroup[] = groups.results.map((group) => ({
     id: group.id,
     name: group.name,
@@ -238,7 +240,7 @@ backoffice.get('/groups', async (c) => {
     entries: group.entries,
     events: group.events,
     lists: group.lists,
-    members: members.results
+    members: people
       .filter((member) => member.group_id === group.id)
       .map((member) => ({ id: member.id, name: member.name, role: member.role, claimed: member.email !== null, entries: member.entries, ...(member.email ? { email: member.email } : {}), ...(member.avatar ? { avatar: member.avatar } : {}) })),
   }))

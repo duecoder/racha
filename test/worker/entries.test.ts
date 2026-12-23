@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Entry, GroupState } from '../../src/shared/contract'
-import { addMember, api, post, put, resetDb } from './helpers'
+import { addGroup, addMember, api, memberFor, post, put, resetDb } from './helpers'
 
 beforeEach(resetDb)
 
@@ -259,5 +259,47 @@ describe('state and export', () => {
     const body = (await res.json()) as GroupState
     expect(body.members).toHaveLength(3)
     expect(body.entries).toHaveLength(1)
+  })
+})
+
+describe('resending the same entry', () => {
+  const payload = (id: string, member: string, amount: number) => ({ id, ...expense(member, amount, { mode: 'equal', memberIds: [member] }) })
+
+  it('keeps a single entry, with the latest content', async () => {
+    const { a } = await trio()
+    const id = crypto.randomUUID()
+    expect((await post('/entries', payload(id, a, 9000))).status).toBe(201)
+    const again = await post('/entries', payload(id, a, 9000))
+    expect(again.status).toBe(200)
+    expect(await again.json()).toMatchObject({ id, amount: 9000, canEdit: true })
+    expect((await post('/entries', payload(id, a, 7000))).status).toBe(200)
+    expect((await state()).entries).toMatchObject([{ id, amount: 7000 }])
+  })
+
+  it('keeps a single entry when both requests arrive together', async () => {
+    const { a, b } = await trio()
+    const id = crypto.randomUUID()
+    const body = { id, kind: 'payment', amount: 500, from: a, to: b, date: '2026-12-04' }
+    const results = await Promise.all([post('/entries', body), post('/entries', body), post('/entries', body)])
+    expect(results.every((res) => res.ok)).toBe(true)
+    expect((await state()).entries).toHaveLength(1)
+  })
+
+  it('never touches an entry of someone else, of another group or already deleted', async () => {
+    const { a } = await trio()
+    const ana = await memberFor('ana@example.com', 'Ana Conta')
+    const id = crypto.randomUUID()
+    await post('/entries', payload(id, a, 9000))
+    expect((await post('/entries', payload(id, a, 100), ana.cookie)).status).toBe(409)
+    await addGroup('g2')
+    const bia = await memberFor('bia@example.com', 'Bia', 'g2')
+    expect((await post('/groups/g2/entries', payload(id, bia.id, 100), bia.cookie)).status).toBe(409)
+    expect((await state()).entries).toMatchObject([{ id, amount: 9000 }])
+    expect((await api(`/entries/${id}`, { method: 'DELETE' })).status).toBe(204)
+    const gone = await post('/entries', payload(id, a, 9000))
+    expect(gone.status).toBe(409)
+    expect(await gone.json()).toMatchObject({ error: { code: 'already_removed' } })
+    expect((await state()).entries).toHaveLength(0)
+    expect((await post('/entries', payload('nao-e-uuid', a, 9000))).status).toBe(400)
   })
 })
