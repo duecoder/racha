@@ -14,7 +14,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <style>
       body { margin: 0; background: #0b0e11; }
-      #boot-skeleton { max-width: 640px; margin: 0 auto; padding: 58px 16px 0; }
+      #boot-skeleton { max-width: 640px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 58px) 16px 0; }
       .bs-bar, .bs-block {
         background-color: #1e2329;
         background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.06), transparent);
@@ -38,7 +38,7 @@
       </div>
     </div>
     <script>
-      if (!localStorage.getItem('racha.key')) document.getElementById('boot-skeleton').style.display = 'none'
+      if (!localStorage.getItem('racha.group')) document.getElementById('boot-skeleton').style.display = 'none'
     </script>
     <script type="module" src="/src/client/main.tsx"></script>
   </body>
