@@ -164,3 +164,9 @@
 ## Navegação e botões
 - A aba Listas volta para a lista ou evento que estava aberto. Tocar na aba já ativa leva ao início dela.
 - Todos os `btn-*` têm a mesma altura (48px). Versões compactas usam `min-h-10` em todos os botões da mesma linha.
+
+## Foto em tamanho grande
+- A miniatura (até 128px) continua nas colunas de sempre. A versão grande (até 640px, recortada igual) fica em `avatar_photos`, uma por dono (conta, foto do Google, pessoa sem conta ou grupo; migration 0021), para ninguém trocar a foto grande de outro, e sai por `/api/avatars/...&full=1`.
+- A linha é apagada quando o dono deixa de usar aquela miniatura (troca, remoção, exclusão de conta). Não entra no export.
+- Fotos enviadas antes disso só têm a miniatura: aparecem grandes, mas sem nitidez, até serem enviadas de novo. Fotos do Google ganham a versão grande no próximo login com Google.
+

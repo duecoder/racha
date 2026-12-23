@@ -8,6 +8,7 @@ import { Avatar } from '../components/Avatar'
 import { Sheet, useSheetClose } from '../components/Sheet'
 import { navigate } from '../router'
 import { ImageError, toAvatar } from '../image'
+import type { AvatarUpload } from '../../shared/contract'
 import { useApp } from '../store'
 import { useToast } from '../toast'
 
@@ -82,14 +83,14 @@ export function GrupoSheet({ fallback }: { fallback: string }) {
 
   const pickPhoto = async (file: File | undefined) => {
     if (!file) return
-    let image: string
+    let photo: AvatarUpload
     try {
-      image = await toAvatar(file)
+      photo = await toAvatar(file)
     } catch (error) {
       toast.show(error instanceof ImageError ? error.message : 'Não foi possível ler a imagem.', { tone: 'error' })
       return
     }
-    if (await run(() => api.setGroupAvatar(image), 'Foto do grupo atualizada')) await refresh()
+    if (await run(() => api.setGroupAvatar(photo), 'Foto do grupo atualizada')) await refresh()
   }
 
   const generate = async () => {

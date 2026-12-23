@@ -1,7 +1,7 @@
 import { Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { formatBRL } from '../../shared/money'
-import { Avatar } from '../components/Avatar'
+import { PhotoAvatar } from '../components/PhotoAvatar'
 import { PixCard } from '../components/PixCard'
 import { Sheet, useSheetClose } from '../components/Sheet'
 import { openSheet } from '../router'
@@ -25,7 +25,7 @@ export function PessoaSheet({ memberId, fallback }: { memberId: string; fallback
     <Sheet title="Perfil" onClose={close} closing={closing} onClosed={onClosed}>
       <div className="space-y-5">
         <div className="flex flex-col items-center gap-3 text-center">
-          <Avatar name={member.name} src={member.avatar} size={96} online={online.includes(member.id)} />
+          <PhotoAvatar name={member.name} src={member.avatar} size={160} online={online.includes(member.id)} />
           {editing ? (
             <>
               <div className="flex w-full">

@@ -5,12 +5,12 @@ import type { ZodType } from 'zod'
 import { LIMITS } from '../shared/contract'
 import type { Account, MeResponse } from '../shared/contract'
 import { normalizePixKey } from '../shared/pix'
-import { avatarUrl } from './avatars'
+import { avatarUrl, googleOwner, syncPhotos } from './avatars'
 import { clearFailures, clientId, readAttempt, recordFailure } from './attempts'
 import { tooManyAttempts } from './auth'
 import { equalBytes, hmacHex, randomDigits } from './crypto'
 import { HttpError } from './errors'
-import { fetchGooglePhoto, verifyGoogleToken } from './google'
+import { fetchGoogleFullPhoto, fetchGooglePhoto, verifyGoogleToken } from './google'
 import { parseAdminEmails } from './permissions'
 import { services } from './services'
 import { avatarSchema, feedbackSchema, onboardingSchema, googleSchema, otpRequestSchema, otpVerifySchema, pixSchema, profileSchema } from './schemas'
@@ -102,16 +102,19 @@ authRoutes.post('/google', json(googleSchema), async (c) => {
   if (!clientId) throw new HttpError(503, 'not_configured', 'O login com Google ainda não foi configurado')
   const now = Math.floor(Date.now() / 1000)
   const profile = await verifyGoogleToken(c.req.valid('json').credential, clientId, now)
+  const photo = await fetchGooglePhoto(profile.picture)
+  const full = photo ? await fetchGoogleFullPhoto(profile.picture) : null
   const user = await loginUser(
     c.env.DB,
     {
       email: profile.email,
       name: (profile.name?.trim() || nameFromEmail(profile.email)).slice(0, LIMITS.nameMax),
-      avatarGoogle: await fetchGooglePhoto(profile.picture),
+      avatarGoogle: photo,
       googleSub: profile.sub,
     },
     new Date().toISOString(),
   )
+  if (photo) await syncPhotos(c.env.DB, googleOwner(user.id), { image: photo, full })
   return startSession(c, user)
 })
 
@@ -247,6 +250,7 @@ meRoutes.put('/pix', json(pixSchema), async (c) => {
 
 meRoutes.put('/avatar', json(avatarSchema), async (c) => {
   await setUserAvatar(c.env.DB, authOf(c).userId, c.req.valid('json').image)
+  await syncPhotos(c.env.DB, authOf(c).userId, c.req.valid('json'))
   return c.body(null, 204)
 })
 
@@ -285,6 +289,7 @@ meRoutes.post('/feedback', json(feedbackSchema), async (c) => {
 
 meRoutes.delete('/avatar', async (c) => {
   await setUserAvatar(c.env.DB, authOf(c).userId, null)
+  await syncPhotos(c.env.DB)
   return c.body(null, 204)
 })
 
@@ -292,12 +297,14 @@ meRoutes.post('/avatar/google', async (c) => {
   if (!(await adoptGoogleAvatar(c.env.DB, authOf(c).userId))) {
     throw new HttpError(404, 'not_found', 'Sua conta não tem uma foto do Google')
   }
+  await syncPhotos(c.env.DB)
   return c.body(null, 204)
 })
 
 meRoutes.delete('/', async (c) => {
   const auth = authOf(c)
   await deleteAccount(c.env.DB, auth.userId, auth.email)
+  await syncPhotos(c.env.DB)
   clearSessionCookie(c)
   return c.body(null, 204)
 })

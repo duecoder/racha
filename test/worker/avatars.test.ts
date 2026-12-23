@@ -67,3 +67,59 @@ describe('avatar links', () => {
     expect(await avatarOf(state.groupAvatar)).toBe(OTHER)
   })
 })
+
+describe('full size photos', () => {
+  const FULL = `data:image/jpeg;base64,${'/9j/'.repeat(20000)}`
+
+  async function stored(): Promise<number> {
+    return (await env.DB.prepare('SELECT COUNT(*) AS n FROM avatar_photos').first<{ n: number }>())!.n
+  }
+
+  it('serves the large photo on request and the small one otherwise', async () => {
+    const ana = await memberFor('ana@example.com', 'Ana')
+    expect((await put('/me/avatar', { image: OTHER, full: FULL }, ana.cookie)).status).toBe(204)
+    const url = (await stateOf(ana.cookie)).members[0]!.avatar!
+    expect(await avatarOf(url)).not.toBe(FULL)
+    const large = await photo(`${url}&full=1`, ana.cookie)
+    expect(large.headers.get('Cache-Control')).toBe('private, max-age=31536000, immutable')
+    expect((await large.arrayBuffer()).byteLength).toBe(60000)
+  })
+
+  it('falls back to the small photo with a short cache', async () => {
+    const id = await addMember('Ana')
+    await put(`/members/${id}/avatar`, { image: PHOTO })
+    const url = (await stateOf()).members[0]!.avatar!
+    const res = await photo(`${url}&full=1`)
+    expect(res.status).toBe(200)
+    expect(res.headers.get('Cache-Control')).toBe('private, max-age=3600')
+    expect(res.headers.get('Content-Type')).toBe('image/png')
+  })
+
+  it('drops the large photo when nobody uses the small one any more', async () => {
+    const id = await addMember('Ana')
+    await put(`/members/${id}/avatar`, { image: PHOTO, full: FULL })
+    expect(await stored()).toBe(1)
+    await put(`/members/${id}/avatar`, { image: OTHER, full: FULL })
+    expect(await stored()).toBe(1)
+    await api(`/members/${id}/avatar`, { method: 'DELETE' })
+    expect(await stored()).toBe(0)
+    const ana = await memberFor('ana@example.com', 'Ana Conta')
+    await put('/me/avatar', { image: OTHER, full: FULL }, ana.cookie)
+    expect((await api('/me', { method: 'DELETE' }, ana.cookie)).status).toBe(204)
+    expect(await stored()).toBe(0)
+  })
+
+  it('rejects an oversized large photo', async () => {
+    const id = await addMember('Ana')
+    expect((await put(`/members/${id}/avatar`, { image: PHOTO, full: `data:image/jpeg;base64,${'A'.repeat(200_000)}` })).status).toBe(400)
+  })
+
+  it('keeps each owner with their own large photo', async () => {
+    const ana = await memberFor('ana@example.com', 'Ana')
+    await put('/me/avatar', { image: PHOTO, full: FULL }, ana.cookie)
+    const bia = await addMember('Bia')
+    await put(`/members/${bia}/avatar`, { image: PHOTO, full: `data:image/jpeg;base64,${'AAAA'.repeat(10)}` })
+    const mine = (await stateOf(ana.cookie)).members.find((member) => member.name === 'Ana')!.avatar!
+    expect((await (await photo(`${mine}&full=1`, ana.cookie)).arrayBuffer()).byteLength).toBe(60000)
+  })
+})
