@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import { avatarColors, initials } from '../format'
 
 type Props = { name: string; size?: number; src?: string | null; online?: boolean }
 
 export function Avatar({ name, size = 40, src, online = false }: Props) {
+  const [broken, setBroken] = useState<string | null>(null)
   const { background, color } = avatarColors(name)
   const dot = Math.max(8, Math.round(size * 0.28))
   return (
@@ -11,7 +13,7 @@ export function Avatar({ name, size = 40, src, online = false }: Props) {
         className="inline-flex size-full items-center justify-center overflow-hidden rounded-full font-semibold select-none"
         style={{ background, color, fontSize: size * 0.38 }}
       >
-        {src ? <img src={src} alt="" className="size-full object-cover" draggable={false} /> : initials(name)}
+        {src && src !== broken ? <img src={src} alt="" onError={() => setBroken(src)} className="size-full object-cover" draggable={false} /> : initials(name)}
       </span>
       {online ? (
         <span

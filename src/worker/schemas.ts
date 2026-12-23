@@ -58,6 +58,7 @@ const splitSchema = z.discriminatedUnion('mode', [
 
 export const entrySchema = z.discriminatedUnion('kind', [
   z.object({
+    id: z.uuid().optional(),
     kind: z.literal('expense'),
     description: z.string(),
     amount: cents,
@@ -67,6 +68,7 @@ export const entrySchema = z.discriminatedUnion('kind', [
     split: splitSchema,
   }),
   z.object({
+    id: z.uuid().optional(),
     kind: z.literal('payment'),
     amount: cents,
     from: id,
@@ -151,5 +153,7 @@ export const shoppingPurchaseSchema = z.object({
   total: cents.min(0).max(LIMITS.amountMax).nullable(),
   memberId: id.optional(),
 })
+
+export const shoppingPurchaseCreateSchema = shoppingPurchaseSchema.extend({ id: z.uuid().optional() })
 
 export const shoppingPurchasePatchSchema = shoppingPurchaseSchema.partial()

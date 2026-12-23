@@ -152,3 +152,15 @@
 - `placement.region` em `wrangler.jsonc` pede que o Worker rode perto do banco. Os arquivos estáticos continuam saindo do ponto mais próximo do usuário.
 - Consultas independentes vão em paralelo ou em `batch`, nunca em série.
 - Depois de uma mudança, o app espera só o estado do grupo; a lista de grupos e as compras recarregam em segundo plano. Respostas 404 e 409 também disparam recarga, porque indicam tela desatualizada.
+- As fotos (pessoa, conta e grupo) saem do estado como link versionado, `/api/avatars/:tipo/:id?v=<hash do conteúdo>`, guardado no navegador por um ano. A foto nova muda o link. A rota exige sessão e o hash exato, que só quem recebeu o estado conhece. O export continua levando a imagem inteira.
+
+## Reenvio sem duplicar
+- O app gera o `id` da despesa, do acerto e da compra e o mantém enquanto a tela estiver aberta. Se a conexão cair depois de o servidor salvar, "Tentar de novo" manda o mesmo `id` e a API atualiza o que já existe em vez de criar outro.
+- Só quem criou pode reenviar. Se o lançamento foi excluído nesse meio-tempo, a resposta é 409 `already_removed`. O `id` é opcional, para versões antigas do app abertas no navegador.
+
+## Evento arquivado
+- A API recusa (409 `archived`) mudanças em itens, responsáveis, compras e lançamento das listas de um evento arquivado, e não aceita listas novas nele. A lista ainda pode ser renomeada, sair do evento ou ser duplicada; a cópia nasce solta.
+
+## Navegação e botões
+- A aba Listas volta para a lista ou evento que estava aberto. Tocar na aba já ativa leva ao início dela.
+- Todos os `btn-*` têm a mesma altura (48px). Versões compactas usam `min-h-10` em todos os botões da mesma linha.

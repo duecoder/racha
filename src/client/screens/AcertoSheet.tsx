@@ -12,6 +12,7 @@ import { Sheet, useSheetClose } from '../components/Sheet'
 import { todayIso } from '../format'
 import { useApp } from '../store'
 import { useToast } from '../toast'
+import { useDraftId } from '../useDraftId'
 
 type Props = { entryId: string | null; query: URLSearchParams; fallback: string }
 
@@ -21,6 +22,7 @@ export function AcertoSheet({ entryId, query, fallback }: Props) {
   const existingEntry = state?.entries.find((entry) => entry.id === entryId)
   const existing = existingEntry?.kind === 'payment' ? (existingEntry as PaymentEntry) : null
   const toast = useToast()
+  const draft = useDraftId()
   const { closing, close, onClosed } = useSheetClose(fallback)
   const readOnly = existing?.canEdit === false
 
@@ -44,7 +46,7 @@ export function AcertoSheet({ entryId, query, fallback }: Props) {
     setSaving(true)
     const result = await mutate(
       async () => {
-        const entry = existing ? await api.updateEntry(existing.id, input) : await api.createEntry(input)
+        const entry = existing ? await api.updateEntry(existing.id, input) : await draft.send((id) => api.createEntry(id, input))
         if (proof !== undefined) {
           try {
             if (proof === null) await api.removeReceipt(entry.id)

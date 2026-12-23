@@ -100,3 +100,11 @@ export async function inviteToken(groupId = GROUP): Promise<string> {
 export async function claim(input: { memberId: string } | { newName: string }, cookie: string, groupId = GROUP): Promise<Response> {
   return post(`/invites/${await inviteToken(groupId)}/join`, input, cookie)
 }
+
+export async function avatarOf(url: string | undefined): Promise<string | undefined> {
+  if (!url) return undefined
+  const res = await api(url.replace(/^\/api/, ''))
+  if (!res.ok) throw new Error(`avatar ${res.status}`)
+  const bytes = new Uint8Array(await res.arrayBuffer())
+  return `data:${res.headers.get('Content-Type')};base64,${btoa(String.fromCharCode(...bytes))}`
+}

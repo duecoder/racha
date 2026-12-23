@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { GroupState } from '../../src/shared/contract'
-import { addGroup, addMember, api, claim, loginAs, memberFor, post, put, resetDb, sha256Hex } from './helpers'
+import { addGroup, addMember, api, avatarOf, claim, loginAs, memberFor, post, put, resetDb, sha256Hex } from './helpers'
 
 beforeEach(resetDb)
 
@@ -88,7 +88,7 @@ describe('profile', () => {
   it('sets and removes the avatar', async () => {
     const session = await loginAs('ana@example.com', 'Ana')
     expect((await put('/me/avatar', { image: PIXEL }, session.cookie)).status).toBe(204)
-    expect((await me(session.cookie)).avatar).toBe(PIXEL)
+    expect(await avatarOf((await me(session.cookie)).avatar)).toBe(PIXEL)
     expect((await put('/me/avatar', { image: 'nao' }, session.cookie)).status).toBe(400)
     expect((await del('/me/avatar', session.cookie)).status).toBe(204)
     expect((await me(session.cookie)).avatar).toBeUndefined()
@@ -100,8 +100,8 @@ describe('profile', () => {
     await put(`/members/${legacy}/avatar`, { image: OTHER })
     await put('/me/avatar', { image: PIXEL }, ana.cookie)
     const list = await members(ana.cookie)
-    expect(list.find((member) => member.id === ana.id)?.avatar).toBe(PIXEL)
-    expect(list.find((member) => member.id === legacy)?.avatar).toBe(OTHER)
+    expect(await avatarOf(list.find((member) => member.id === ana.id)?.avatar)).toBe(PIXEL)
+    expect(await avatarOf(list.find((member) => member.id === legacy)?.avatar)).toBe(OTHER)
   })
 
   it('removing the avatar also clears the legacy member avatar', async () => {
@@ -115,7 +115,7 @@ describe('profile', () => {
   it('keeps the member avatar and the account avatar in sync on the legacy route', async () => {
     const ana = await memberFor('ana@example.com', 'Ana')
     await put(`/members/${ana.id}/avatar`, { image: PIXEL }, ana.cookie)
-    expect((await me(ana.cookie)).avatar).toBe(PIXEL)
+    expect(await avatarOf((await me(ana.cookie)).avatar)).toBe(PIXEL)
     await del(`/members/${ana.id}/avatar`, ana.cookie)
     expect((await me(ana.cookie)).avatar).toBeUndefined()
   })
@@ -126,7 +126,7 @@ describe('profile', () => {
     const session = await loginAs('ana@example.com', 'Ana')
     await env.DB.prepare('UPDATE users SET avatar = ?1, avatar_google = ?1, google_sub = ? WHERE id = ?').bind(PIXEL, 'sub-ana', session.userId).run()
     await claim({ memberId: id }, session.cookie)
-    expect((await me(session.cookie)).avatar).toBe(OTHER)
+    expect(await avatarOf((await me(session.cookie)).avatar)).toBe(OTHER)
     const row = await env.DB.prepare('SELECT avatar_google FROM users WHERE id = ?').bind(session.userId).first<{ avatar_google: string }>()
     expect(row?.avatar_google).toBe(PIXEL)
   })
@@ -136,14 +136,14 @@ describe('profile', () => {
     await put(`/members/${id}/avatar`, { image: OTHER })
     const first = await loginAs('ana@example.com', 'Ana')
     await claim({ memberId: id }, first.cookie)
-    expect((await me(first.cookie)).avatar).toBe(OTHER)
+    expect(await avatarOf((await me(first.cookie)).avatar)).toBe(OTHER)
 
     const second = await loginAs('bia@example.com', 'Bia')
     await put('/me/avatar', { image: PIXEL }, second.cookie)
     const other = await addMember('Bia')
     await put(`/members/${other}/avatar`, { image: OTHER })
     await claim({ memberId: other }, second.cookie)
-    expect((await me(second.cookie)).avatar).toBe(PIXEL)
+    expect(await avatarOf((await me(second.cookie)).avatar)).toBe(PIXEL)
   })
 
   it('adopts the google photo only when the account has one', async () => {
@@ -156,7 +156,7 @@ describe('profile', () => {
     await env.DB.prepare("UPDATE users SET google_sub = 'sub' WHERE email = ?").bind('ana@example.com').run()
     expect((await me(session.cookie)).googlePhoto).toBe(true)
     expect((await post('/me/avatar/google', {}, session.cookie)).status).toBe(204)
-    expect((await me(session.cookie)).avatar).toBe(OTHER)
+    expect(await avatarOf((await me(session.cookie)).avatar)).toBe(OTHER)
   })
 })
 

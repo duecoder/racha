@@ -14,6 +14,7 @@ import { inGroup, openSheet } from '../router'
 import { buying, useShopping } from '../shopping'
 import { useApp } from '../store'
 import { useToast } from '../toast'
+import { useDraftId } from '../useDraftId'
 
 type Mode = 'open' | 'all' | 'mine' | 'unassigned'
 
@@ -36,6 +37,7 @@ function Row({ item, list, purchases, readOnly, market }: { item: ShoppingItem; 
   const { state } = useApp()
   const { changeItem, savingItems } = useShopping()
   const toast = useToast()
+  const draft = useDraftId()
   const own = purchasesOf(item, purchases)
   const status = itemStatus(item, own)
   const remaining = itemRemaining(item, own)
@@ -45,8 +47,9 @@ function Row({ item, list, purchases, readOnly, market }: { item: ShoppingItem; 
   const done = status === 'purchased' || status === 'already_have' || status === 'cancelled'
   const open = () => openSheet(`/listas/l/${encodeURIComponent(list.id)}/item/${encodeURIComponent(item.id)}`)
   const buy = async (quantity: number | null) => {
-    const created = await changeItem({ itemId: item.id, action: () => api.createShoppingPurchase(item.id, { quantity, total: null }), apply: withPurchase })
+    const created = await changeItem({ itemId: item.id, action: () => draft.send((id) => api.createShoppingPurchase(id, item.id, { quantity, total: null })), apply: withPurchase })
     if (created) {
+      draft.renew()
       toast.show(`${item.name} marcado como comprado`, {
         actionLabel: 'Informar preço',
         onAction: () => openSheet(`/listas/l/${encodeURIComponent(list.id)}/compra/${encodeURIComponent(item.id)}?c=${encodeURIComponent(created.id)}`),
@@ -55,6 +58,7 @@ function Row({ item, list, purchases, readOnly, market }: { item: ShoppingItem; 
   }
   const toggle = async () => {
     if (readOnly || saving) return
+    if (own.some((purchase) => draft.matches(purchase.id))) draft.renew()
     if (status === 'already_have' || status === 'cancelled') {
       await changeItem({ itemId: item.id, action: () => api.updateShoppingItem(item.id, { state: 'active' }), apply: (current) => withItemState(current, item.id, 'active') })
       return
@@ -83,7 +87,7 @@ function Row({ item, list, purchases, readOnly, market }: { item: ShoppingItem; 
         onAction: () =>
           void changeItem({
             itemId: item.id,
-            action: () => api.createShoppingPurchase(item.id, { quantity: mine.quantity, total: mine.total }),
+            action: () => api.createShoppingPurchase(crypto.randomUUID(), item.id, { quantity: mine.quantity, total: mine.total }),
             apply: withPurchase,
           }),
       })
@@ -158,7 +162,7 @@ export function Lista({ id }: { id: string }) {
     return failed ? (
       <div className="card space-y-3 p-6 text-center">
         <p className="text-muted">Não foi possível carregar a lista.</p>
-        <button type="button" className="btn-soft" onClick={() => void reload()}>
+        <button type="button" className="btn-soft min-h-10 px-4" onClick={() => void reload()}>
           Tentar de novo
         </button>
       </div>
@@ -215,7 +219,7 @@ export function Lista({ id }: { id: string }) {
       <div className="flex items-center justify-between gap-2">
         {back}
         {active ? (
-          <button type="button" className="btn-soft shrink-0" onClick={() => setMarket(false)}>
+          <button type="button" className="btn-soft min-h-11 shrink-0 px-4" onClick={() => setMarket(false)}>
             Sair do modo compra
           </button>
         ) : state?.archived === true ? null : (

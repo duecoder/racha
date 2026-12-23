@@ -74,7 +74,10 @@
   @apply btn bg-brand font-bold text-on-brand hover:bg-brand-dark;
 }
 @utility btn-soft {
-  @apply btn min-h-10 bg-brand/12 px-4 text-brand hover:bg-brand/20;
+  @apply btn bg-brand/12 text-brand hover:bg-brand/20;
+}
+@utility btn-soft-danger {
+  @apply btn bg-negative/10 text-negative hover:bg-negative/16;
 }
 @utility btn-ghost {
   @apply btn text-ink hover:bg-ink/6;

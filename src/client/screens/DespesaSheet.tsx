@@ -20,6 +20,7 @@ import { Select } from '../components/Select'
 import { Sheet, useSheetClose } from '../components/Sheet'
 import { todayIso } from '../format'
 import { useToast } from '../toast'
+import { useDraftId } from '../useDraftId'
 import { useApp } from '../store'
 
 type Mode = 'equal' | 'exact' | 'weights' | 'items'
@@ -51,6 +52,7 @@ function Segmented({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => v
 export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fallback: string }) {
   const { state, meId, mutate } = useApp()
   const toast = useToast()
+  const draft = useDraftId()
   const existing = useMemo(() => {
     const found = state?.entries.find((entry) => entry.id === entryId)
     return found?.kind === 'expense' ? (found as ExpenseEntry) : null
@@ -183,7 +185,7 @@ export function DespesaSheet({ entryId, fallback }: { entryId: string | null; fa
     setSaving(true)
     const result = await mutate(
       async () => {
-        const entry = existing ? await api.updateEntry(existing.id, input) : await api.createEntry(input)
+        const entry = existing ? await api.updateEntry(existing.id, input) : await draft.send((id) => api.createEntry(id, input))
         if (receipt !== undefined) {
           try {
             if (receipt === null) await api.removeReceipt(entry.id)

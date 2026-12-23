@@ -3,7 +3,7 @@ import type { LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useExport, useInvite } from '../actions'
-import { groupPath, inGroup, navigate, openAdmin, openGlobalSheet, openSheet } from '../router'
+import { groupPath, inGroup, lastListasPlace, navigate, openAdmin, openGlobalSheet, openSheet } from '../router'
 import { readLastGroup } from '../storage'
 import { useApp } from '../store'
 import { Avatar } from './Avatar'
@@ -223,10 +223,14 @@ type Props = {
 }
 
 export function Layout({ activeTab, children, global = false }: Props) {
-  const { state, meId, account, refresh, groups } = useApp()
+  const { state, meId, account, refresh, groups, groupId } = useApp()
   const lastId = readLastGroup()
   const target = global ? (groups?.find((group) => group.id === lastId) ?? groups?.[0] ?? null) : null
-  const tabHref = (path: string) => `#${target ? groupPath(target.id, path) : inGroup(path)}`
+  const tabGroupId = target?.id ?? groupId
+  const tabHref = (path: string) => {
+    const inner = path === '/listas' && tabGroupId && (global || activeTab !== '/listas') ? lastListasPlace(tabGroupId) : path
+    return `#${target ? groupPath(target.id, inner) : inGroup(inner)}`
+  }
   const noGroup = global && groups !== null && groups.length === 0
   const newExpense = () => (target ? navigate(groupPath(target.id, '/despesa')) : openSheet('/despesa'))
   const expenseBlocked = global ? target?.archived === true : state?.archived === true

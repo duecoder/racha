@@ -16,3 +16,7 @@ export class HttpError extends Error {
 export function errorBody(code: string, message: string) {
   return { error: { code, message } }
 }
+
+export function alreadyRemoved(): HttpError {
+  return new HttpError(409, 'already_removed', 'Isso já tinha sido salvo e foi excluído depois. Tente de novo para criar outro.')
+}

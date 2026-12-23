@@ -193,7 +193,7 @@ export const api = {
   leaveShoppingItem: async (id: string) => {
     await send('DELETE', g(`/shopping/items/${id}/assignees/me`))
   },
-  createShoppingPurchase: (itemId: string, input: ShoppingPurchaseInput) => json<ShoppingPurchase>('POST', g(`/shopping/items/${itemId}/purchases`), input),
+  createShoppingPurchase: (id: string, itemId: string, input: ShoppingPurchaseInput) => json<ShoppingPurchase>('POST', g(`/shopping/items/${itemId}/purchases`), { ...input, id }),
   updateShoppingPurchase: (id: string, input: ShoppingPurchaseInput) => json<ShoppingPurchase>('PATCH', g(`/shopping/purchases/${id}`), input),
   deleteShoppingPurchase: async (id: string) => {
     await send('DELETE', g(`/shopping/purchases/${id}`))
@@ -218,7 +218,7 @@ export const api = {
     await send('PUT', g(`/members/${id}/priority`), { receiverId })
   },
   presence: () => json<{ online: string[] }>('POST', g('/presence'), {}),
-  createEntry: (input: EntryInput) => json<Entry>('POST', g('/entries'), input),
+  createEntry: (id: string, input: EntryInput) => json<Entry>('POST', g('/entries'), { ...input, id }),
   updateEntry: (id: string, input: EntryInput) => json<Entry>('PUT', g(`/entries/${id}`), input),
   deleteEntry: async (id: string) => {
     await send('DELETE', g(`/entries/${id}`))

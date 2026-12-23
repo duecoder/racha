@@ -56,6 +56,7 @@ type PurchaseRow = {
 }
 
 const EVENT_COLUMNS = 'id, name, location, start_date, end_date, budget_cents, template_key, created_at, archived_at'
+const LIST_READ_ONLY = '(l.archived_at IS NOT NULL OR EXISTS (SELECT 1 FROM shopping_events v WHERE v.id = l.event_id AND v.archived_at IS NOT NULL AND v.deleted_at IS NULL))'
 const LIST_COLUMNS = 'id, event_id, name, description, due_date, template_key, created_at, archived_at'
 
 function eventOf(row: EventRow): ShoppingEvent {
@@ -182,21 +183,29 @@ export async function findList(db: D1Database, groupId: string, id: string): Pro
   return row ? listOf(row) : null
 }
 
-export async function findItem(db: D1Database, groupId: string, id: string): Promise<{ item: ShoppingItem; listArchived: boolean } | null> {
+export async function findWritableList(db: D1Database, groupId: string, id: string): Promise<{ list: ShoppingList; readOnly: boolean } | null> {
+  const row = await db
+    .prepare(`SELECT ${LIST_COLUMNS}, ${LIST_READ_ONLY} AS read_only FROM shopping_lists l WHERE id = ? AND group_id = ? AND deleted_at IS NULL`)
+    .bind(id, groupId)
+    .first<ListRow & { read_only: number }>()
+  return row ? { list: listOf(row), readOnly: row.read_only === 1 } : null
+}
+
+export async function findItem(db: D1Database, groupId: string, id: string): Promise<{ item: ShoppingItem; readOnly: boolean } | null> {
   const [found, assignees] = await db.batch([
     db
       .prepare(
-        `SELECT i.id, i.list_id, i.name, i.category, i.quantity_milli, i.unit, i.notes, i.optional, i.state, i.sort_order, l.archived_at AS list_archived_at
+        `SELECT i.id, i.list_id, i.name, i.category, i.quantity_milli, i.unit, i.notes, i.optional, i.state, i.sort_order, ${LIST_READ_ONLY} AS read_only
          FROM shopping_items i JOIN shopping_lists l ON l.id = i.list_id
          WHERE i.id = ? AND i.group_id = ? AND i.deleted_at IS NULL AND l.deleted_at IS NULL`,
       )
       .bind(id, groupId),
     db.prepare('SELECT member_id FROM shopping_item_assignees WHERE item_id = ? ORDER BY assigned_at, rowid').bind(id),
   ])
-  const row = (found?.results as (ItemRow & { list_archived_at: string | null })[] | undefined)?.[0]
+  const row = (found?.results as (ItemRow & { read_only: number })[] | undefined)?.[0]
   if (!row) return null
   const memberIds = ((assignees?.results ?? []) as { member_id: string }[]).map((entry) => entry.member_id)
-  return { item: itemOf(row, memberIds), listArchived: row.list_archived_at !== null }
+  return { item: itemOf(row, memberIds), readOnly: row.read_only === 1 }
 }
 
 const UNBILLED = 'NOT EXISTS (SELECT 1 FROM entries e WHERE e.id = entry_id AND e.deleted_at IS NULL)'
@@ -254,19 +263,19 @@ export async function billPurchases(db: D1Database, groupId: string, bills: { en
   }
 }
 
-export type PurchaseLookup = { purchase: ShoppingPurchase; billed: boolean; createdByUser: string | null; itemId: string; listArchived: boolean }
+export type PurchaseLookup = { purchase: ShoppingPurchase; billed: boolean; createdByUser: string | null; itemId: string; readOnly: boolean }
 
 export async function findPurchase(db: D1Database, groupId: string, id: string, viewer: Viewer, isOwner: boolean): Promise<PurchaseLookup | null> {
   const row = await db
     .prepare(
-      `SELECT p.id, p.item_id, p.member_id, p.quantity_milli, p.total_cents, p.created_by_user, p.created_at, EXISTS(SELECT 1 FROM entries e WHERE e.id = p.entry_id AND e.deleted_at IS NULL) AS billed, l.archived_at AS list_archived_at
+      `SELECT p.id, p.item_id, p.member_id, p.quantity_milli, p.total_cents, p.created_by_user, p.created_at, EXISTS(SELECT 1 FROM entries e WHERE e.id = p.entry_id AND e.deleted_at IS NULL) AS billed, ${LIST_READ_ONLY} AS read_only
        FROM shopping_purchases p JOIN shopping_items i ON i.id = p.item_id JOIN shopping_lists l ON l.id = i.list_id
        WHERE p.id = ? AND p.group_id = ? AND p.deleted_at IS NULL AND i.deleted_at IS NULL AND l.deleted_at IS NULL`,
     )
     .bind(id, groupId)
-    .first<PurchaseRow & { list_archived_at: string | null }>()
+    .first<PurchaseRow & { read_only: number }>()
   if (!row) return null
-  return { purchase: purchaseOf(row, viewer, isOwner), billed: row.billed === 1, createdByUser: row.created_by_user, itemId: row.item_id, listArchived: row.list_archived_at !== null }
+  return { purchase: purchaseOf(row, viewer, isOwner), billed: row.billed === 1, createdByUser: row.created_by_user, itemId: row.item_id, readOnly: row.read_only === 1 }
 }
 
 export type EventValues = { name: string; location: string | null; startDate: string | null; endDate: string | null; budget: number | null }
@@ -421,10 +430,6 @@ export async function clearAssignee(db: D1Database, itemId: string, memberId: st
   await db.prepare('DELETE FROM shopping_item_assignees WHERE item_id = ? AND member_id = ?').bind(itemId, memberId).run()
 }
 
-export async function eventBelongsTo(db: D1Database, groupId: string, eventId: string): Promise<boolean> {
-  return (await count(db, 'SELECT COUNT(*) AS n FROM shopping_events WHERE id = ? AND group_id = ? AND deleted_at IS NULL', eventId, groupId)) > 0
-}
-
 export async function duplicateList(
   db: D1Database,
   groupId: string,
@@ -438,7 +443,7 @@ export async function duplicateList(
     db
       .prepare(
         `INSERT INTO shopping_lists (id, group_id, event_id, name, description, due_date, created_by_user, created_at)
-         SELECT ?1, group_id, event_id, ?2, description, due_date, ?3, ?4 FROM shopping_lists
+         SELECT ?1, group_id, (SELECT v.id FROM shopping_events v WHERE v.id = event_id AND v.archived_at IS NULL AND v.deleted_at IS NULL), ?2, description, due_date, ?3, ?4 FROM shopping_lists
          WHERE id = ?5 AND group_id = ?6 AND deleted_at IS NULL
            AND (SELECT COUNT(*) FROM shopping_lists WHERE group_id = ?6 AND deleted_at IS NULL) < ?7`,
       )

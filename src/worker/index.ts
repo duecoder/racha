@@ -7,6 +7,7 @@ import { LIMITS } from '../shared/contract'
 import { SCENARIOS } from '../shared/scenarios'
 import { authRoutes, meRoutes } from './accounts'
 import { adminKey } from './auth'
+import { avatarRoutes } from './avatars'
 import { backoffice } from './backoffice'
 import { listAttempts, releaseAttempts } from './attempts'
 import { dataRoutes } from './data'
@@ -28,7 +29,7 @@ const app = new Hono<AppEnv>().basePath('/api')
 
 app.use('*', async (c, next) => {
   await next()
-  c.header('Cache-Control', 'no-store')
+  if (!c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-store')
   c.header('X-Content-Type-Options', 'nosniff')
 })
 
@@ -124,6 +125,8 @@ app.route('/auth', authRoutes)
 app.use('*', requireAuth)
 
 app.route('/me', meRoutes)
+
+app.route('/avatars', avatarRoutes)
 
 app.route('/backoffice', backoffice)
 

@@ -81,7 +81,7 @@ export function ItemsSplit({ members, meId, items, onItems, serviceFee, onServic
           type="button"
           aria-pressed={brushOn}
           onClick={() => setBrushOn((value) => !value)}
-          className={`btn min-h-10 px-4 ${brushOn ? 'bg-brand text-on-brand' : 'btn-soft'}`}
+          className={`btn min-h-10 px-4 ${brushOn ? 'bg-brand text-on-brand' : 'bg-brand/12 text-brand hover:bg-brand/20'}`}
         >
           <Brush size={16} /> Pincel
         </button>
