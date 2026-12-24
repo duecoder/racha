@@ -706,10 +706,10 @@ function Groups() {
           ) : (
             <div className="flex flex-wrap gap-2">
               <button type="button" className={actionSoft} disabled={pending !== null} aria-busy={pending === group.id} onClick={() => void archive(group.id, !group.archived)}>
-                {pending === group.id ? <Spinner /> : group.archived ? <ArchiveRestore size={14} className="shrink-0" /> : <Archive size={14} className="shrink-0" />} {group.archived ? 'Reativar grupo' : 'Arquivar grupo'}
+                {pending === group.id ? <Spinner /> : group.archived ? <ArchiveRestore size={14} className="shrink-0" /> : <Archive size={14} className="shrink-0" />} {group.archived ? 'Reativar' : 'Arquivar'}
               </button>
               <button type="button" className={actionDanger} disabled={pending !== null} onClick={() => setAsking(group.id)}>
-                <Trash2 size={14} className="shrink-0" /> Excluir grupo
+                <Trash2 size={14} className="shrink-0" /> Excluir
               </button>
             </div>
           )}
