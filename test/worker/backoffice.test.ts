@@ -94,6 +94,13 @@ describe('overview', () => {
       expect(body.anomalies.map((item) => item.id)).toContain('cf-errors')
       expect(calls.length).toBe(3)
 
+      for (const [range, dimension] of [['24h', 'datetimeFiveMinutes'], ['7d', 'datetimeHour']]) {
+        const asked = vi.mocked(globalThis.fetch).mock.calls.length
+        await overview(admin.cookie, range!)
+        const queries = vi.mocked(globalThis.fetch).mock.calls.slice(asked).map(([, init]) => String(init?.body))
+        expect(queries.find((query) => query.includes('workersInvocationsAdaptive'))).toContain(`dimensions{${dimension}}`)
+      }
+
       vi.mocked(globalThis.fetch).mockImplementation(async () => new Response('{}', { status: 403 }))
       const failed = (await (await overview(admin.cookie, '1h')).json()) as OverviewResponse
       expect(failed.cloudflare.error).toContain('permissão')
