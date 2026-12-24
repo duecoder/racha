@@ -1,4 +1,4 @@
-import { AlertTriangle, Archive, ArchiveRestore, ArrowLeft, CalendarCheck, CheckCircle2, ChevronDown, Cloud, Crown, Info, LayoutDashboard, LoaderCircle, Lock, LogOut, RefreshCw, Search, ShoppingCart, Trash2, Undo2, UserPlus, UserX } from 'lucide-react'
+import { AlertTriangle, Archive, ArchiveRestore, ArrowLeft, CalendarCheck, CheckCircle2, ChevronDown, Cloud, Crown, Info, LayoutDashboard, LoaderCircle, Lock, LogOut, RefreshCw, Search, ShoppingCart, Trash2, Undo2, UserPlus, UserX, Users } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { AdminShoppingList, AdminUser, OverviewResponse } from '../../shared/contract'
@@ -21,7 +21,7 @@ const actionDanger = 'btn-soft-danger min-h-10 gap-1.5 px-4 text-[13px] whitespa
 
 type Tab = 'overview' | 'accounts' | 'groups' | 'shopping' | 'security'
 
-const view: { tab: Tab; range: RangeId; query: string } = { tab: 'overview', range: '24h', query: '' }
+const view: { tab: Tab; range: RangeId; query: string; groupQuery: string } = { tab: 'overview', range: '24h', query: '', groupQuery: '' }
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'overview', label: 'Visão geral' },
@@ -609,11 +609,20 @@ function Accounts() {
   )
 }
 
+const searchable = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('pt-BR')
+
+const count = (value: number, one: string, many: string) => `${number(value)} ${value === 1 ? one : many}`
+
 function Groups() {
   const toast = useToast()
   const { data, error, reload } = useCached('groups', () => backoffice.groups(), { ttl: 60000 })
   const groups = data?.groups ?? null
   const [asking, setAsking] = useState<string | null>(null)
+  const [query, setQueryState] = useState(view.groupQuery)
+  const setQuery = (value: string) => {
+    view.groupQuery = value
+    setQueryState(value)
+  }
 
   const { pending, run } = useAction()
 
@@ -643,17 +652,31 @@ function Groups() {
     )
   }
   if (!groups) return <div className="skeleton h-40 rounded-2xl" aria-busy="true" />
+  const term = searchable(query.trim())
+  const found = groups.filter((group) => [group.name, ...group.members.flatMap((member) => [member.name, member.email ?? ''])].some((value) => searchable(value).includes(term)))
   return (
     <div className="space-y-4">
-      {groups.map((group) => (
-        <section key={group.id} className={`card space-y-3 p-5 ${group.deleted ? 'opacity-60' : ''}`} aria-label={group.name}>
-          <div className="flex items-center gap-2">
-            <h2 className="min-w-0 flex-1 truncate text-lg font-bold">{group.name}</h2>
-            {group.deleted ? <span className="pill">excluído</span> : group.archived ? <span className="pill">arquivado</span> : null}
-          </div>
-          <p className="text-sm text-muted">
-            {group.members.length} {group.members.length === 1 ? 'pessoa' : 'pessoas'} · {group.entries} {group.entries === 1 ? 'lançamento' : 'lançamentos'} · {group.events} {group.events === 1 ? 'evento' : 'eventos'} · {group.lists} {group.lists === 1 ? 'lista' : 'listas'} · criado em {date(group.createdAt)}
-          </p>
+      <div className="relative">
+        <Search size={18} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+        <input className="field pl-11" type="search" placeholder="Buscar por grupo, pessoa ou e-mail" aria-label="Buscar grupos" value={query} onChange={(event) => setQuery(event.target.value)} autoComplete="off" spellCheck={false} />
+      </div>
+      <section className="card px-5 py-2" aria-label="Grupos">
+        {found.length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted">Nenhum grupo encontrado.</p>
+        ) : (
+          <ul>
+            {found.map((group) => (
+              <ExpandableRow
+                key={group.id}
+                icon={<Users size={18} />}
+                title={group.name}
+                pills={group.deleted ? <span className="pill shrink-0">excluído</span> : group.archived ? <span className="pill shrink-0">arquivado</span> : null}
+                subtitle={`${count(group.members.length, 'pessoa', 'pessoas')} · ${count(group.entries, 'lançamento', 'lançamentos')}`}
+                dimmed={group.deleted}
+              >
+                <p className="text-sm text-muted">
+                  {count(group.events, 'evento', 'eventos')} · {count(group.lists, 'lista', 'listas')} · criado em {date(group.createdAt)}
+                </p>
           <ul>
             {group.members.map((member) => (
               <li key={member.id} className="flex items-center gap-3 border-t border-line py-2 first:border-t-0">
@@ -683,15 +706,19 @@ function Groups() {
           ) : (
             <div className="flex flex-wrap gap-2">
               <button type="button" className={actionSoft} disabled={pending !== null} aria-busy={pending === group.id} onClick={() => void archive(group.id, !group.archived)}>
-                {pending === group.id ? <Spinner /> : group.archived ? <ArchiveRestore size={14} className="shrink-0" /> : <Archive size={14} className="shrink-0" />} {group.archived ? 'Reativar grupo' : 'Arquivar grupo'}
+                {pending === group.id ? <Spinner /> : group.archived ? <ArchiveRestore size={14} className="shrink-0" /> : <Archive size={14} className="shrink-0" />} {group.archived ? 'Reativar' : 'Arquivar'}
               </button>
               <button type="button" className={actionDanger} disabled={pending !== null} onClick={() => setAsking(group.id)}>
-                <Trash2 size={14} className="shrink-0" /> Excluir grupo
+                <Trash2 size={14} className="shrink-0" /> Excluir
               </button>
             </div>
           )}
-        </section>
-      ))}
+              </ExpandableRow>
+            ))}
+          </ul>
+        )}
+      </section>
+      <p className="text-center text-xs text-muted">{`${found.length} de ${count(groups.length, 'grupo', 'grupos')}`}</p>
     </div>
   )
 }
@@ -707,7 +734,7 @@ function Fact({ label, value }: { label: string; value: string }) {
   )
 }
 
-function ShoppingRow({ icon, title, pills, subtitle, dimmed, nested = false, children }: { icon: ReactNode; title: string; pills: ReactNode; subtitle: string; dimmed: boolean; nested?: boolean; children: ReactNode }) {
+function ExpandableRow({ icon, title, pills, subtitle, dimmed, nested = false, children }: { icon: ReactNode; title: string; pills: ReactNode; subtitle: string; dimmed: boolean; nested?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   return (
     <li className={`border-t border-line first:border-t-0 ${dimmed ? 'opacity-70' : ''}`}>
@@ -768,7 +795,7 @@ function ListNode({ list, events, actions, nested = false }: { list: AdminShoppi
   const unbilled = list.spentCents - list.billedCents
   const eventOptions = [{ value: '', label: 'Sem evento' }, ...events]
   return (
-    <ShoppingRow
+    <ExpandableRow
       icon={<ShoppingCart size={18} aria-hidden="true" />}
       title={list.name}
       pills={list.deleted ? <span className="pill shrink-0">excluída</span> : list.archived ? <span className="pill shrink-0">arquivada</span> : null}
@@ -819,7 +846,7 @@ function ListNode({ list, events, actions, nested = false }: { list: AdminShoppi
           )}
         </div>
       )}
-    </ShoppingRow>
+    </ExpandableRow>
   )
 }
 
@@ -870,7 +897,7 @@ function Shopping() {
                 const eventSpent = event.lists.reduce((sum, list) => sum + (list.deleted ? 0 : list.spentCents), 0)
                 const period = [event.startDate, event.endDate].filter((value): value is string => value !== null).map(date).join(' a ')
                 return (
-                  <ShoppingRow
+                  <ExpandableRow
                     key={event.id}
                     icon={<CalendarCheck size={18} aria-hidden="true" />}
                     title={event.name}
@@ -919,7 +946,7 @@ function Shopping() {
                         )}
                       </div>
                     )}
-                  </ShoppingRow>
+                  </ExpandableRow>
                 )
               })}
               {group.loose.map((list) => (
