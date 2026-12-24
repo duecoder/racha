@@ -26,7 +26,7 @@ const iso = (seconds: number) => new Date(seconds * 1000).toISOString().replace(
 const epoch = (value: string) => Math.floor(Date.parse(value) / 1000)
 
 export async function fetchWorkerSeries(env: Env, start: number, end: number): Promise<CfRow[]> {
-  const fine = end - start <= 24 * 3600
+  const fine = end - start <= 25 * 3600
   const dimension = fine ? 'datetimeFiveMinutes' : 'datetimeHour'
   const query = `query($a:String!,$s:Time!,$e:Time!,$n:String!){viewer{accounts(filter:{accountTag:$a}){workersInvocationsAdaptive(limit:10000,filter:{datetime_geq:$s,datetime_leq:$e,scriptName:$n},orderBy:[${dimension}_ASC]){dimensions{${dimension}} sum{requests errors} quantiles{cpuTimeP50 cpuTimeP99 wallTimeP50 wallTimeP99}}}}}`
   type Result = { viewer: { accounts: { workersInvocationsAdaptive: { dimensions: Record<string, string>; sum: { requests: number; errors: number }; quantiles: { cpuTimeP50: number; cpuTimeP99: number; wallTimeP50: number; wallTimeP99: number } }[] }[] } }
