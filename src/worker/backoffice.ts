@@ -216,12 +216,12 @@ backoffice.get('/groups', async (c) => {
   const [groups, members] = await Promise.all([
     db
       .prepare(
-        `SELECT g.id, g.name, g.created_at, g.archived_at, g.deleted_at, (SELECT COUNT(*) FROM entries WHERE group_id = g.id AND deleted_at IS NULL) AS entries,
+        `SELECT g.id, g.name, g.avatar, g.created_at, g.archived_at, g.deleted_at, (SELECT COUNT(*) FROM entries WHERE group_id = g.id AND deleted_at IS NULL) AS entries,
           (SELECT COUNT(*) FROM shopping_events WHERE group_id = g.id AND deleted_at IS NULL) AS events,
           (SELECT COUNT(*) FROM shopping_lists WHERE group_id = g.id AND deleted_at IS NULL) AS lists
          FROM groups g ORDER BY g.created_at, g.id`,
       )
-      .all<{ id: string; name: string; created_at: string; archived_at: string | null; deleted_at: string | null; entries: number; events: number; lists: number }>(),
+      .all<{ id: string; name: string; avatar: string | null; created_at: string; archived_at: string | null; deleted_at: string | null; entries: number; events: number; lists: number }>(),
     db
       .prepare(
         `SELECT m.id, m.group_id, m.name, m.role, u.email, COALESCE(u.avatar, m.avatar) AS avatar,
@@ -231,9 +231,11 @@ backoffice.get('/groups', async (c) => {
       .all<{ id: string; group_id: string; name: string; role: 'owner' | 'member'; email: string | null; avatar: string | null; entries: number }>(),
   ])
   const people = await linkAvatars('members', members.results.map(({ avatar, ...member }) => ({ ...member, ...(avatar ? { avatar } : {}) })))
-  const out: AdminGroup[] = groups.results.map((group) => ({
+  const photographed = await linkAvatars('groups', groups.results.map(({ avatar, ...group }) => ({ ...group, ...(avatar ? { avatar } : {}) })))
+  const out: AdminGroup[] = photographed.map((group) => ({
     id: group.id,
     name: group.name,
+    ...(group.avatar ? { avatar: group.avatar } : {}),
     archived: group.archived_at !== null,
     deleted: group.deleted_at !== null,
     createdAt: group.created_at,
