@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { GroupState } from '../../src/shared/contract'
-import { addMember, api, avatarOf, loginAs, memberFor, put, resetDb } from './helpers'
+import type { AdminGroup, GroupState } from '../../src/shared/contract'
+import { ADMIN_EMAIL, addMember, api, avatarOf, loginAs, memberFor, put, resetDb } from './helpers'
 
 beforeEach(resetDb)
 
@@ -123,3 +123,15 @@ describe('full size photos', () => {
     expect((await (await photo(`${mine}&full=1`, ana.cookie)).arrayBuffer()).byteLength).toBe(60000)
   })
 })
+
+describe('back office group photos', () => {
+  it('links the group photo in the admin list', async () => {
+    const admin = await loginAs(ADMIN_EMAIL, 'Admin')
+    await put('/groups/g1/avatar', { image: PHOTO })
+    const { groups } = (await (await api('/backoffice/groups', {}, admin.cookie)).json()) as { groups: AdminGroup[] }
+    const url = groups.find((group) => group.id === 'g1')!.avatar!
+    expect(url).toContain('/api/avatars/groups/g1?v=')
+    expect(await avatarOf(url)).toBe(PHOTO)
+  })
+})
+

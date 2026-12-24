@@ -1,4 +1,4 @@
-import { AlertTriangle, Archive, ArchiveRestore, ArrowLeft, CalendarCheck, CheckCircle2, ChevronDown, Cloud, Crown, Info, LayoutDashboard, LoaderCircle, Lock, LogOut, RefreshCw, Search, ShoppingCart, Trash2, Undo2, UserPlus, UserX, Users } from 'lucide-react'
+import { AlertTriangle, Archive, ArchiveRestore, ArrowLeft, CalendarCheck, CheckCircle2, ChevronDown, Cloud, Crown, Info, LayoutDashboard, LoaderCircle, Lock, LogOut, RefreshCw, Search, ShoppingCart, Trash2, Undo2, UserPlus, UserX } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { AdminShoppingList, AdminUser, OverviewResponse } from '../../shared/contract'
@@ -668,7 +668,7 @@ function Groups() {
             {found.map((group) => (
               <ExpandableRow
                 key={group.id}
-                icon={<Users size={18} />}
+                icon={<Avatar name={group.name} src={group.avatar} size={40} />}
                 title={group.name}
                 pills={group.deleted ? <span className="pill shrink-0">excluído</span> : group.archived ? <span className="pill shrink-0">arquivado</span> : null}
                 subtitle={`${count(group.members.length, 'pessoa', 'pessoas')} · ${count(group.entries, 'lançamento', 'lançamentos')}`}
