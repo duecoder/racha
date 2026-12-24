@@ -217,6 +217,7 @@ export type AdminUser = {
 export type AdminGroup = {
   id: string
   name: string
+  avatar?: string
   archived: boolean
   deleted: boolean
   createdAt: string
