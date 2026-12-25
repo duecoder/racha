@@ -75,7 +75,9 @@ function Main({ groupId, inner }: { groupId: string; inner: string }) {
             ? 'feedback'
             : inner === '/config'
             ? 'config'
-            : null
+            : inner === '/novo'
+              ? 'novo'
+              : null
 
   const purchaseParam = route.query.get('c')
   let screen = <Resumo />
@@ -107,6 +109,7 @@ function Main({ groupId, inner }: { groupId: string; inner: string }) {
       {sheet === 'perfil' ? <PerfilSheet key={route.path} fallback={fallback} /> : null}
       {sheet === 'feedback' ? <FeedbackSheet key={route.path} fallback={fallback} /> : null}
       {sheet === 'config' ? <GrupoSheet key={route.path} fallback={fallback} /> : null}
+      {sheet === 'novo' ? <NovoGrupoSheet key={route.path} fallback={fallback} /> : null}
       {sheet === 'acerto' ? (
         <AcertoSheet key={route.path + route.query.toString()} entryId={entryParam ?? null} query={route.query} fallback={fallback} />
       ) : null}
@@ -162,7 +165,7 @@ function Shell() {
   return (
     <>
       <GruposHome />
-      {route.path === '/novo' ? <NovoGrupoSheet /> : null}
+      {route.path === '/novo' ? <NovoGrupoSheet fallback="/" /> : null}
       {route.path === '/perfil' ? <PerfilSheet fallback="/" /> : null}
       {route.path === '/feedback' ? <FeedbackSheet fallback="/" /> : null}
     </>

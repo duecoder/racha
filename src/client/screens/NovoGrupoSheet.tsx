@@ -7,10 +7,10 @@ import { groupPath, replaceRoute } from '../router'
 import { useApp } from '../store'
 import { useToast } from '../toast'
 
-export function NovoGrupoSheet() {
+export function NovoGrupoSheet({ fallback }: { fallback: string }) {
   const { createGroup } = useApp()
   const toast = useToast()
-  const { closing, close, onClosed } = useSheetClose('/')
+  const { closing, close, onClosed } = useSheetClose(fallback)
   const [name, setName] = useState('')
   const [memberName, setMemberName] = useState('')
   const [busy, setBusy] = useState(false)
