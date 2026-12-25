@@ -1,6 +1,6 @@
 import { Archive, Check, ChevronsUpDown, Plus, Users } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { groupPath, isTab, navigate, openGlobalSheet, parseGroupRoute, useRoute } from '../router'
+import { groupPath, isTab, navigate, openSheet, parseGroupRoute, useRoute } from '../router'
 import { useApp } from '../store'
 import { Avatar } from './Avatar'
 import { IconBadge } from './IconBadge'
@@ -89,7 +89,7 @@ export function GroupSwitcher({ className = '' }: Props) {
             className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-brand-text hover:bg-ink/10"
             onClick={() => {
               setOpen(false)
-              openGlobalSheet('/novo')
+              openSheet('/novo')
             }}
           >
             <Plus size={18} /> Criar grupo
